@@ -17,7 +17,6 @@ import android.view.Gravity;
 import com.qube.emu.lib.BuildConfig;
 import com.qube.emu.lib.R;
 import com.max2idea.android.qube.files.FileUtils;
-import com.max2idea.android.qube.R;
 import com.max2idea.android.qube.machine.GraphicsCapabilities;
 import com.max2idea.android.qube.machine.Machine;
 import com.max2idea.android.qube.machine.MachineController;
@@ -518,7 +517,7 @@ class VMExecutor extends MachineExecutor {
         }
     }
 
-    // QUBE: bundled qube bios runs only when bios type is default and no bios file is selected
+    // QUBE: Bundled qube bios runs only when bios type is default and no bios file is selected
     private boolean isDefaultBios() {
         if (QubeApplication.arch != Config.Arch.x86 && QubeApplication.arch != Config.Arch.x86_64) {
             return false;
@@ -534,7 +533,7 @@ class VMExecutor extends MachineExecutor {
         return Config.NONE.equalsIgnoreCase(bios.trim()) || Config.DEFAULT.equalsIgnoreCase(bios.trim());
     }
 
-    // QUBE: keep the bios setup settings of the default bios in one shared file so they survive a shutdown
+    // QUBE: Keep the bios setup settings of the default bios in one shared file so they survive a shutdown
     private void addBiosCmos(ArrayList<String> paramsList) {
         if (!isDefaultBios()) {
             return;
@@ -993,7 +992,7 @@ class VMExecutor extends MachineExecutor {
      *
      * @return String from the native code vm-executor-jni.cpp
      */
-    // QUBE: stage picked custom Vulkan driver into basefileDir/drivers for QUBE_VK_DRIVER
+    // QUBE: Stage picked custom Vulkan driver into basefileDir/drivers for QUBE_VK_DRIVER
     private String prepareVkDriver() throws IOException {
         Machine machine = getMachine();
         if (machine == null || !GraphicsCapabilities.supportsCustomVkDriver(machine.getVga())) {

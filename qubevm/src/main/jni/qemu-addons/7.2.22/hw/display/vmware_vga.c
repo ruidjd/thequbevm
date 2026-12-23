@@ -8688,7 +8688,7 @@ static inline void vmsvga_publish_fifo_registers(struct vmsvga_state_s *s)
         return;
     }
 
-    // QUBE: seed host fifo caps and 3d hwversion when fifo_min is still 0
+    // QUBE: Seed host fifo caps and 3d hwversion when fifo_min is still 0
     // so win2k svga miniport sees them before config_done
     if (!s->config && le32_to_cpu(s->fifo[SVGA_FIFO_MIN]) == 0 &&
         (uint64_t)SVGA_FIFO_EXTENDED_MANDATORY_REGS * sizeof(uint32_t) <=

@@ -11,7 +11,7 @@ diff -ru --no-dereference -x spirv a/meson.build b/meson.build
 -  '-msse3',
 -  '-mfpmath=sse',
 +compiler_args = []
-+# QUBE: gate sse flags to x86/x86_64
++# QUBE: Gate sse flags to x86/x86_64
 +if cpu_family in ['x86', 'x86_64']
 +  compiler_args += [
 +    '-msse',
@@ -34,7 +34,7 @@ diff -ru --no-dereference -x spirv a/meson.build b/meson.build
 -  fallback: ['libdisplay-info', 'di_dep'],
 -  default_options: ['default_library=static'],
 -)
-+# QUBE: optional libdisplay-info and qge wsi support
++# QUBE: Optional libdisplay-info and qge wsi support
 +if get_option('dxvk_native_wsi') == 'qge'
 +  dep_displayinfo = dependency('', required: false)
 +else
@@ -97,7 +97,7 @@ diff -ru --no-dereference -x spirv a/meson.build b/meson.build
  
  dxvk_include_path = include_directories(dxvk_include_dirs)
  
-+# QUBE: tell the sources this is a static build
++# QUBE: Tell the sources this is a static build
 +if get_option('dxvk_static')
 +  add_project_arguments('-DDXVK_STATIC', language: 'cpp')
 +endif
@@ -118,7 +118,7 @@ diff -ru --no-dereference -x spirv a/meson_options.txt b/meson_options.txt
 -option('dxvk_native_wsi',   type : 'string',  value : 'sdl2', description: 'WSI system to use if building natively.')
 \ No newline at end of file
 +option('dxvk_native_wsi',   type : 'string',  value : 'sdl2', description: 'WSI system to use if building natively.')
-+# QUBE: allow static dxvk native build
++# QUBE: Allow static dxvk native build
 +option('dxvk_static',       type : 'boolean', value : false,  description: 'Build DXVK libraries statically for embedding')
 +option('dxvk_combined',     type : 'boolean', value : false,  description: 'Build a single combined libdxvk.so shared library')
 \ No newline at end of file
@@ -129,7 +129,7 @@ diff -ru --no-dereference -x spirv a/src/d3d11/d3d11_main.cpp b/src/d3d11/d3d11_
  #include "d3d11_interop.h"
  
  namespace dxvk {
-+// QUBE: static builds use the logger from dxgi_main.cpp
++// QUBE: Static builds use the logger from dxgi_main.cpp
 +#if !defined(DXVK_STATIC) && !defined(DXVK_COMBINED)
    Logger Logger::s_instance("d3d11.log");
 +#endif
@@ -145,7 +145,7 @@ diff -ru --no-dereference -x spirv a/src/d3d11/meson.build b/src/d3d11/meson.bui
 -dxgi_common_src = [
 -  '../dxgi/dxgi_format.cpp',
 -]
-+# QUBE: combined build already compiles dxgi_format.cpp in dxgi_dll
++# QUBE: Combined build already compiles dxgi_format.cpp in dxgi_dll
 +if get_option('dxvk_combined')
 +  dxgi_common_src = []
 +else
@@ -170,7 +170,7 @@ diff -ru --no-dereference -x spirv a/src/d3d11/meson.build b/src/d3d11/meson.bui
 -  link_depends        : [ d3d11_link_depends ],
 -  kwargs              : dxvk_so_version,
 -)
-+# QUBE: support static/combined d3d11 library
++# QUBE: Support static/combined d3d11 library
 +if get_option('dxvk_static') or get_option('dxvk_combined')
 +  d3d11_dll = static_library(dxvk_name_prefix+'d3d11', dxgi_common_src + d3d11_src + d3d10_src,
 +      glsl_generator.process(d3d11_shaders), d3d11_res,
@@ -208,7 +208,7 @@ diff -ru --no-dereference -x spirv a/src/d3d9/d3d9_fixed_function.cpp b/src/d3d9
  
    D3D9FixedFunctionOptions::D3D9FixedFunctionOptions(const D3D9Options* options) {
      invariantPosition = options->invariantPosition;
-+    // QUBE: propagate Mali BuiltInClipDistance workaround flag
++    // QUBE: Propagate Mali BuiltInClipDistance workaround flag
 +    disableClipDistance = options->disableClipDistance;
      forceSampleRateShading = options->forceSampleRateShading;
      drefScaling = options->drefScaling;
@@ -218,7 +218,7 @@ diff -ru --no-dereference -x spirv a/src/d3d9/d3d9_fixed_function.cpp b/src/d3d9
      m_module.opStore(m_vs.out.POINTSIZE, pointSize);
  
 -    if (m_vsKey.Data.Contents.VertexClipping)
-+    // QUBE: skip BuiltInClipDistance on Mali (0x13b5) because libGLES_mali crashes in get_or_create_lir_var
++    // QUBE: Skip BuiltInClipDistance on Mali (0x13b5) because libGLES_mali crashes in get_or_create_lir_var
 +    if (m_vsKey.Data.Contents.VertexClipping && !m_options.disableClipDistance)
        emitVsClipping(vtx);
    }
@@ -228,7 +228,7 @@ diff -ru --no-dereference -x spirv a/src/d3d9/d3d9_fixed_function.cpp b/src/d3d9
  
      // VS Caps
 -    m_module.enableCapability(spv::CapabilityClipDistance);
-+    // QUBE: skip CapabilityClipDistance on Mali (0x13b5)
++    // QUBE: Skip CapabilityClipDistance on Mali (0x13b5)
 +    if (!m_options.disableClipDistance)
 +      m_module.enableCapability(spv::CapabilityClipDistance);
  
@@ -279,7 +279,7 @@ diff -ru --no-dereference -x spirv a/src/d3d9/d3d9_main.cpp b/src/d3d9/d3d9_main
  using PSGPERRORID = UINT;
  
  namespace dxvk {
-+// QUBE: static builds use the logger from dxgi_main.cpp
++// QUBE: Static builds use the logger from dxgi_main.cpp
 +#if !defined(DXVK_STATIC) && !defined(DXVK_COMBINED)
    Logger Logger::s_instance("d3d9.log");
 +#endif
@@ -302,7 +302,7 @@ diff -ru --no-dereference -x spirv a/src/d3d9/d3d9_options.cpp b/src/d3d9/d3d9_o
      this->strictPow                     = config.getOption<bool>        ("d3d9.strictPow",                     true);
      this->lenientClear                  = config.getOption<bool>        ("d3d9.lenientClear",                  false);
 +#if defined(DXVK_WSI_QGE)
-+    // QUBE: qge renders offscreen via GetRenderTargetData without a VkSurfaceKHR
++    // QUBE: Qge renders offscreen via GetRenderTargetData without a VkSurfaceKHR
 +    this->deferSurfaceCreation          = config.getOption<bool>        ("d3d9.deferSurfaceCreation",          true);
 +#else
      this->deferSurfaceCreation          = config.getOption<bool>        ("d3d9.deferSurfaceCreation",          false);
@@ -314,7 +314,7 @@ diff -ru --no-dereference -x spirv a/src/d3d9/d3d9_options.cpp b/src/d3d9/d3d9_o
        d3d9FloatEmulation = hasMulz ? D3D9FloatEmulation::Strict : D3D9FloatEmulation::Enabled;
      }
  
-+    // QUBE: gate BuiltInClipDistance skip workaround to stock ARM proprietary Mali driver (not PanVK)
++    // QUBE: Gate BuiltInClipDistance skip workaround to stock ARM proprietary Mali driver (not PanVK)
 +    this->disableClipDistance = adapter != nullptr
 +      && adapter->matchesDriver(VK_DRIVER_ID_ARM_PROPRIETARY);
 +
@@ -328,7 +328,7 @@ diff -ru --no-dereference -x spirv a/src/d3d9/d3d9_options.h b/src/d3d9/d3d9_opt
      /// Fixes flickering/z-fighting in some games.
      bool invariantPosition;
  
-+    // QUBE: skip BuiltInClipDistance on Mali to avoid get_or_create_lir_var null dereference
++    // QUBE: Skip BuiltInClipDistance on Mali to avoid get_or_create_lir_var null dereference
 +    bool disableClipDistance;
 +
      /// Whether or not to respect memory tracking for
@@ -374,7 +374,7 @@ diff -ru --no-dereference -x spirv a/src/d3d9/meson.build b/src/d3d9/meson.build
 -  link_depends        : [ d3d9_link_depends ],
 -  kwargs              : dxvk_so_version,
 -)
-+# QUBE: support static/combined d3d9 library
++# QUBE: Support static/combined d3d9 library
 +if get_option('dxvk_static') or get_option('dxvk_combined')
 +  d3d9_dll = static_library(dxvk_name_prefix+'d3d9', d3d9_src, glsl_generator.process(d3d9_shaders), d3d9_res,
 +    dependencies        : [ dxso_dep, dxvk_dep ],
@@ -419,7 +419,7 @@ diff -ru --no-dereference -x spirv a/src/dxgi/meson.build b/src/dxgi/meson.build
 -  link_depends        : [ dxgi_link_depends ],
 -  kwargs              : dxvk_so_version,
 -)
-+# QUBE: support static/combined dxgi library
++# QUBE: Support static/combined dxgi library
 +if get_option('dxvk_static') or get_option('dxvk_combined')
 +  dxgi_dll = static_library(dxvk_name_prefix+'dxgi', dxgi_src, dxgi_res,
 +    dependencies        : [ dxvk_dep ],
@@ -456,7 +456,7 @@ diff -ru --no-dereference -x spirv a/src/dxso/dxso_compiler.cpp b/src/dxso/dxso_
  
    void DxsoCompiler::emitVsInit() {
 -    m_module.enableCapability(spv::CapabilityClipDistance);
-+    // QUBE: skip CapabilityClipDistance on Mali (0x13b5)
++    // QUBE: Skip CapabilityClipDistance on Mali (0x13b5)
 +    if (!m_moduleInfo.options.disableClipDistance)
 +      m_module.enableCapability(spv::CapabilityClipDistance);
  
@@ -493,7 +493,7 @@ diff -ru --no-dereference -x spirv a/src/dxso/dxso_compiler.cpp b/src/dxso/dxso_
      this->emitLinkerOutputSetup();
  
 -    this->emitVsClipping();
-+    // QUBE: skip BuiltInClipDistance on Mali (0x13b5) because libGLES_mali crashes in get_or_create_lir_var
++    // QUBE: Skip BuiltInClipDistance on Mali (0x13b5) because libGLES_mali crashes in get_or_create_lir_var
 +    if (!m_moduleInfo.options.disableClipDistance) {
 +      this->emitVsClipping();
 +    } else if (m_moduleInfo.options.invariantPosition && m_vs.oPos.id != 0) {
@@ -509,7 +509,7 @@ diff -ru --no-dereference -x spirv a/src/dxso/dxso_options.cpp b/src/dxso/dxso_o
      d3d9FloatEmulation   = options.d3d9FloatEmulation;
  
      invariantPosition    = options.invariantPosition;
-+    // QUBE: propagate Mali BuiltInClipDistance workaround flag
++    // QUBE: Propagate Mali BuiltInClipDistance workaround flag
 +    disableClipDistance = options.disableClipDistance;
  
      forceSamplerTypeSpecConstants = options.forceSamplerTypeSpecConstants;
@@ -521,7 +521,7 @@ diff -ru --no-dereference -x spirv a/src/dxso/dxso_options.h b/src/dxso/dxso_opt
      /// Fixes flickering/z-fighting in some games.
      bool invariantPosition;
  
-+    // QUBE: skip BuiltInClipDistance on Mali to avoid get_or_create_lir_var null dereference
++    // QUBE: Skip BuiltInClipDistance on Mali to avoid get_or_create_lir_var null dereference
 +    bool disableClipDistance;
 +
      /// Always use a spec constant to determine sampler type (instead of just in PS 1.x)
@@ -555,7 +555,7 @@ diff -ru --no-dereference -x spirv a/src/dxvk/dxvk_extensions.h b/src/dxvk/dxvk_
      DxvkExt extSurfaceMaintenance1          = { VK_EXT_SURFACE_MAINTENANCE_1_EXTENSION_NAME,            DxvkExtMode::Optional };
      DxvkExt khrGetSurfaceCapabilities2      = { VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME,       DxvkExtMode::Optional };
 +#if defined(DXVK_WSI_QGE)
-+    // QUBE: direct HAL driver loading skips Android's loader, so VK_KHR_surface may be absent
++    // QUBE: Direct HAL driver loading skips Android's loader, so VK_KHR_surface may be absent
 +    DxvkExt khrSurface                      = { VK_KHR_SURFACE_EXTENSION_NAME,                          DxvkExtMode::Optional };
 +#else
      DxvkExt khrSurface                      = { VK_KHR_SURFACE_EXTENSION_NAME,                          DxvkExtMode::Required };
@@ -585,7 +585,7 @@ diff -ru --no-dereference -x spirv a/src/dxvk/dxvk_graphics.cpp b/src/dxvk/dxvk_
    }
  
  
-+  // QUBE: persistent vulkan pipeline cache and async compile helpers
++  // QUBE: Persistent vulkan pipeline cache and async compile helpers
 +  static std::mutex            g_qubeCacheMutex;
 +  static VkPipelineCache       g_qubeCache    = VK_NULL_HANDLE;
 +  static std::atomic<uint32_t> g_qubeCacheNew = { 0u };
@@ -664,7 +664,7 @@ diff -ru --no-dereference -x spirv a/src/dxvk/dxvk_graphics.cpp b/src/dxvk/dxvk_
          // a state cache worker and the current thread needs priority.
          bool canCreateBasePipeline = this->canCreateBasePipeline(state);
 +
-+        // QUBE: compile asynchronously without gpl to avoid stalling qemu main loop
++        // QUBE: Compile asynchronously without gpl to avoid stalling qemu main loop
 +        if (!canCreateBasePipeline && qubeAsyncPipelinesEnabled()) {
 +          instance = &(*m_pipelines.emplace(state, VK_NULL_HANDLE, VK_NULL_HANDLE,
 +            computeAttachmentMask(state)));
@@ -731,7 +731,7 @@ diff -ru --no-dereference -x spirv a/src/meson.build b/src/meson.build
    subdir('d3d8')
  endif
  
-+# QUBE: single combined shared library (libdxvk.so)
++# QUBE: Single combined shared library (libdxvk.so)
 +if get_option('dxvk_combined')
 +  dxvk_combined_whole = []
 +  dxvk_combined_libs  = [ dxvk_lib, spirv_lib, vkcommon_lib, wsi_lib, util_lib ]
@@ -775,7 +775,7 @@ diff -ru --no-dereference -x spirv a/src/util/log/log.cpp b/src/util/log/log.cpp
  #include <utility>
  
  #include "log.h"
-+// QUBE: android logcat header
++// QUBE: Android logcat header
 +#ifdef __ANDROID__
 +#include <android/log.h>
 +#endif
@@ -786,7 +786,7 @@ diff -ru --no-dereference -x spirv a/src/util/log/log.cpp b/src/util/log/log.cpp
            // Don't log anything to stderr if we're not on wine. Usually games are
            // compiled as gui apps anyway, and emitting anything to the standard
            // output streams can crash certain games.
-+// QUBE: route dxvk logs to android logcat
++// QUBE: Route dxvk logs to android logcat
 +#elif defined(__ANDROID__)
 +          android_LogPriority prio = ANDROID_LOG_INFO;
 +          switch (level) {
@@ -908,7 +908,7 @@ diff -ru --no-dereference -x spirv a/src/vulkan/vulkan_loader.cpp b/src/vulkan/v
 +
    static std::pair<HMODULE, PFN_vkGetInstanceProcAddr> loadVulkanLibrary() {
 +#if defined(__ANDROID__)
-+    // QUBE: load custom Vulkan driver via qube_compat when QUBE_VK_DRIVER is set (no system fallback)
++    // QUBE: Load custom Vulkan driver via qube_compat when QUBE_VK_DRIVER is set (no system fallback)
 +    const char* customDriver = std::getenv("QUBE_VK_DRIVER");
 +    if (customDriver && customDriver[0] != '\0') {
 +      void* proc = qube_open_driver(customDriver);
@@ -967,7 +967,7 @@ diff -ru --no-dereference -x spirv a/src/wsi/meson.build b/src/wsi/meson.build
    'glfw/wsi_monitor_glfw.cpp',
    'glfw/wsi_platform_glfw.cpp',
    'glfw/wsi_window_glfw.cpp',
-+  # QUBE: qge wsi backend
++  # QUBE: Qge wsi backend
 +'qge/wsi_monitor_qge.cpp',
 +  'qge/wsi_platform_qge.cpp',
 +  'qge/wsi_window_qge.cpp',
@@ -985,7 +985,7 @@ diff -ru --no-dereference -x spirv a/src/wsi/wsi_edid.cpp b/src/wsi/wsi_edid.cpp
 --- a/src/wsi/wsi_edid.cpp	2026-12-23 00:48:30.235506703 +0000
 +++ b/src/wsi/wsi_edid.cpp	2026-12-20 17:03:40.000000000 +0000
 @@ -1,8 +1,11 @@
-+// QUBE: make libdisplay-info optional
++// QUBE: Make libdisplay-info optional
 +#ifdef HAVE_LIBDISPLAY_INFO
  extern "C" {
  #include "libdisplay-info/info.h"
@@ -1015,7 +1015,7 @@ diff -ru --no-dereference -x spirv a/src/wsi/wsi_edid.cpp b/src/wsi/wsi_edid.cpp
 -}
 \ No newline at end of file
 +#endif
-+  } // QUBE: close parseColorimetryInfo outside libdisplay-info guard
++  } // QUBE: Close parseColorimetryInfo outside libdisplay-info guard
 +}
 diff -ru --no-dereference -x spirv a/src/wsi/wsi_platform.cpp b/src/wsi/wsi_platform.cpp
 --- a/src/wsi/wsi_platform.cpp	2026-12-23 00:48:30.235506703 +0000
@@ -1024,7 +1024,7 @@ diff -ru --no-dereference -x spirv a/src/wsi/wsi_platform.cpp b/src/wsi/wsi_plat
  #if defined(DXVK_WSI_GLFW)
      &GlfwWSI,
  #endif
-+// QUBE: register qge wsi
++// QUBE: Register qge wsi
 +#if defined(DXVK_WSI_QGE)
 +    &QgeWSI,
 +#endif
@@ -1035,7 +1035,7 @@ diff -ru --no-dereference -x spirv a/src/wsi/wsi_platform.cpp b/src/wsi/wsi_plat
          // for other platforms however we _need_ to know which WSI to use!
  #if defined(DXVK_WSI_WIN32)
          hint = "Win32";
-+// QUBE: default to qge wsi on android
++// QUBE: Default to qge wsi on android
 +#elif defined(DXVK_WSI_QGE)
 +        hint = "QGE";
  #else
@@ -1048,7 +1048,7 @@ diff -ru --no-dereference -x spirv a/src/wsi/wsi_platform.h b/src/wsi/wsi_platfo
  #if defined(DXVK_WSI_GLFW)
    extern WsiBootstrap GlfwWSI;
  #endif
-+// QUBE: qge wsi bootstrap
++// QUBE: Qge wsi bootstrap
 +#if defined(DXVK_WSI_QGE)
 +  extern WsiBootstrap QgeWSI;
 +#endif

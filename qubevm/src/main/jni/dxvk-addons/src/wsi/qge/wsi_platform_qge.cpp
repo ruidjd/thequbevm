@@ -1,4 +1,4 @@
-// QUBE: qge wsi backend for dxvk native
+// QUBE: Qge wsi backend for dxvk native
 #if defined(DXVK_WSI_QGE)
 
 #include "wsi_platform_qge.h"

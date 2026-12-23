@@ -35,6 +35,7 @@ valloc (size_t size)
   return memalign (getpagesize (), size);
 }
 
+// Minimal Android HAL structs to open Vulkan driver modules via HMI
 typedef struct qube_hw_device qube_hw_device;
 
 typedef struct {
@@ -53,6 +54,7 @@ typedef struct {
     uint64_t reserved[25];
 } qube_hw_module;
 
+// Vulkan HAL device layout (arm64); entry points follow close()
 struct qube_hw_device {
     uint32_t tag;
     uint32_t version;
@@ -64,12 +66,13 @@ struct qube_hw_device {
     void *get_instance_proc_addr;
 };
 
+// Cache the loaded driver so QEMU's probe and DXVK share one dlopen handle
 static pthread_mutex_t vk_driver_lock = PTHREAD_MUTEX_INITIALIZER;
 static void *vk_driver_handle = NULL;
 static void *vk_driver_get_proc = NULL;
 static char *vk_driver_path = NULL;
 
-// QUBE: load a custom Vulkan HAL driver directly via HMI and cache get_instance_proc_addr
+// Load a custom Vulkan HAL driver directly via HMI and return vkGetInstanceProcAddr
 void *
 qube_open_driver (const char *path)
 {
@@ -92,6 +95,7 @@ qube_open_driver (const char *path)
         return NULL;
     }
 
+    // Android Vulkan drivers export their HAL module info as HMI
     qube_hw_module *module = (qube_hw_module *)dlsym(lib, "HMI");
     if (!module || !module->methods || !module->methods->open) {
         LOGE("qube_open_driver: HMI symbol missing or invalid in %s", path);
@@ -100,6 +104,7 @@ qube_open_driver (const char *path)
         return NULL;
     }
 
+    // Open the "vk0" device to obtain get_instance_proc_addr directly from the driver
     qube_hw_device *device = NULL;
     int rc = module->methods->open(module, "vk0", &device);
     if (rc != 0 || !device || !device->get_instance_proc_addr) {
