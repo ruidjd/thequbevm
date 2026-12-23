@@ -1,0 +1,420 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="app_name">QubeVM</string>
+    <string name="app_short_name">Qube</string>
+    <string name="button_send_text">Отправить текст</string>
+    <string name="center_mouse">Мышь</string>
+    <string name="close">Закрыть</string>
+    <string name="reset">Сброс</string>
+    <string name="shutdown">Выключение</string>
+    <string name="minimize">минимизировать</string>
+    <string name="showkbd_label">Клавиатура</string>
+    <string name="help">Помощь</string>
+    <string name="drives">Диски</string>
+    <string name="share_folder_server">Сервер общей папки</string>
+    <string name="share_folder_stopped_title">Сервер общей папки не запущен</string>
+    <string name="share_folder_stopped_desc">Сервер общей папки это функция, которая позволяет вам делиться файлами, запуская HTTP-сервер, позволяет ВМ получать доступ к папке Загрузки устройства, он обнаруживает новые файлы напрямую, в отличие от обычной общей папки (vvfat), vvfat требует перезагрузки ВМ, чтобы изменения вступили в силу и новые файлы стали видны</string>
+    <string name="share_folder_running_title">Сервер общей папки запущен</string>
+    <string name="share_folder_running_desc">Сервер общей папки размещён по адресу:</string>
+    <string name="share_folder_start_error">Не удалось запустить сервер общего доступа. Возможно, порт уже используется</string>
+    <string name="share_server_start">Запустить сервер</string>
+    <string name="share_server_stop">Остановить общий доступ</string>
+    <string name="copy_link">Копировать ссылку</string>
+    <string name="volume">Громкость</string>
+    <string name="DiskCacheDefault" translatable="false">default</string>
+    <string name="hide_toolbar">Скрыть панель инструментов</string>
+    <string name="view_log">Просмотреть журнал</string>
+    <string name="screenshot">Скриншот</string>
+    <string name="screenshot_saved">Скриншот сохранён: </string>
+    <string name="screenshot_failed">Не удалось сделать скриншот</string>
+    <string name="display">Дисплей</string>
+    <string name="displayInfoTitle">Дисплей</string>
+    <string name="displayInfoMessage"><![CDATA[
+        <b>QGE (Qube Graphics Engine)</b> это оптимизированная встроенная обёртка дисплея, которая принимает и отображает кадры нативно, без задержек.<br/><br/>
+        <b>VNC (Virtual Network Computing)</b> сбалансированный выбор для тех, кто хочет запускать приложение как хост. Он запускает VNC-сервер QEMU, не открывая средство просмотра внутри приложения, поэтому вы можете подключаться к ВМ из любого внешнего VNC-клиента.
+    ]]></string>
+    <string name="CopySummary">Копировать</string>
+    <string name="absolutePointerInstructions">Убедитесь, что гостевая ОС поддерживает сенсорные устройства!\n\n \
+        Выберите Мышь = «usb-tablet» в Qube перед загрузкой машины.</string>
+    <string name="externalMouseInstructions">Подключите USB/Bluetooth-мышь к устройству Android.</string>
+    <string name="toggle_virtual_keys">Переключить виртуальные клавиши</string>
+    <string name="magnifier">Лупа</string>
+    <string name="magnifier_on">Масштабирование щипком, прокрутка перетаскиванием двумя пальцами</string>
+    <string name="magnifier_off">Лупа выключена</string>
+    <string name="welcomeText">Добро пожаловать в Qube Emulator, порт QEMU для устройств Android. Qube может эмулировать различные операционные системы. Ссылки на загрузки, руководства и образы виртуальных дисков вы найдёте в Qube Вики. Загружайте программы и образы только с надёжных сайтов!</string>
+    <string name="checkForUpdates">Проверять обновления при запуске</string>
+    <string name="sdcardNotMounted">Ошибка: SD-карта не подключена</string>
+    <string name="vmNotRunning">ВМ не запущена</string>
+    <string name="Running">Работает</string>
+    <string name="Stopped">Остановлена</string>
+    <string name="orientation">Ориентация</string>
+    <string name="keyboard">Клавиатура</string>
+    <string name="mouse">Мышь</string>
+    <string name="desktopMode">Режим рабочего стола</string>
+    <string name="highPriorityWarning">Внимание! Высокий приоритет может увеличить скорость эмуляции, но замедлит работу вашего телефона!</string>
+    <string name="advancedTools">Дополнительные инструменты</string>
+    <string name="faq">FAQ</string>
+    <string name="open">Открыть</string>
+    <string name="enableMTTCG">MTTCG</string>
+    <string name="enableMTTCGWarning">Для включения MTTCG требуется телефон с многоядерным процессором.\nЕсли вы не знаете, что это такое, нажмите Отмена.\n\nЕсли приложение зависает или вылетает, отключите эту опцию. Продолжить?</string>
+    <string name="tcgBufferLabel">Буфер TCG</string>
+    <string name="failToCreateMachineDirError">Не удалось создать внутренний каталог машины</string>
+    <string name="chooseDirToCreateImage">Выберите каталог для создания образа</string>
+    <string name="ImageCreated">Образ создан</string>
+    <string name="vncServer">VNC-сервер</string>
+    <string name="DeleteVM">Удалить ВМ</string>
+    <string name="deleteVMWarning">Удалить ВМ? Будет удалена только конфигурация машины, файлы образов дисков удалены не будут</string>
+    <string name="NoMachineSelected">Машина не выбрана</string>
+    <string name="multipleVCPU">Несколько vCPU</string>
+    <string name="multipleVCPUWarning">Внимание! Настройка нескольких виртуальных процессоров НЕ приведёт к повышению производительности, если вы не используете KVM или MTTCG. Ваше устройство может замедлиться, либо гостевая ОС может зависнуть, поэтому рекомендуется использовать 1 CPU. \n\n</string>
+    <string name="disableTSCInstructions">Если ваша гостевая ОС не может загрузиться, включите опцию «Отключить TSC» и перезапустите ВМ.</string>
+    <string name="DoYouWantToContinue">Хотите продолжить?</string>
+    <string name="Auto">Авто</string>
+    <string name="Landscape">Альбомная</string>
+    <string name="LandscapeReverse">Альбомная перевёрнутая</string>
+    <string name="Portrait">Портретная</string>
+    <string name="PortraitReverse">Портретная перевёрнутая</string>
+    <string name="PleaseWait">Пожалуйста, подождите</string>
+    <string name="InstallingBIOS">Установка BIOS</string>
+    <string name="BIOSKeymapInstalled">Файлы BIOS и раскладки клавиатуры установлены</string>
+    <string name="CouldNotOpenDocFile">Не удалось открыть DocumentFile</string>
+    <string name="PleaseReassingYourDiskFiles">Пожалуйста, заново откройте файлы дисков через файловый менеджер</string>
+    <string name="RemovableDrives">Съёмные диски</string>
+    <string name="eject">Извлечь</string>
+    <string name="EjectedDevice">Устройство извлечено</string>
+    <string name="ChangedDevice">Устройство изменено</string>
+    <string name="Error">Ошибка</string>
+    <string name="ChangeDirectory">Изменить каталог</string>
+    <string name="InstallRoms">Установить ROM</string>
+    <string name="recovery_menu_title">Меню восстановления</string>
+    <string name="recovery_menu_message">Это меню предназначено только для восстановления. Используйте его только если ВМ не загружается или что-то сломалось, так как такие проблемы часто возникают из-за сохранённых настроек.\n\nПРИМЕЧАНИЕ: это сотрёт сохранённые настройки для выбранного варианта.</string>
+    <string name="recovery_uefi_reset">Настройки UEFI сброшены</string>
+    <string name="recovery_bios_reset">Настройки BIOS сброшены</string>
+    <string name="CreateMachine">Создать машину</string>
+    <string name="renameMachine">Переименовать машину</string>
+    <string name="DeleteMachine">Удалить машину</string>
+    <string name="Settings">Настройки</string>
+    <string name="ViewLog">Просмотреть журнал</string>
+    <string name="Changelog">Список изменений</string>
+    <string name="License">Лицензия</string>
+    <string name="About">О приложении</string>
+    <string name="app_version_format">Версия %1$s</string>
+    <string name="about_engine">Основано на QEMU %1$s</string>
+    <string name="about_independent">QubeVM это поддерживаемый сообществом форк эмулятора Limbo PC Emulator</string>
+    <string name="about_community">Сообщество</string>
+    <string name="about_github">GitHub</string>
+    <string name="about_discord">Discord</string>
+    <string name="version_unknown">Неизвестно</string>
+    <string name="could_not_open_link">Нет приложения, которое может открыть эту ссылку.</string>
+    <string name="Exit">Выход</string>
+    <string name="SomethingWentWrong">Проблема в последнем запуске</string>
+    <string name="UnknownErrorCause">ВМ неожиданно остановилась, точную причину определить не удалось.</string>
+    <string name="AllowExternalVNCConnections">Разрешить внешние VNC-подключения</string>
+    <string name="AllowExternalVNCSummary">Разрешить внешним VNC-клиентам подключение. Требуется перезапуск приложения. VNC-подключения не шифруются, используйте только в частной сети, которой доверяете!</string>
+    <string name="EnableQMPServerSummary">Запустить QMP-сервер. Это необходимо для смены съёмных дисков.</string>
+    <string name="EnableQMPServer">Включить QMP-сервер</string>
+    <string name="AllowExternalQMPConnectionsSummary">Разрешить внешним QMP-клиентам подключение. Требуется перезапуск приложения. Подключения не шифруются, используйте только в частной сети, которой доверяете!</string>
+    <string name="AllowExternalQMPConnections">Разрешить внешние QMP-подключения</string>
+    <string name="HighPriority">Высокий приоритет</string>
+    <string name="AlwaysShowToolbar">Всегда показывать панель инструментов</string>
+    <string name="AlwaysToolbar">Всегда панель инструментов</string>
+    <string name="CheckSoftwareUpdates">Проверять обновления ПО</string>
+    <string name="CheckSoftwareUpdatesSummary">Проверять обновления ПО при запуске</string>
+    <string name="ChangelogNotFound">Не удалось найти журнал изменений.</string>
+    <string name="ChangelogFetchFailed">Журнал изменений сейчас недоступен. Откройте страницу релиза, чтобы увидеть последние изменения.</string>
+    <string name="FailedToSaveLogFile">\"Не удалось сохранить файл журнала: \"</string>
+    <string name="SharedFolder">Общая папка</string>
+    <string name="SharedFolderNotSupported">Расположение общей папки недоступно на этом устройстве и было пропущено. Пожалуйста, выберите папку в основном внутреннем хранилище устройства.</string>
+    <string name="AudioCard">Звуковая карта</string>
+    <string name="IAcknowledge">Я подтверждаю</string>
+    <string name="NewMachineName">Имя новой машины</string>
+    <string name="MachineNameHint">Введите имя машины</string>
+    <string name="Create">Создать</string>
+    <string name="MachineNameCannotBeEmpty">Имя машины не может быть пустым</string>
+    <string name="ShutdownVM">Выключить ВМ</string>
+    <string name="ShutdownVMWarning">Во избежание повреждения данных убедитесь, что вы уже выключили операционную систему внутри ВМ. Продолжить?</string>
+    <string name="ResetVM">Сброс ВМ</string>
+    <string name="ResetVMWarning">Во избежание повреждения данных убедитесь, что вы уже выключили операционную систему внутри ВМ. Продолжить?</string>
+    <string name="VMRunning">ВМ работает</string>
+    <string name="MachineDeleted">Машина удалена</string>
+    <string name="ExternalVNCEnabledWarning">Вы включили внешний VNC. Любой в той же сети может получить доступ и управлять вашей виртуальной машиной! Убедитесь, что доверяете своей сети. Продолжить?</string>
+    <string name="EnableKVMWarning">Внимание! Вам понадобится устройство Android с той же архитектурой, что и эмулируемая гостевая система. Убедитесь, что установлено ядро Android с поддержкой KVM. Если вы не знаете, что это такое, нажмите Отмена.\n\nЕсли возникают сбои, отключите эту опцию. Хотите продолжить?</string>
+    <string name="EnableKVM">KVM</string>
+    <string name="server">Сервер</string>
+    <string name="ExtraParams">Доп. Параметры</string>
+    <string name="CouldNotCreateBaseDir">Не удалось создать базовый каталог</string>
+    <string name="CouldNotCreateMachineDir">Не удалось создать каталог машины</string>
+    <string name="CouldNotCreateDirForImage">Не удалось создать каталог для образа</string>
+    <string name="FileExistsChooseAnotherFilename">Файл существует, выберите другое имя файла</string>
+    <string name="FailedSaveLogFile">Не удалось сохранить файл журнала</string>
+    <string name="LogfileSaved">Файл журнала сохранён</string>
+    <string name="CouldNotOpenRawFile">Не удалось открыть raw-файл</string>
+    <string name="PressVolumeDownForRightClick">Нажмите Громкость вниз для правого клика</string>
+    <string name="NoRemovableDevicesAttached">Съёмные устройства не подключены</string>
+    <string name="ImageFilenameCannotBeEmpty">Имя файла образа не может быть пустым</string>
+    <string name="VMNotRunning">ВМ не запущена</string>
+    <string name="SelectOrCreateVirtualMachineFirst">Сначала выберите или создайте виртуальную машину</string>
+    <string name="SelectAMachineFirst">Сначала выберите машину</string>
+    <string name="VMNameExistsChooseAnother">Имя ВМ уже существует, выберите другое</string>
+    <string name="ChooseDirToSaveLogFile">Выберите каталог для сохранения файла журнала</string>
+    <string name="QubeLog">Журнал Qube</string>
+    <string name="CHANGELOG">СПИСОК ИЗМЕНЕНИЙ</string>
+    <string name="WriteAccess">Доступ на запись</string>
+    <string name="FilePathNotSupportedWarning">Путь к файлу не поддерживается. Убедитесь, что выбираете файл/каталог из внутреннего хранилища или внешней SD-карты. Корневой каталог и папка Загрузки не поддерживаются.</string>
+    <string name="FullAccessWarning">Пожалуйста, разрешите доступ к памяти устройства, без этого приложение не сможет работать</string>
+    <string name="OkIUnderstand">Разрешить</string>
+    <string name="SendText">Отправить текст</string>
+    <string name="send_text_hint">Введите текст для отправки</string>
+    <string name="Send">Отправить</string>
+    <string name="GoToDocs">Документация</string>
+    <string name="Discord">Discord</string>
+    <string name="DoNotShowAgain">Больше не показывать</string>
+    <string name="GenNewVersion">Получить</string>
+    <string name="Cancel">Отмена</string>
+    <string name="CopyTo">Сохранить</string>
+    <string name="Yes">Да</string>
+    <string name="No">Нет</string>
+    <string name="Ok">ОК</string>
+    <string name="TrackpadDescr">Трекпад (телефон)</string>
+    <string name="TouchScreen">Сенсорный экран (планшет)</string>
+    <string name="ExternalMouseDescr">Внешняя мышь (компьютер)</string>
+    <string name="Mouse">Мышь</string>
+    <string name="ImageName">Название образа</string>
+    <string name="ImageNameHint">Введите название образа</string>
+    <string name="Volume">Громкость</string>
+    <string name="NewVersion">Новая версия:</string>
+    <string name="Network">Сеть</string>
+    <string name="NicCard">Сетевая карта</string>
+    <string name="DNSServer">DNS-сервер</string>
+    <string name="HostForward">Проброс портов хоста</string>
+    <string name="EnableQMPForChangingDrives">Включите QMP в настройках для смены съёмных дисков</string>
+    <string name="PointerSpeed">Скорость указателя</string>
+    <string name="PointerSpeedSummary">Скорость движения курсора в режиме тачпада/относительном режиме</string>
+    <string name="PointerSpeedDefault">1.0x (По умолчанию)</string>
+    <string name="RefreshRate">Частота обновления ВМ</string>
+    <string name="RefreshRateSummary">Частота обновления дисплея виртуальной машины, более высокие значения обеспечивают более плавную картинку, но используют больше ресурсов</string>
+    <string name="mouseButtonDelay">Задержка клика мыши</string>
+    <string name="mouseButtonDelaySummary">Задержка между кликами кнопок мыши. Меньшие значения повышают производительность, но эмулятор может не распознавать события мыши, поэтому используйте большие значения при необходимости.</string>
+    <string name="machineHeader">Машина:</string>
+    <string name="Interface">Интерфейс</string>
+    <string name="diskCache">Кэш диска</string>
+    <string name="diskCacheSummary">При возникновении проблем установите значение По умолчанию</string>
+    <string name="ClearDirHistory">Очистить историю каталогов</string>
+    <string name="ClearDirHistorySummary">Удалить все запомненные пути к файлам из хранилищ и съёмных хранилищ</string>
+    <string name="ClearDirHistoryConfirm">Это очистит все запомненные пути к файлам
+     Продолжить?</string>
+    <string name="DirHistoryCleared">История каталогов очищена</string>
+    <string name="LogToStorage">Сохранять журнал во внутреннюю память</string>
+    <string name="LogToStorageSummary">Записывать журнал в папку QubeVM, применяется при следующем запуске ВМ</string>
+    <string name="DisableLogging">Отключить ведение журнала</string>
+    <string name="DisableLoggingSummary">Останавливает запись журналов для повышения производительности, при ошибке журнал будет недоступен</string>
+    <string name="DisableSummaryLog">Отключить сводку ошибок</string>
+    <string name="DisableSummaryLogSummary">Скрывает диалог сводки ошибок при сбое или завершении ВМ с ошибкой</string>
+
+    <!-- Main activity -->
+
+    <!-- Machine -->
+    <string name="select_label">Выбрать</string>
+
+    <!-- User Interface section -->
+    <string name="section_user_interface">Пользовательский интерфейс</string>
+
+    <!-- Board section -->
+    <string name="section_board">Плата</string>
+    <string name="architecture_label">Архитектура</string>
+    <string name="machine_type_label">Тип машины</string>
+    <string name="cpu_model_label">Модель CPU</string>
+    <string name="cpu_cores_label">Ядра CPU</string>
+    <string name="ram_memory_label">Оперативная память (МБ)</string>
+    <string name="disable_hpet_label">Отключить HPET</string>
+    <string name="disable_tsc_label">Отключить TSC</string>
+    <string name="disable_acpi_label">Отключить ACPI</string>
+
+    <!-- Storage section -->
+    <string name="section_disks">Диски</string>
+    <string-array name="diskSizeOptions">
+        <item>1 ГБ (расширяемый)</item>
+        <item>2 ГБ (расширяемый)</item>
+        <item>4 ГБ (расширяемый)</item>
+        <item>10 ГБ (расширяемый)</item>
+        <item>16 ГБ (расширяемый)</item>
+        <item>32 ГБ (расширяемый)</item>
+        <item>48 ГБ (расширяемый)</item>
+        <item>64 ГБ (расширяемый)</item>
+        <item>128 ГБ (расширяемый)</item>
+        <item>256 ГБ (расширяемый)</item>
+    </string-array>
+
+    <!-- Removable Storage section -->
+    <string name="cdrom_label">CDROM</string>
+    <string name="floppy_a_label">Дискета A</string>
+    <string name="floppy_b_label">Дискета B</string>
+    <string name="usb_label">USB-накопитель</string>
+    <string name="empty">Пусто</string>
+
+    <!-- BIOS section -->
+    <string name="section_bios">BIOS</string>
+    <string name="bios_type_label">Тип BIOS</string>
+    <string name="bios_code_label">Code</string>
+    <string name="bios_vars_label">Vars</string>
+    <string name="boot_menu_label">Меню загрузки</string>
+
+    <!-- Boot section -->
+    <string name="section_boot">Загрузка</string>
+    <string name="boot_from_label">Загрузка с устройства</string>
+    <string name="bios_label">BIOS</string>
+    <string name="uefi_label">UEFI</string>
+    <string name="kernel_label">Ядро</string>
+    <string name="initrd_label">Initrd</string>
+    <string name="dtb_label">DTB</string>
+    <string name="append_label">Append</string>
+    <string name="append_hint">например: root=/dev/sda1</string>
+
+    <!-- Graphics section -->
+    <string name="section_graphics">Графика</string>
+    <string name="video_display_label">Видеодисплей</string>
+    <string name="video_memory_label">Видеопамять</string>
+    <string name="venus_host_mem_label">Память хоста Venus</string>
+    <string name="use_venus_accelerator_label">Ускоритель Venus</string>
+    <string name="virgl_requires_qge">Для 3D-ускорения используется дисплей QGE. Qube переключился на него</string>
+    <string name="change_screen_resolution">Изменить разрешение экрана</string>
+    <string name="resolution_dialog_title">Разрешение</string>
+    <string name="add_resolution">Добавить разрешение</string>
+    <string name="reset_resolutions">Сбросить по умолчанию</string>
+    <string name="resolution_width">Ширина</string>
+    <string name="resolution_height">Высота</string>
+    <string name="resolution_depth">Глубина цвета</string>
+    <string name="resolution_item_format">%1$dx%2$d (%3$d бит)</string>
+    <string name="confirm_delete_resolution">Вы действительно хотите удалить эту конфигурацию разрешения?</string>
+    <string name="resolutions_updated">Разрешения экрана обновлены</string>
+    <string name="resolutions_restored">Разрешения экрана сброшены по умолчанию</string>
+    <string name="error_updating_resolutions">Не удалось обновить разрешения экрана</string>
+    <string name="error_reading_resolutions">Не удалось прочитать разрешения экрана из BIOS</string>
+    <string name="invalid_resolution">Введите корректную ширину и высоту</string>
+    <string name="no_resolutions">В BIOS не найдено разрешений</string>
+    <string name="videoDisplayInfoTitle">Видеодисплей</string>
+    <string name="videoDisplayInfoMessage"><![CDATA[
+        <b>std (x86, ARM, PowerPC)</b> является стандартным и стабильным вариантом, поставляемым вместе с QEMU<br/><br/>
+        <b>cirrus (x86)</b> подходит для старых операционных систем 90-х годов<br/><br/>
+        <b>vmvga (x86)</b> эмулирует VMware SVGA II с 3D-ускорением, рекомендуется для Windows<br/><br/>
+        <b>vmvga (9.0c, 10, 11) (x86)</b> VMware SVGA II 3D с фиксированной версией Direct3D<br/><br/>
+        <b>ati-vga (x86, PowerPC)</b> эмулирует ATI Rage 128 Pro, рекомендуется для старых Mac OS<br/><br/>
+        <b>bochs-display (x86, PowerPC)</b> простой дисплей Bochs VBE без совместимости со старым VGA<br/><br/>
+        <b>isa-cirrus-vga (x86)</b> Cirrus VGA на шине ISA, для очень старых систем<br/><br/>
+        <b>virtio (x86)</b> является паравиртуализированным GPU без 3D-ускорения<br/><br/>
+        <b>virtio-gpu-pci (x86, ARM, PowerPC)</b> аналогичен virtio, но с эмуляцией PCI<br/><br/>
+        <b>virtio-gpu-gl-pci (x86, ARM, PowerPC)</b> включает 3D-ускорение через VirGL, но с эмуляцией PCI, может плохо работать с неподдерживаемыми ОС, но помогает уменьшить разрывы изображения<br/><br/>
+        <b>virtio-vga (x86, PowerPC)</b> паравиртуализированный GPU с совместимостью VGA<br/><br/>
+        <b>virtio-vga-gl (x86, PowerPC)</b> включает 3D-ускорение через VirGL, может плохо работать с неподдерживаемыми ОС, но помогает уменьшить разрывы изображения<br/><br/>
+        <b>ramfb (ARM)</b> простой RAM-фреймбуфер<br/><br/>
+        <b>virtio-gpu-gl-device (Arm)</b> включает 3D-ускорение через VirGL, оптимизирован для Arm-гостей, может плохо работать с неподдерживаемыми ОС, но помогает уменьшить разрывы изображения<br/><br/>
+        <b>cirrus-vga (PowerPC)</b> Cirrus VGA для PowerPC-гостей<br/><br/>
+        <b>tcx, cg3 (SPARC)</b> встроенные фреймбуферы SPARC<br/><br/>
+        <b>nographic</b> полностью отключает вывод VGA, использует только последовательную консоль, полезно для работы без дисплея
+    ]]></string>
+
+    <string name="venusInfoTitle">Ускоритель Venus</string>
+    <string name="venusInfoMessage"><![CDATA[
+        <b>Venus</b> является новым ускорителем VirGL Vulkan. Он улучшает производительность графики, но может работать нестабильно на некоторых устройствах или гостевых ОС.
+    ]]></string>
+
+    <!-- Audio section -->
+    <string name="section_audio">Аудио</string>
+    <string name="sound_card_label">Звуковая карта</string>
+
+    <!-- Network section -->
+    <string name="network_label">Сеть</string>
+    <string name="network_card_label">Сетевая карта</string>
+    <string name="dns_server_label">DNS-сервер</string>
+    <string name="host_forward_label">Проброс портов хоста</string>
+    <string name="host_forward_hint">tcp:hostport1:guestport1,udp:hostport2:questport2,...</string>
+
+    <!-- Advanced section -->
+    <string name="section_advanced">Дополнительно</string>
+    <string name="extra_params_label">Доп. Параметры</string>
+    <string name="extra_params_hint">-device sb16,-cpu max,...</string>
+
+    <!-- Log view -->
+    <string name="clear_label">Очистить</string>
+
+    <!-- Virtual Keys editor -->
+    <string name="Save">Сохранить</string>
+    <string name="pref_customize_virtual_keys">Настроить виртуальные клавиши</string>
+    <string name="msg_tap_to_select_a_key">Нажмите на клавишу, чтобы выбрать её</string>
+    <string name="msg_saved">Сохранено</string>
+    <string name="title_add_key">Добавить клавишу</string>
+    <string name="title_move_up">Переместить вверх</string>
+    <string name="title_move_down">Переместить вниз</string>
+    <string name="title_delete_key">Удалить клавишу</string>
+    <string name="title_load_defaults">Загрузить значения по умолчанию</string>
+    <string name="customizeVirtualKeysSummary">Добавление, удаление или изменение порядка виртуальных клавиш</string>
+    <string name="ShowAllVirtualKeys">Показывать все клавиши по умолчанию</string>
+    <string name="ShowAllVirtualKeysSummary">Добавляет F1-F12, Insert и Delete в стандартную раскладку</string>
+    <string name="OpenVirtualKeysWithKeyboard">Открывать вместе с клавиатурой</string>
+    <string name="OpenVirtualKeysWithKeyboardSummary">Автоматически показывать виртуальные клавиши при открытии программной клавиатуры</string>
+    <string name="UseSuperWithSingleTap">Одно нажатие для клавиши Super</string>
+    <string name="UseSuperWithSingleTapSummary">Отправлять клавишу Super при одном нажатии вместо переключения</string>
+    <string name="VirtualKeysRowCount">Количество рядов</string>
+    <string name="VirtualKeysRowCountSummary">Количество рядов для расположения виртуальных клавиш</string>
+
+    <!-- Summaries -->
+    <string name="none">Нет</string>
+    <string name="default_option">По умолчанию</string>
+    <string name="summary_machine_type">Тип машины</string>
+    <string name="summary_cpu">CPU</string>
+    <string name="summary_cpu_plural">CPUs</string>
+    <string name="summary_mb">МБ</string>
+    <string name="summary_boot_from">Загрузка с</string>
+    <string name="summary_kernel">ядро</string>
+    <string name="summary_initrd">initrd</string>
+    <string name="summary_dtb">dtb</string>
+    <string name="summary_append">append</string>
+    <string name="summary_video_card">Видеокарта</string>
+    <string name="keyboard_layout">Раскладка клавиатуры</string>
+    <string name="keyboard_layout_search">Поиск раскладок</string>
+    <string name="keyboard_layout_empty">Раскладки не найдены</string>
+    <string name="app_language">Язык приложения</string>
+
+    <!-- Settings -->
+    <string name="pref_category_graphics_engine">Qube Graphics Engine</string>
+    <string name="pref_fullscreen">Полный экран</string>
+    <string name="pref_fullscreen_summary">Показывать в полноэкранном режиме</string>
+    <string name="pref_category_updates">Обновления</string>
+    <string name="pref_category_files">Файлы</string>
+    <string name="pref_category_ui">Интерфейс</string>
+    <string name="pref_category_qmp">QMP</string>
+    <string name="pref_category_vnc">VNC</string>
+    <string name="pref_category_virtual_keys">Виртуальные клавиши</string>
+    <string name="pref_category_disk">Диск</string>
+
+    <!-- Storage and Serial Management -->
+    <string name="hard_disk_label">Жёсткий диск</string>
+    <string name="floppy_label">Дискета</string>
+    <string name="confirm_delete_device">Вы действительно хотите удалить это устройство?</string>
+    <string name="confirm_delete_serial">Вы действительно хотите удалить этот последовательный порт?</string>
+    <string name="add_storage_device">Добавить устройство хранения</string>
+    <string name="edit_storage_device">Изменить устройство хранения</string>
+    <string name="device_type">Тип устройства</string>
+    <string name="storage_interface">Интерфейс</string>
+    <string name="browse_file">Выбрать файл</string>
+    <string name="create_new_disk">Создать новый диск</string>
+    <string name="no_storage_devices">Нет подключённых устройств хранения</string>
+    <string name="read_only">Только для чтения</string>
+    <string name="drive_limit_reached">Нельзя создать больше %d устройств этого типа</string>
+
+    <string name="section_serial">Последовательные порты</string>
+    <string name="add_serial_port">Добавить последовательный порт</string>
+    <string name="edit_serial_port">Изменить последовательный порт</string>
+    <string name="serial_port_label">Метка</string>
+    <string name="serial_port_type">Тип порта</string>
+    <string name="serial_port_backend">Модуль обработки</string>
+    <string name="serial_port_tcp_port">TCP-порт</string>
+    <string name="no_serial_ports_configured">Последовательные порты не настроены</string>
+    <string name="console_toggle">Переключить консоль</string>
+    <string name="no_serial_console_ports">Не настроен последовательный порт с терминальным модулем обработки.</string>
+    <string name="serial_send">Отправить</string>
+    <string name="serial_clear">Очистить</string>
+    <string name="serial_input_hint">Введите команду и нажмите «Отправить»…</string>
+    <string name="more_errors">Ещё %d...</string>
+</resources>

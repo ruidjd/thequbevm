@@ -1,0 +1,10 @@
+SS-5
+SS-10
+SS-600MP
+SS-20
+Voyager
+LX
+SS-4
+SPARCClassic
+SPARCbook
+leon3_generic
