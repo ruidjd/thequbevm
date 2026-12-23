@@ -24,9 +24,11 @@ namespace dxvk::wsi {
 
     void getWindowSize(HWND hWindow, uint32_t* pWidth, uint32_t* pHeight) override;
     void resizeWindow(HWND hWindow, DxvkWindowState* pState, uint32_t width, uint32_t height) override;
+    void saveWindowState(HWND hWindow, DxvkWindowState* pState, bool saveStyle) override;
+    void restoreWindowState(HWND hWindow, DxvkWindowState* pState, bool restoreCoordinates) override;
     bool setWindowMode(HMONITOR hMonitor, HWND hWindow, DxvkWindowState* pState, const WsiMode& mode) override;
     bool enterFullscreenMode(HMONITOR hMonitor, HWND hWindow, DxvkWindowState* pState, bool modeSwitch) override;
-    bool leaveFullscreenMode(HWND hWindow, DxvkWindowState* pState, bool restoreCoordinates) override;
+    bool leaveFullscreenMode(HWND hWindow, DxvkWindowState* pState) override;
     bool restoreDisplayMode() override;
     HMONITOR getWindowMonitor(HWND hWindow) override;
     bool isWindow(HWND hWindow) override;

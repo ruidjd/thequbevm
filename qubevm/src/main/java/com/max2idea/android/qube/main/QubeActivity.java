@@ -1728,7 +1728,7 @@ public class QubeActivity extends AppCompatActivity
         }
     }
 
-    // QUBE: Hide the Venus accelerator row instead of fading/disabling the switch
+    // Hide the Venus accelerator row when no gl device selected
     private void updateVenusEnabledState() {
         if (!BuildConfig.USE_VENUS) {
             if (mEnableVenusRow != null)
@@ -1947,7 +1947,7 @@ public class QubeActivity extends AppCompatActivity
                 return false;
             }
         }
-        // QUBE: Validate custom Vulkan driver file when a vmvga card is selected
+        // Validate custom Vulkan driver file when a vmvga card is selected
         if (GraphicsCapabilities.supportsCustomVkDriver(getMachine().getVga())) {
             String vkDriver = getMachine().getVkDriver();
             if (isCustomFile(vkDriver) && !FileUtils.fileValid(vkDriver)) {

@@ -14,6 +14,12 @@ namespace dxvk::wsi {
   void QgeWsiDriver::resizeWindow(HWND hWindow, DxvkWindowState* pState, uint32_t width, uint32_t height) {
   }
 
+  void QgeWsiDriver::saveWindowState(HWND hWindow, DxvkWindowState* pState, bool saveStyle) {
+  }
+
+  void QgeWsiDriver::restoreWindowState(HWND hWindow, DxvkWindowState* pState, bool restoreCoordinates) {
+  }
+
   bool QgeWsiDriver::setWindowMode(HMONITOR hMonitor, HWND hWindow, DxvkWindowState* pState, const WsiMode& mode) {
     return true;
   }
@@ -22,7 +28,7 @@ namespace dxvk::wsi {
     return true;
   }
 
-  bool QgeWsiDriver::leaveFullscreenMode(HWND hWindow, DxvkWindowState* pState, bool restoreCoordinates) {
+  bool QgeWsiDriver::leaveFullscreenMode(HWND hWindow, DxvkWindowState* pState) {
     return true;
   }
 

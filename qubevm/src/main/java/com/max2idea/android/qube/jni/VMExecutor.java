@@ -517,7 +517,7 @@ class VMExecutor extends MachineExecutor {
         }
     }
 
-    // QUBE: Bundled qube bios runs only when bios type is default and no bios file is selected
+    // Bundled qube bios runs only when bios type is default and no bios file is selected
     private boolean isDefaultBios() {
         if (QubeApplication.arch != Config.Arch.x86 && QubeApplication.arch != Config.Arch.x86_64) {
             return false;
@@ -533,7 +533,7 @@ class VMExecutor extends MachineExecutor {
         return Config.NONE.equalsIgnoreCase(bios.trim()) || Config.DEFAULT.equalsIgnoreCase(bios.trim());
     }
 
-    // QUBE: Keep the bios setup settings of the default bios in one shared file so they survive a shutdown
+    // Keep the bios setup settings of the default bios in one shared file so they survive a shutdown
     private void addBiosCmos(ArrayList<String> paramsList) {
         if (!isDefaultBios()) {
             return;
@@ -992,7 +992,7 @@ class VMExecutor extends MachineExecutor {
      *
      * @return String from the native code vm-executor-jni.cpp
      */
-    // QUBE: Stage picked custom Vulkan driver into basefileDir/drivers for QUBE_VK_DRIVER
+    // Stage picked custom Vulkan driver into basefileDir/drivers for QUBE_VK_DRIVER
     private String prepareVkDriver() throws IOException {
         Machine machine = getMachine();
         if (machine == null || !GraphicsCapabilities.supportsCustomVkDriver(machine.getVga())) {
@@ -1061,7 +1061,7 @@ class VMExecutor extends MachineExecutor {
                     Os.unsetenv("QUBE_VK_DRIVER");
                 }
             } catch (ErrnoException e) {
-                Log.w(TAG, "Failed to update QUBE_VK_DRIVER env var: " + e.getMessage());
+                Log.w(TAG, "Failed to update QUBE_VK_DRIVER: " + e.getMessage());
             }
 
             QmpClient.setExternal(QubeSettingsManager.getEnableExternalQMP(QubeApplication.getInstance()));
