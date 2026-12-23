@@ -3886,6 +3886,7 @@ public class QubeActivity extends AppCompatActivity
         // updateVenusEnabledState must run AFTER the spinner's post{} completes
         mVGAConfig.post(() -> updateVenusEnabledState());
         mVGAConfig.post(() -> updateVideoMemoryEnabledState());
+        mVGAConfig.post(() -> updateVkDriverVisibility());
 
         mMachine.setEnabled(false);
         updateMachinePill();

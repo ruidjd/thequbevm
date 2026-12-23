@@ -1,5 +1,5 @@
 // QUBE: Android hides libhardware.so from apps. HAL Vulkan drivers only import
-// hw_get_module (to find gralloc), so report "no module" and let Mesa fall back.
+// hw_get_module (to find gralloc), so report "no module" and let Mesa fall back
 #include <errno.h>
 
 __attribute__((visibility("default")))
