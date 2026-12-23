@@ -847,7 +847,7 @@ diff -ru --no-dereference -x spirv a/src/vulkan/vulkan_loader.cpp b/src/vulkan/v
 @@ -9,11 +15,91 @@
  
 +#if defined(__ANDROID__)
-+extern "C" void* qube_open_driver(const char* path);
++extern "C" void* qube_loader(const char* path);
 +#endif
 +
  namespace dxvk::vk {
@@ -911,7 +911,7 @@ diff -ru --no-dereference -x spirv a/src/vulkan/vulkan_loader.cpp b/src/vulkan/v
 +    // QUBE: Load custom Vulkan driver via qube_compat when QUBE_VK_DRIVER is set (no system fallback)
 +    const char* customDriver = std::getenv("QUBE_VK_DRIVER");
 +    if (customDriver && customDriver[0] != '\0') {
-+      void* proc = qube_open_driver(customDriver);
++      void* proc = qube_loader(customDriver);
 +      if (proc) {
 +        Logger::info(str::format("Vulkan: Found vkGetInstanceProcAddr via custom driver ", customDriver,
 +                                 " @ 0x", std::hex, reinterpret_cast<uintptr_t>(proc)));

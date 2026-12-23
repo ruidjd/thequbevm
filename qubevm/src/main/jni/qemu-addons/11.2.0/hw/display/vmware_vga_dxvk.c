@@ -439,7 +439,7 @@ struct vmsvga3d_dxvk_surface_s {
 // QUBE: Use libdxvk.so, libvulkan.so, and info logging on android
 #if defined(__ANDROID__)
 // QUBE: Custom Vulkan HAL loader in libcompat-qube.so
-extern void *qube_open_driver(const char *path);
+extern void *qube_loader(const char *path);
 #define VMSVGA3D_DXVK_D3D9_SONAME "libdxvk.so"
 #define VMSVGA3D_DXVK_D3D11_SONAME "libdxvk.so"
 #define VMSVGA3D_DXVK_VULKAN_SONAME "libvulkan.so"
@@ -1871,7 +1871,7 @@ static bool vmsvga3d_dxvk_vulkan_probe(Error **errp)
         // QUBE: Use custom driver when QUBE_VK_DRIVER is set (no system fallback)
         const char *custom_driver = getenv("QUBE_VK_DRIVER");
         if (custom_driver != NULL && custom_driver[0] != '\0') {
-            void *proc_ = qube_open_driver(custom_driver);
+            void *proc_ = qube_loader(custom_driver);
             if (proc_ == NULL) {
                 error_setg(errp, "failed to load custom Vulkan driver %s",
                            custom_driver);

@@ -5,6 +5,7 @@ include $(CLEAR_VARS)
 LOCAL_SRC_FILES := \
 	qube_compat_filesystem.c \
 	qube_compat.c \
+	qube_loader.c \
 	qube_compat_qemu.c \
 	qube_compat_signals.cpp \
 	qube_compat_missing.c \

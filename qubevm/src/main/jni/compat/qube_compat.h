@@ -18,7 +18,6 @@ extern const char * qube_base_dir;
 
 void set_jni(JNIEnv* env, jobject obj1, jclass jclass1, const char * storage_dir, const char * qube_dir);
 void * valloc (size_t size);
-void * qube_open_driver (const char *path);
 
 #endif /* __ASSEMBLER__ */
 
