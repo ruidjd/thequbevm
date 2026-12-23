@@ -275,6 +275,8 @@
     <string name="section_graphics">Графика</string>
     <string name="video_display_label">Видеодисплей</string>
     <string name="video_memory_label">Видеопамять</string>
+    <string name="vk_driver_label">Драйвер Vulkan</string>
+    <string name="vk_driver_corrupt">Драйвер повреждён, невозможно запустить ВМ</string>
     <string name="venus_host_mem_label">Память хоста Venus</string>
     <string name="use_venus_accelerator_label">Ускоритель Venus</string>
     <string name="virgl_requires_qge">Для 3D-ускорения используется дисплей QGE. Qube переключился на него</string>

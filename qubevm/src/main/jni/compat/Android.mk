@@ -17,6 +17,7 @@ LOCAL_C_INCLUDES :=			\
 	$(LOCAL_PATH)/signals
 
 LOCAL_CFLAGS += -include $(LOGUTILS)
+LOCAL_LDLIBS := -ldl
 LOCAL_ARM_MODE := $(ARM_MODE)
 include $(BUILD_SHARED_LIBRARY)
 

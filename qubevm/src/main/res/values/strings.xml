@@ -276,6 +276,8 @@
     <string name="section_graphics">Graphics</string>
     <string name="video_display_label">Video Display</string>
     <string name="video_memory_label">Video Memory</string>
+    <string name="vk_driver_label">Vulkan Driver</string>
+    <string name="vk_driver_corrupt">Driver is corrupt, can't boot VM</string>
     <string name="venus_host_mem_label">Venus Host Memory</string>
     <string name="use_venus_accelerator_label">Venus Accelerator</string>
     <string name="virgl_requires_qge">3D acceleration uses QGE display. Qube switched to it</string>

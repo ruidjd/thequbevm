@@ -201,6 +201,8 @@ public class QubeActivity extends AppCompatActivity
     private Spinner mInitrd;
     private Spinner mDtb;
     private Spinner mBios;
+    private Spinner mVkDriver;
+    private LinearLayout mVkDriverRow;
     private Spinner mBiosType;
     private Spinner mBiosCode;
     private Spinner mBiosVars;
@@ -235,6 +237,7 @@ public class QubeActivity extends AppCompatActivity
     private com.google.android.material.slider.Slider mVenusHostMem;
     private TextView mVenusHostMemDisplay;
     private View mVenusHostMemRow;
+    private View mEnableVenusRow;
     private ImageView mUIInfo;
     private MaterialSwitch mEnableVenus;
     private ImageView mEnableVenusInfo;
@@ -506,6 +509,27 @@ public class QubeActivity extends AppCompatActivity
 
         setupUefiFileListener(mBiosCode, MachineProperty.BIOS_CODE, FileType.BIOS_CODE);
         setupUefiFileListener(mBiosVars, MachineProperty.BIOS_VARS, FileType.BIOS_VARS);
+        if (mVkDriver != null) {
+            mVkDriver.setOnItemSelectedListener(new OnItemSelectedListener() {
+                public void onItemSelected(AdapterView<?> parentView, View selectedItemView, int position, long id) {
+                    if (getMachine() == null)
+                        return;
+                    String driver = (String) ((ArrayAdapter<?>) mVkDriver.getAdapter()).getItem(position);
+                    if (position == 0) {
+                        notifyFieldChange(MachineProperty.VK_DRIVER, "");
+                    } else if (position == 1) {
+                        browseFileType = FileType.VK_DRIVER;
+                        FileUtils.browse(QubeActivity.this, browseFileType, Config.OPEN_IMAGE_FILE_REQUEST_CODE);
+                        mVkDriver.setSelection(0);
+                    } else if (position > 1) {
+                        notifyFieldChange(MachineProperty.VK_DRIVER, driver);
+                    }
+                }
+
+                public void onNothingSelected(AdapterView<?> parentView) {
+                }
+            });
+        }
 
         mInitrd.setOnItemSelectedListener(new OnItemSelectedListener() {
             public void onItemSelected(AdapterView<?> parentView, View selectedItemView, int position, long id) {
@@ -614,6 +638,7 @@ public class QubeActivity extends AppCompatActivity
                 }
                 updateVenusEnabledState();
                 updateVideoMemoryEnabledState();
+                updateVkDriverVisibility();
                 updateSerialConsoleButton();
             }
 
@@ -1222,6 +1247,7 @@ public class QubeActivity extends AppCompatActivity
         mBios.setOnItemSelectedListener(null);
         mBiosCode.setOnItemSelectedListener(null);
         mBiosVars.setOnItemSelectedListener(null);
+        if (mVkDriver != null) mVkDriver.setOnItemSelectedListener(null);
         mAppend.setOnFocusChangeListener(null);
         mVGAConfig.setOnItemSelectedListener(null);
         mSoundCard.setOnItemSelectedListener(null);
@@ -1344,6 +1370,7 @@ public class QubeActivity extends AppCompatActivity
         addDiskMapping(FileType.BIOS, mBios, null, MachineProperty.BIOS);
         addDiskMapping(FileType.BIOS_CODE, mBiosCode, null, MachineProperty.BIOS_CODE);
         addDiskMapping(FileType.BIOS_VARS, mBiosVars, null, MachineProperty.BIOS_VARS);
+        if (mVkDriver != null) addDiskMapping(FileType.VK_DRIVER, mVkDriver, null, MachineProperty.VK_DRIVER);
     }
 
     private void addDiskMapping(FileType fileType, Spinner spinner,
@@ -1538,6 +1565,7 @@ public class QubeActivity extends AppCompatActivity
         populateDiskAdapter(mBios, FileType.BIOS, false);
         populateDiskAdapter(mBiosCode, FileType.BIOS_CODE, false);
         populateDiskAdapter(mBiosVars, FileType.BIOS_VARS, false);
+        if (mVkDriver != null) populateDiskAdapter(mVkDriver, FileType.VK_DRIVER, false);
 
         //boot
         populateDiskAdapter(mKernel, FileType.KERNEL, false);
@@ -1690,27 +1718,36 @@ public class QubeActivity extends AppCompatActivity
         mVideoMemoryRow.setVisibility(supported ? View.VISIBLE : View.GONE);
     }
 
-    // Only enabled if a supported virtio device is selected
+    private void updateVkDriverVisibility() {
+        if (mVkDriverRow == null || mVGAConfig == null)
+            return;
+        if (GraphicsCapabilities.supportsCustomVkDriver(getSelectedVga())) {
+            mVkDriverRow.setVisibility(View.VISIBLE);
+        } else {
+            mVkDriverRow.setVisibility(View.GONE);
+        }
+    }
+
+    // QUBE: hide the Venus accelerator row instead of fading/disabling the switch
     private void updateVenusEnabledState() {
-        if (!BuildConfig.USE_VENUS)
-            return;
-        if (mEnableVenus == null || mVGAConfig == null)
-            return;
-        if (!fieldsEnabled) {
-            fadeViewEnabledState(mEnableVenus, false, true, true, Config.FADE_IN_MS, Config.FADE_OUT_MS);
+        if (!BuildConfig.USE_VENUS) {
+            if (mEnableVenusRow != null)
+                mEnableVenusRow.setVisibility(View.GONE);
             updateVenusHostMemEnabledState();
             return;
         }
-        boolean venusSupported = GraphicsCapabilities.supportsVenus(getSelectedVga());
-
-        if (!venusSupported && mEnableVenus.isEnabled()) {
-            // Turn off the switch first, then fade then disable it
+        if (mEnableVenus == null || mVGAConfig == null)
+            return;
+        if (GraphicsCapabilities.supportsVenus(getSelectedVga())) {
+            if (mEnableVenusRow != null)
+                mEnableVenusRow.setVisibility(View.VISIBLE);
+            mEnableVenus.setEnabled(fieldsEnabled);
+        } else {
             if (mEnableVenus.isChecked()) {
                 mEnableVenus.setChecked(false);
             }
-            mEnableVenus.postDelayed(() -> fadeViewEnabledState(mEnableVenus, false, true, true, Config.FADE_IN_MS, Config.FADE_OUT_MS), Config.FADE_OUT_MS);
-        } else {
-            fadeViewEnabledState(mEnableVenus, venusSupported, true, true, Config.FADE_IN_MS, Config.FADE_OUT_MS);
+            if (mEnableVenusRow != null)
+                mEnableVenusRow.setVisibility(View.GONE);
         }
         updateVenusHostMemEnabledState();
     }
@@ -1765,6 +1802,7 @@ public class QubeActivity extends AppCompatActivity
         mBios.setEnabled(flag);
         mBiosCode.setEnabled(flag);
         mBiosVars.setEnabled(flag);
+        if (mVkDriver != null) mVkDriver.setEnabled(flag);
         mBootMenu.setEnabled(flag);
 
         //boot
@@ -1906,6 +1944,13 @@ public class QubeActivity extends AppCompatActivity
         } else {
             String bios = getMachine().getBios();
             if (isCustomFile(bios) && !FileUtils.fileValid(bios)) {
+                return false;
+            }
+        }
+        // QUBE: validate custom Vulkan driver file when a vmvga card is selected
+        if (GraphicsCapabilities.supportsCustomVkDriver(getMachine().getVga())) {
+            String vkDriver = getMachine().getVkDriver();
+            if (isCustomFile(vkDriver) && !FileUtils.fileValid(vkDriver)) {
                 return false;
             }
         }
@@ -2348,6 +2393,8 @@ public class QubeActivity extends AppCompatActivity
 
         //display
         mVGAConfig = findViewById(R.id.vgacfgval);
+        mVkDriverRow = findViewById(R.id.vkdriverl);
+        mVkDriver = findViewById(R.id.vkdriverval);
         mVGAConfigInfo = findViewById(R.id.vgacfgInfo);
         mBtnChangeScreenResolution = findViewById(R.id.btnChangeScreenResolution);
         if (mBtnChangeScreenResolution != null) {
@@ -2370,12 +2417,12 @@ public class QubeActivity extends AppCompatActivity
             mVenusHostMemRow.setVisibility(View.GONE);
         mUIInfo = findViewById(R.id.uiInfo);
 
+        mEnableVenusRow = findViewById(R.id.venusaccell);
+        if (mEnableVenusRow != null)
+            mEnableVenusRow.setVisibility(View.GONE);
         mEnableVenus = findViewById(R.id.venusaccelval);
         mEnableVenusInfo = findViewById(R.id.venusaccelInfo);
         if (BuildConfig.USE_VENUS) {
-            // Starts disabled, called once a GL device is selected
-            mEnableVenus.setEnabled(false);
-            mEnableVenus.setAlpha(0.4f);
             mEnableVenus.setOnCheckedChangeListener(new OnCheckedChangeListener() {
                 @Override
                 public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
@@ -3754,6 +3801,8 @@ public class QubeActivity extends AppCompatActivity
             biosType = Config.DEFAULT;
         SpinnerAdapter.setDiskAdapterValue(mBiosType, biosType);
         populateDiskAdapter(mBios, FileType.BIOS, false, getMachine().getBios());
+        if (mVkDriver != null) populateDiskAdapter(mVkDriver, FileType.VK_DRIVER, false, getMachine().getVkDriver());
+        updateVkDriverVisibility();
         if ("UEFI".equalsIgnoreCase(biosType))
             ensureDefaultUefiFirmware();
         populateDiskAdapter(mBiosCode, FileType.BIOS_CODE, false, getMachine().getBiosCode());

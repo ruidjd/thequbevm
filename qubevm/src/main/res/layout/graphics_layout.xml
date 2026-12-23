@@ -115,6 +115,41 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/vkdriverl"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="center_vertical"
+                android:paddingRight="5dp"
+                android:src="@drawable/ic_vulkan" />
+
+            <TextView
+                android:id="@+id/vkdriverStr"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:text="@string/vk_driver_label"
+                android:textSize="15sp" />
+
+            <Spinner
+                android:id="@+id/vkdriverval"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:gravity="right"
+                android:singleLine="true"
+                android:text=""
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/venusaccell"
             android:layout_width="fill_parent"
             android:layout_height="wrap_content"

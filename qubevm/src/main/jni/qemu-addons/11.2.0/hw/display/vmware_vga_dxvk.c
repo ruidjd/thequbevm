@@ -436,8 +436,10 @@ struct vmsvga3d_dxvk_surface_s {
 
 #include <dlfcn.h>
 
-// qube: use libdxvk.so, libvulkan.so, and info logging on android
+// QUBE: use libdxvk.so, libvulkan.so, and info logging on android
 #if defined(__ANDROID__)
+// QUBE: custom Vulkan HAL loader in libcompat-qube.so
+extern void *qube_open_driver(const char *path);
 #define VMSVGA3D_DXVK_D3D9_SONAME "libdxvk.so"
 #define VMSVGA3D_DXVK_D3D11_SONAME "libdxvk.so"
 #define VMSVGA3D_DXVK_VULKAN_SONAME "libvulkan.so"
@@ -457,7 +459,7 @@ struct vmsvga3d_dxvk_surface_s {
 #define VMSVGA3D_DXVK_LOG_LEVEL_QUIET "none"
 #endif
 
-// qube: static dxvk native entry points
+// QUBE: static dxvk native entry points
 #ifdef CONFIG_QUBE_DXVK_STATIC
 extern void *Direct3DCreate9(uint32_t sdk_version);
 extern int32_t D3D11CreateDevice(void *adapter, uint32_t driver_type,
@@ -1666,10 +1668,10 @@ static bool vmsvga3d_dxvk_create_d3d11(VMSVGA3DDxvk *dxvk, Error **errp)
         return false;
     }
 
-// qube: static dxvk d3d11 entry point
+// QUBE: static dxvk d3d11 entry point
 #ifdef CONFIG_QUBE_DXVK_STATIC
     (void)entry;
-    // qube: cast to the dxvk typedef name
+    // QUBE: cast to the dxvk typedef name
     create_device = (VMSVGA3DDxvkD3D11CreateDevice)D3D11CreateDevice;
 #else
     dxvk->d3d11_library =
@@ -1845,21 +1847,13 @@ static bool vmsvga3d_dxvk_vulkan_probe(Error **errp)
         .enabled_extension_count = 0,
         .enabled_extension_names = NULL,
     };
-    void *vulkan;
+    void *vulkan = NULL;
     uint32_t api_version = 0;
     uint32_t physical_device_count = 0;
     uint32_t i;
     bool compatible_device = false;
     bool success = false;
     VMSVGA3DDxvkVkResult result;
-
-    vulkan = dlopen(VMSVGA3D_DXVK_VULKAN_SONAME, RTLD_NOW | RTLD_LOCAL);
-
-    if (vulkan == NULL) {
-        error_setg(errp, "failed to load %s: %s", VMSVGA3D_DXVK_VULKAN_SONAME,
-                   dlerror());
-        return false;
-    }
 
 #define VMSVGA3D_DXVK_LOAD_VULKAN(inst, name, variable)                   \
   do {                                                                    \
@@ -1872,10 +1866,34 @@ static bool vmsvga3d_dxvk_vulkan_probe(Error **errp)
       memcpy(&(variable), &proc_, sizeof(variable));                      \
   } while (0)
 
-    if (!vmsvga3d_dxvk_load_symbol(vulkan, "vkGetInstanceProcAddr",
-                                   &get_instance_proc_addr,
-                                   sizeof(get_instance_proc_addr), errp)) {
-        goto out;
+#if defined(__ANDROID__)
+    {
+        // QUBE: use custom driver when QUBE_VK_DRIVER is set (no system fallback)
+        const char *custom_driver = getenv("QUBE_VK_DRIVER");
+        if (custom_driver != NULL && custom_driver[0] != '\0') {
+            void *proc_ = qube_open_driver(custom_driver);
+            if (proc_ == NULL) {
+                error_setg(errp, "failed to load custom Vulkan driver %s",
+                           custom_driver);
+                return false;
+            }
+            memcpy(&get_instance_proc_addr, &proc_, sizeof(get_instance_proc_addr));
+        }
+    }
+#endif
+
+    if (get_instance_proc_addr == NULL) {
+        vulkan = dlopen(VMSVGA3D_DXVK_VULKAN_SONAME, RTLD_NOW | RTLD_LOCAL);
+        if (vulkan == NULL) {
+            error_setg(errp, "failed to load %s: %s", VMSVGA3D_DXVK_VULKAN_SONAME,
+                       dlerror());
+            return false;
+        }
+        if (!vmsvga3d_dxvk_load_symbol(vulkan, "vkGetInstanceProcAddr",
+                                       &get_instance_proc_addr,
+                                       sizeof(get_instance_proc_addr), errp)) {
+            goto out;
+        }
     }
     VMSVGA3D_DXVK_LOAD_VULKAN(NULL, "vkEnumerateInstanceVersion",
                               enumerate_instance_version);
@@ -1960,7 +1978,9 @@ out:
         destroy_instance(instance, NULL);
     }
 
-    dlclose(vulkan);
+    if (vulkan != NULL) {
+        dlclose(vulkan);
+    }
     return success;
 }
 
@@ -2259,10 +2279,10 @@ VMSVGA3DDxvk *vmsvga3d_dxvk_create(uint32_t width, uint32_t height,
         goto fail;
     }
 
-// qube: static dxvk d3d9 entry point
+// QUBE: static dxvk d3d9 entry point
 #ifdef CONFIG_QUBE_DXVK_STATIC
     (void)create9_entry;
-    // qube: cast to the dxvk typedef name
+    // QUBE: cast to the dxvk typedef name
     direct3d_create9 = (VMSVGA3DDxvkDirect3DCreate9)Direct3DCreate9;
 #else
     dxvk->d3d9_library = dlopen(VMSVGA3D_DXVK_D3D9_SONAME, RTLD_NOW | RTLD_LOCAL);

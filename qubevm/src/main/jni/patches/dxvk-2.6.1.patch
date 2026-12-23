@@ -1,0 +1,1057 @@
+diff -ru --no-dereference -x spirv a/meson.build b/meson.build
+--- a/meson.build	2026-12-23 00:48:30.177110730 +0000
++++ b/meson.build	2026-12-20 17:03:38.000000000 +0000
+@@ -9,11 +9,17 @@
+ cc = meson.get_compiler('c')
+ dxvk_is_msvc = cpp.get_argument_syntax() == 'msvc'
+ 
+-compiler_args = [
+-  '-msse',
+-  '-msse2',
+-  '-msse3',
+-  '-mfpmath=sse',
++compiler_args = []
++# QUBE: gate sse flags to x86/x86_64
++if cpu_family in ['x86', 'x86_64']
++  compiler_args += [
++    '-msse',
++    '-msse2',
++    '-msse3',
++    '-mfpmath=sse',
++  ]
++endif
++compiler_args += [
+   '-Wimplicit-fallthrough',
+   # gcc
+   '-Wno-missing-field-initializers',
+@@ -48,12 +54,20 @@
+   error('Missing SPIRV-Headers')
+ endif
+ 
+-dep_displayinfo = dependency(
+-  'libdisplay-info',
+-  version: ['>= 0.0.0', '< 0.2.0'],
+-  fallback: ['libdisplay-info', 'di_dep'],
+-  default_options: ['default_library=static'],
+-)
++# QUBE: optional libdisplay-info and qge wsi support
++if get_option('dxvk_native_wsi') == 'qge'
++  dep_displayinfo = dependency('', required: false)
++else
++  dep_displayinfo = dependency(
++    'libdisplay-info',
++    version: ['>= 0.0.0', '< 0.2.0'],
++    fallback: ['libdisplay-info', 'di_dep'],
++    default_options: ['default_library=static'],
++  )
++endif
++if dep_displayinfo.found()
++  compiler_args += ['-DHAVE_LIBDISPLAY_INFO']
++endif
+ 
+ if platform == 'windows'
+   dxvk_so_version = {'name_prefix': ''}
+@@ -147,20 +161,27 @@
+     './include/native/directx'
+   ]
+ 
+-  lib_sdl3 = dependency('SDL3', required: false)
+-  lib_sdl2 = dependency('SDL2', required: false)
+-  lib_glfw = dependency('glfw', required: false)
+-  if lib_sdl3.found()
+-    compiler_args += ['-DDXVK_WSI_SDL3']
+-  endif
+-  if lib_sdl2.found()
+-    compiler_args += ['-DDXVK_WSI_SDL2']
+-  endif
+-  if lib_glfw.found()
+-    compiler_args += ['-DDXVK_WSI_GLFW']
+-  endif
+-  if (not lib_sdl3.found() and not lib_sdl2.found() and not lib_glfw.found())
+-    error('SDL3, SDL2, or GLFW are required to build dxvk-native')
++  if get_option('dxvk_native_wsi') == 'qge'
++    lib_sdl3 = dependency('', required: false)
++    lib_sdl2 = dependency('', required: false)
++    lib_glfw = dependency('', required: false)
++    compiler_args += ['-DDXVK_WSI_QGE']
++  else
++    lib_sdl3 = dependency('SDL3', required: false)
++    lib_sdl2 = dependency('SDL2', required: false)
++    lib_glfw = dependency('glfw', required: false)
++    if lib_sdl3.found()
++      compiler_args += ['-DDXVK_WSI_SDL3']
++    endif
++    if lib_sdl2.found()
++      compiler_args += ['-DDXVK_WSI_SDL2']
++    endif
++    if lib_glfw.found()
++      compiler_args += ['-DDXVK_WSI_GLFW']
++    endif
++    if (not lib_sdl3.found() and not lib_sdl2.found() and not lib_glfw.found())
++      error('SDL3, SDL2, or GLFW are required to build dxvk-native')
++    endif
+   endif
+   
+   dxvk_name_prefix = 'dxvk_'
+@@ -174,6 +195,14 @@
+ 
+ dxvk_include_path = include_directories(dxvk_include_dirs)
+ 
++# QUBE: tell the sources this is a static build
++if get_option('dxvk_static')
++  add_project_arguments('-DDXVK_STATIC', language: 'cpp')
++endif
++if get_option('dxvk_combined')
++  add_project_arguments('-DDXVK_COMBINED', language: 'cpp')
++endif
++
+ add_project_arguments(cpp.get_supported_arguments(compiler_args), language: 'cpp')
+ add_project_arguments(cc.get_supported_arguments(compiler_args), language: 'c')
+ add_project_link_arguments(cpp.get_supported_link_arguments(link_args), language: 'cpp')
+diff -ru --no-dereference -x spirv a/meson_options.txt b/meson_options.txt
+--- a/meson_options.txt	2026-12-23 00:48:30.177110730 +0000
++++ b/meson_options.txt	2026-12-20 17:03:38.000000000 +0000
+@@ -5,4 +5,7 @@
+ option('enable_d3d11', type : 'boolean', value : true, description: 'Build D3D11')
+ option('build_id',     type : 'boolean', value : false)
+ 
+-option('dxvk_native_wsi',   type : 'string',  value : 'sdl2', description: 'WSI system to use if building natively.')
+\ No newline at end of file
++option('dxvk_native_wsi',   type : 'string',  value : 'sdl2', description: 'WSI system to use if building natively.')
++# QUBE: allow static dxvk native build
++option('dxvk_static',       type : 'boolean', value : false,  description: 'Build DXVK libraries statically for embedding')
++option('dxvk_combined',     type : 'boolean', value : false,  description: 'Build a single combined libdxvk.so shared library')
+\ No newline at end of file
+diff -ru --no-dereference -x spirv a/src/d3d11/d3d11_main.cpp b/src/d3d11/d3d11_main.cpp
+--- a/src/d3d11/d3d11_main.cpp	2026-12-23 00:48:30.181283759 +0000
++++ b/src/d3d11/d3d11_main.cpp	2026-12-20 17:03:38.000000000 +0000
+@@ -9,7 +9,10 @@
+ #include "d3d11_interop.h"
+ 
+ namespace dxvk {
++// QUBE: static builds use the logger from dxgi_main.cpp
++#if !defined(DXVK_STATIC) && !defined(DXVK_COMBINED)
+   Logger Logger::s_instance("d3d11.log");
++#endif
+ }
+   
+ extern "C" {
+diff -ru --no-dereference -x spirv a/src/d3d11/meson.build b/src/d3d11/meson.build
+--- a/src/d3d11/meson.build	2026-12-23 00:48:30.185283759 +0000
++++ b/src/d3d11/meson.build	2026-12-20 17:03:38.000000000 +0000
+@@ -1,8 +1,13 @@
+ d3d11_res = wrc_generator.process('version.rc')
+ 
+-dxgi_common_src = [
+-  '../dxgi/dxgi_format.cpp',
+-]
++# QUBE: combined build already compiles dxgi_format.cpp in dxgi_dll
++if get_option('dxvk_combined')
++  dxgi_common_src = []
++else
++  dxgi_common_src = [
++    '../dxgi/dxgi_format.cpp',
++  ]
++endif
+ 
+ d3d10_src = [
+   '../d3d10/d3d10_blend.cpp',
+@@ -77,23 +82,33 @@
+   d3d11_dxgi_dep = dxgi_dep
+ endif
+ 
+-d3d11_dll = shared_library(dxvk_name_prefix+'d3d11', dxgi_common_src + d3d11_src + d3d10_src,
+-    glsl_generator.process(d3d11_shaders), d3d11_res,
+-  dependencies        : [ d3d11_dxgi_dep, dxbc_dep, dxvk_dep ],
+-  include_directories : dxvk_include_path,
+-  install             : true,
+-  vs_module_defs      : 'd3d11'+def_spec_ext,
+-  link_args           : d3d11_ld_args,
+-  link_depends        : [ d3d11_link_depends ],
+-  kwargs              : dxvk_so_version,
+-)
++# QUBE: support static/combined d3d11 library
++if get_option('dxvk_static') or get_option('dxvk_combined')
++  d3d11_dll = static_library(dxvk_name_prefix+'d3d11', dxgi_common_src + d3d11_src + d3d10_src,
++      glsl_generator.process(d3d11_shaders), d3d11_res,
++    dependencies        : [ d3d11_dxgi_dep, dxbc_dep, dxvk_dep ],
++    include_directories : dxvk_include_path,
++    install             : get_option('dxvk_static'),
++  )
++else
++  d3d11_dll = shared_library(dxvk_name_prefix+'d3d11', dxgi_common_src + d3d11_src + d3d10_src,
++      glsl_generator.process(d3d11_shaders), d3d11_res,
++    dependencies        : [ d3d11_dxgi_dep, dxbc_dep, dxvk_dep ],
++    include_directories : dxvk_include_path,
++    install             : true,
++    vs_module_defs      : 'd3d11'+def_spec_ext,
++    link_args           : d3d11_ld_args,
++    link_depends        : [ d3d11_link_depends ],
++    kwargs              : dxvk_so_version,
++  )
++endif
+ 
+ d3d11_dep = declare_dependency(
+   link_with           : [ d3d11_dll ],
+   include_directories : [ dxvk_include_path ],
+ )
+ 
+-if platform != 'windows'
++if platform != 'windows' and not get_option('dxvk_static') and not get_option('dxvk_combined')
+   pkg.generate(d3d11_dll,
+     filebase: dxvk_pkg_prefix + 'd3d11',
+     subdirs:  'dxvk',
+diff -ru --no-dereference -x spirv a/src/d3d9/d3d9_fixed_function.cpp b/src/d3d9/d3d9_fixed_function.cpp
+--- a/src/d3d9/d3d9_fixed_function.cpp	2026-12-23 00:48:30.193283759 +0000
++++ b/src/d3d9/d3d9_fixed_function.cpp	2026-12-20 17:03:38.000000000 +0000
+@@ -14,6 +14,8 @@
+ 
+   D3D9FixedFunctionOptions::D3D9FixedFunctionOptions(const D3D9Options* options) {
+     invariantPosition = options->invariantPosition;
++    // QUBE: propagate Mali BuiltInClipDistance workaround flag
++    disableClipDistance = options->disableClipDistance;
+     forceSampleRateShading = options->forceSampleRateShading;
+     drefScaling = options->drefScaling;
+   }
+@@ -1402,7 +1404,8 @@
+     uint32_t pointSize = m_module.opFClamp(m_floatType, pointInfo.defaultValue, pointInfo.min, pointInfo.max);
+     m_module.opStore(m_vs.out.POINTSIZE, pointSize);
+ 
+-    if (m_vsKey.Data.Contents.VertexClipping)
++    // QUBE: skip BuiltInClipDistance on Mali (0x13b5) because libGLES_mali crashes in get_or_create_lir_var
++    if (m_vsKey.Data.Contents.VertexClipping && !m_options.disableClipDistance)
+       emitVsClipping(vtx);
+   }
+ 
+@@ -1650,7 +1653,9 @@
+     m_specUbo = SetupSpecUBO(m_module, m_bindings);
+ 
+     // VS Caps
+-    m_module.enableCapability(spv::CapabilityClipDistance);
++    // QUBE: skip CapabilityClipDistance on Mali (0x13b5)
++    if (!m_options.disableClipDistance)
++      m_module.enableCapability(spv::CapabilityClipDistance);
+ 
+     emitLightTypeDecl();
+     emitBaseBufferDecl();
+@@ -2398,9 +2403,10 @@
+     m_bindings.push_back(binding);
+ 
+     // Declare output array for clip distances
++    uint32_t clipDistArrayType = m_module.defArrayType(floatType, clipPlaneCountId);
+     uint32_t clipDistArray = m_module.newVar(
+       m_module.defPointerType(
+-        m_module.defArrayType(floatType, clipPlaneCountId),
++        clipDistArrayType,
+         spv::StorageClassOutput),
+       spv::StorageClassOutput);
+ 
+@@ -2425,11 +2431,10 @@
+ 
+       uint32_t clipPlaneEnabled = m_module.opULessThan(boolType, m_module.constu32(i), clipPlaneCount);
+ 
+-      uint32_t value = m_module.opSelect(floatType, clipPlaneEnabled, distId, m_module.constf32(0.0f));
+-      
+       m_module.opStore(m_module.opAccessChain(
+         m_module.defPointerType(floatType, spv::StorageClassOutput),
+-        clipDistArray, 1, &blockMembers[1]), value);
++        clipDistArray, 1, &blockMembers[1]),
++        m_module.opSelect(floatType, clipPlaneEnabled, distId, m_module.constf32(0.0f)));
+     }
+   }
+ 
+diff -ru --no-dereference -x spirv a/src/d3d9/d3d9_fixed_function.h b/src/d3d9/d3d9_fixed_function.h
+--- a/src/d3d9/d3d9_fixed_function.h	2026-12-23 00:48:30.193283759 +0000
++++ b/src/d3d9/d3d9_fixed_function.h	2026-12-20 17:03:38.000000000 +0000
+@@ -48,6 +48,8 @@
+     D3D9FixedFunctionOptions(const D3D9Options* options);
+ 
+     bool    invariantPosition;
++    // QUBE: Mali BuiltInClipDistance skip workaround
++    bool    disableClipDistance;
+     bool    forceSampleRateShading;
+     int32_t drefScaling;
+   };
+diff -ru --no-dereference -x spirv a/src/d3d9/d3d9_main.cpp b/src/d3d9/d3d9_main.cpp
+--- a/src/d3d9/d3d9_main.cpp	2026-12-23 00:48:30.193283759 +0000
++++ b/src/d3d9/d3d9_main.cpp	2026-12-20 17:03:38.000000000 +0000
+@@ -9,7 +9,10 @@
+ using PSGPERRORID = UINT;
+ 
+ namespace dxvk {
++// QUBE: static builds use the logger from dxgi_main.cpp
++#if !defined(DXVK_STATIC) && !defined(DXVK_COMBINED)
+   Logger Logger::s_instance("d3d9.log");
++#endif
+   D3D9GlobalAnnotationList D3D9GlobalAnnotationList::s_instance;
+ 
+   HRESULT CreateD3D9(
+diff -ru --no-dereference -x spirv a/src/d3d9/d3d9_options.cpp b/src/d3d9/d3d9_options.cpp
+--- a/src/d3d9/d3d9_options.cpp	2026-12-23 00:48:30.193283759 +0000
++++ b/src/d3d9/d3d9_options.cpp	2026-12-20 17:03:38.000000000 +0000
+@@ -1,3 +1,7 @@
++/*
++Copyright (C) Rhn 2026
++*/
++
+ #include "../util/util_math.h"
+ 
+ #include "d3d9_options.h"
+@@ -49,7 +53,12 @@
+     this->strictConstantCopies          = config.getOption<bool>        ("d3d9.strictConstantCopies",          false);
+     this->strictPow                     = config.getOption<bool>        ("d3d9.strictPow",                     true);
+     this->lenientClear                  = config.getOption<bool>        ("d3d9.lenientClear",                  false);
++#if defined(DXVK_WSI_QGE)
++    // QUBE: qge renders offscreen via GetRenderTargetData without a VkSurfaceKHR
++    this->deferSurfaceCreation          = config.getOption<bool>        ("d3d9.deferSurfaceCreation",          true);
++#else
+     this->deferSurfaceCreation          = config.getOption<bool>        ("d3d9.deferSurfaceCreation",          false);
++#endif
+     this->samplerAnisotropy             = config.getOption<int32_t>     ("d3d9.samplerAnisotropy",             -1);
+     this->maxAvailableMemory            = config.getOption<int32_t>     ("d3d9.maxAvailableMemory",            4096);
+     this->supportDFFormats              = config.getOption<bool>        ("d3d9.supportDFFormats",              true);
+@@ -101,6 +110,10 @@
+       d3d9FloatEmulation = hasMulz ? D3D9FloatEmulation::Strict : D3D9FloatEmulation::Enabled;
+     }
+ 
++    // QUBE: gate BuiltInClipDistance skip workaround to stock ARM proprietary Mali driver (not PanVK)
++    this->disableClipDistance = adapter != nullptr
++      && adapter->matchesDriver(VK_DRIVER_ID_ARM_PROPRIETARY);
++
+     this->shaderDumpPath = env::getEnvVar("DXVK_SHADER_DUMP_PATH");
+   }
+ 
+diff -ru --no-dereference -x spirv a/src/d3d9/d3d9_options.h b/src/d3d9/d3d9_options.h
+--- a/src/d3d9/d3d9_options.h	2026-12-23 00:48:30.193283759 +0000
++++ b/src/d3d9/d3d9_options.h	2026-12-20 17:03:38.000000000 +0000
+@@ -89,6 +89,9 @@
+     /// Fixes flickering/z-fighting in some games.
+     bool invariantPosition;
+ 
++    // QUBE: skip BuiltInClipDistance on Mali to avoid get_or_create_lir_var null dereference
++    bool disableClipDistance;
++
+     /// Whether or not to respect memory tracking for
+     /// failing resource allocation.
+     bool memoryTrackTest;
+diff -ru --no-dereference -x spirv a/src/d3d9/d3d9_util.cpp b/src/d3d9/d3d9_util.cpp
+--- a/src/d3d9/d3d9_util.cpp	2026-12-23 00:48:30.197283760 +0000
++++ b/src/d3d9/d3d9_util.cpp	2026-12-20 17:03:38.000000000 +0000
+@@ -99,7 +99,7 @@
+   }
+ 
+ 
+-  VkFormatFeatureFlags2 GetImageFormatFeatures(DWORD Usage) {
++  VkFormatFeatureFlags2 GetD3D9ImageFormatFeatures(DWORD Usage) {
+     VkFormatFeatureFlags2 features = VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT;
+ 
+     if (Usage & D3DUSAGE_DEPTHSTENCIL)
+diff -ru --no-dereference -x spirv a/src/d3d9/d3d9_util.h b/src/d3d9/d3d9_util.h
+--- a/src/d3d9/d3d9_util.h	2026-12-23 00:48:30.197283760 +0000
++++ b/src/d3d9/d3d9_util.h	2026-12-20 17:03:38.000000000 +0000
+@@ -164,7 +164,7 @@
+ 
+   VkFormat GetPackedDepthStencilFormat(D3D9Format Format);
+ 
+-  VkFormatFeatureFlags2 GetImageFormatFeatures(DWORD Usage);
++  VkFormatFeatureFlags2 GetD3D9ImageFormatFeatures(DWORD Usage);
+ 
+   VkImageUsageFlags GetImageUsageFlags(DWORD Usage);
+ 
+diff -ru --no-dereference -x spirv a/src/d3d9/meson.build b/src/d3d9/meson.build
+--- a/src/d3d9/meson.build	2026-12-23 00:48:30.197283760 +0000
++++ b/src/d3d9/meson.build	2026-12-20 17:03:38.000000000 +0000
+@@ -57,22 +57,31 @@
+   d3d9_link_depends += files('d3d9.sym')
+ endif
+ 
+-d3d9_dll = shared_library(dxvk_name_prefix+'d3d9', d3d9_src, glsl_generator.process(d3d9_shaders), d3d9_res,
+-  dependencies        : [ dxso_dep, dxvk_dep ],
+-  include_directories : dxvk_include_path,
+-  install             : true,
+-  vs_module_defs      : 'd3d9'+def_spec_ext,
+-  link_args           : d3d9_ld_args,
+-  link_depends        : [ d3d9_link_depends ],
+-  kwargs              : dxvk_so_version,
+-)
++# QUBE: support static/combined d3d9 library
++if get_option('dxvk_static') or get_option('dxvk_combined')
++  d3d9_dll = static_library(dxvk_name_prefix+'d3d9', d3d9_src, glsl_generator.process(d3d9_shaders), d3d9_res,
++    dependencies        : [ dxso_dep, dxvk_dep ],
++    include_directories : dxvk_include_path,
++    install             : get_option('dxvk_static'),
++  )
++else
++  d3d9_dll = shared_library(dxvk_name_prefix+'d3d9', d3d9_src, glsl_generator.process(d3d9_shaders), d3d9_res,
++    dependencies        : [ dxso_dep, dxvk_dep ],
++    include_directories : dxvk_include_path,
++    install             : true,
++    vs_module_defs      : 'd3d9'+def_spec_ext,
++    link_args           : d3d9_ld_args,
++    link_depends        : [ d3d9_link_depends ],
++    kwargs              : dxvk_so_version,
++  )
++endif
+ 
+ d3d9_dep = declare_dependency(
+   link_with           : [ d3d9_dll ],
+   include_directories : [ dxvk_include_path ],
+ )
+ 
+-if platform != 'windows'
++if platform != 'windows' and not get_option('dxvk_static') and not get_option('dxvk_combined')
+   pkg.generate(d3d9_dll,
+     filebase: dxvk_pkg_prefix + 'd3d9',
+     subdirs:  'dxvk',
+diff -ru --no-dereference -x spirv a/src/dxgi/meson.build b/src/dxgi/meson.build
+--- a/src/dxgi/meson.build	2026-12-23 00:48:30.205583231 +0000
++++ b/src/dxgi/meson.build	2026-12-20 17:03:38.000000000 +0000
+@@ -21,22 +21,31 @@
+   dxgi_link_depends += files('dxgi.sym')
+ endif
+ 
+-dxgi_dll = shared_library(dxvk_name_prefix+'dxgi', dxgi_src, dxgi_res,
+-  dependencies        : [ dxvk_dep ],
+-  include_directories : dxvk_include_path,
+-  install             : true,
+-  vs_module_defs      : 'dxgi'+def_spec_ext,
+-  link_args           : dxgi_ld_args,
+-  link_depends        : [ dxgi_link_depends ],
+-  kwargs              : dxvk_so_version,
+-)
++# QUBE: support static/combined dxgi library
++if get_option('dxvk_static') or get_option('dxvk_combined')
++  dxgi_dll = static_library(dxvk_name_prefix+'dxgi', dxgi_src, dxgi_res,
++    dependencies        : [ dxvk_dep ],
++    include_directories : dxvk_include_path,
++    install             : get_option('dxvk_static'),
++  )
++else
++  dxgi_dll = shared_library(dxvk_name_prefix+'dxgi', dxgi_src, dxgi_res,
++    dependencies        : [ dxvk_dep ],
++    include_directories : dxvk_include_path,
++    install             : true,
++    vs_module_defs      : 'dxgi'+def_spec_ext,
++    link_args           : dxgi_ld_args,
++    link_depends        : [ dxgi_link_depends ],
++    kwargs              : dxvk_so_version,
++  )
++endif
+ 
+ dxgi_dep = declare_dependency(
+   link_with           : [ dxgi_dll ],
+   include_directories : [ dxvk_include_path ],
+ )
+ 
+-if platform != 'windows'
++if platform != 'windows' and not get_option('dxvk_static') and not get_option('dxvk_combined')
+   pkg.generate(dxgi_dll,
+     filebase: dxvk_pkg_prefix + 'dxgi',
+     subdirs:  'dxvk',
+diff -ru --no-dereference -x spirv a/src/dxso/dxso_compiler.cpp b/src/dxso/dxso_compiler.cpp
+--- a/src/dxso/dxso_compiler.cpp	2026-12-23 00:48:30.207301707 +0000
++++ b/src/dxso/dxso_compiler.cpp	2026-12-20 17:03:38.000000000 +0000
+@@ -451,7 +451,9 @@
+ 
+ 
+   void DxsoCompiler::emitVsInit() {
+-    m_module.enableCapability(spv::CapabilityClipDistance);
++    // QUBE: skip CapabilityClipDistance on Mali (0x13b5)
++    if (!m_moduleInfo.options.disableClipDistance)
++      m_module.enableCapability(spv::CapabilityClipDistance);
+ 
+     // Only VS needs this, because PS has
+     // non-indexable specialized output regs
+@@ -3517,9 +3519,10 @@
+     m_bindings.push_back(binding);
+ 
+     // Declare output array for clip distances
++    uint32_t clipDistArrayType = m_module.defArrayType(floatType, clipPlaneCountId);
+     uint32_t clipDistArray = m_module.newVar(
+       m_module.defPointerType(
+-        m_module.defArrayType(floatType, clipPlaneCountId),
++        clipDistArrayType,
+         spv::StorageClassOutput),
+       spv::StorageClassOutput);
+ 
+@@ -3560,11 +3563,10 @@
+ 
+       uint32_t clipPlaneEnabled = m_module.opULessThan(boolType, m_module.constu32(i), clipPlaneCount);
+ 
+-      uint32_t value = m_module.opSelect(floatType, clipPlaneEnabled, dist.id, m_module.constf32(0.0f));
+-
+       m_module.opStore(m_module.opAccessChain(
+         m_module.defPointerType(floatType, spv::StorageClassOutput),
+-        clipDistArray, 1, &blockMembers[1]), value);
++        clipDistArray, 1, &blockMembers[1]),
++        m_module.opSelect(floatType, clipPlaneEnabled, dist.id, m_module.constf32(0.0f)));
+     }
+   }
+ 
+@@ -3660,7 +3662,12 @@
+       m_vs.functionId, 0, nullptr);
+     this->emitLinkerOutputSetup();
+ 
+-    this->emitVsClipping();
++    // QUBE: skip BuiltInClipDistance on Mali (0x13b5) because libGLES_mali crashes in get_or_create_lir_var
++    if (!m_moduleInfo.options.disableClipDistance) {
++      this->emitVsClipping();
++    } else if (m_moduleInfo.options.invariantPosition && m_vs.oPos.id != 0) {
++      m_module.decorate(m_vs.oPos.id, spv::DecorationInvariant);
++    }
+ 
+     this->emitFunctionEnd();
+   }
+diff -ru --no-dereference -x spirv a/src/dxso/dxso_options.cpp b/src/dxso/dxso_options.cpp
+--- a/src/dxso/dxso_options.cpp	2026-12-23 00:48:30.207301707 +0000
++++ b/src/dxso/dxso_options.cpp	2026-12-20 17:03:38.000000000 +0000
+@@ -21,6 +21,8 @@
+     d3d9FloatEmulation   = options.d3d9FloatEmulation;
+ 
+     invariantPosition    = options.invariantPosition;
++    // QUBE: propagate Mali BuiltInClipDistance workaround flag
++    disableClipDistance = options.disableClipDistance;
+ 
+     forceSamplerTypeSpecConstants = options.forceSamplerTypeSpecConstants;
+     forceSampleRateShading = options.forceSampleRateShading;
+diff -ru --no-dereference -x spirv a/src/dxso/dxso_options.h b/src/dxso/dxso_options.h
+--- a/src/dxso/dxso_options.h	2026-12-23 00:48:30.207301707 +0000
++++ b/src/dxso/dxso_options.h	2026-12-20 17:03:38.000000000 +0000
+@@ -29,6 +29,9 @@
+     /// Fixes flickering/z-fighting in some games.
+     bool invariantPosition;
+ 
++    // QUBE: skip BuiltInClipDistance on Mali to avoid get_or_create_lir_var null dereference
++    bool disableClipDistance;
++
+     /// Always use a spec constant to determine sampler type (instead of just in PS 1.x)
+     /// Works around a game bug in Halo CE where it gives cube textures to 2d/volume samplers
+     bool forceSamplerTypeSpecConstants;
+diff -ru --no-dereference -x spirv a/src/dxvk/dxvk_adapter.cpp b/src/dxvk/dxvk_adapter.cpp
+--- a/src/dxvk/dxvk_adapter.cpp	2026-12-23 00:48:30.209221820 +0000
++++ b/src/dxvk/dxvk_adapter.cpp	2026-12-23 00:57:53.816958111 +0000
+@@ -1,3 +1,7 @@
++/*
++Copyright (C) Rhn 2026
++*/
++
+ #include <cstring>
+ #include <unordered_set>
+ 
+@@ -536,7 +540,7 @@
+     }
+ 
+     if (vr != VK_SUCCESS)
+-      throw DxvkError("DxvkAdapter: Failed to create device");
++      throw DxvkError(str::format("DxvkAdapter: Failed to create device (VkResult ", vr, ")"));
+     
+     Rc<vk::DeviceFn> vkd = new vk::DeviceFn(m_vki, true, device);
+ 
+diff -ru --no-dereference -x spirv a/src/dxvk/dxvk_extensions.h b/src/dxvk/dxvk_extensions.h
+--- a/src/dxvk/dxvk_extensions.h	2026-12-23 00:48:30.209221820 +0000
++++ b/src/dxvk/dxvk_extensions.h	2026-12-23 01:25:00.000000000 +0000
+@@ -348,7 +348,12 @@
+     DxvkExt extDebugUtils                   = { VK_EXT_DEBUG_UTILS_EXTENSION_NAME,                      DxvkExtMode::Optional };
+     DxvkExt extSurfaceMaintenance1          = { VK_EXT_SURFACE_MAINTENANCE_1_EXTENSION_NAME,            DxvkExtMode::Optional };
+     DxvkExt khrGetSurfaceCapabilities2      = { VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME,       DxvkExtMode::Optional };
++#if defined(DXVK_WSI_QGE)
++    // QUBE: direct HAL driver loading skips Android's loader, so VK_KHR_surface may be absent
++    DxvkExt khrSurface                      = { VK_KHR_SURFACE_EXTENSION_NAME,                          DxvkExtMode::Optional };
++#else
+     DxvkExt khrSurface                      = { VK_KHR_SURFACE_EXTENSION_NAME,                          DxvkExtMode::Required };
++#endif
+   };
+   
+ }
+diff -ru --no-dereference -x spirv a/src/dxvk/dxvk_graphics.cpp b/src/dxvk/dxvk_graphics.cpp
+--- a/src/dxvk/dxvk_graphics.cpp	2026-12-23 00:48:30.213283761 +0000
++++ b/src/dxvk/dxvk_graphics.cpp	2026-12-20 17:03:38.000000000 +0000
+@@ -1,6 +1,14 @@
+ #include <iomanip>
+ 
+ #include "../util/util_time.h"
++#include "../util/util_env.h"
++#include <thread>
++#include <fstream>
++#include <iterator>
++#include <mutex>
++#include <vector>
++#include <cstdio>
++#include <cstdlib>
+ 
+ #include "dxvk_device.h"
+ #include "dxvk_graphics.h"
+@@ -1057,6 +1065,77 @@
+   }
+ 
+ 
++  // QUBE: persistent vulkan pipeline cache and async compile helpers
++  static std::mutex            g_qubeCacheMutex;
++  static VkPipelineCache       g_qubeCache    = VK_NULL_HANDLE;
++  static std::atomic<uint32_t> g_qubeCacheNew = { 0u };
++
++  static const std::string& qubeCachePath() {
++    static const std::string path = env::getEnvVar("DXVK_PIPELINE_CACHE_FILE");
++    return path;
++  }
++
++  static VkPipelineCache qubePipelineCache(const Rc<vk::DeviceFn>& vk) {
++    if (qubeCachePath().empty())
++      return VK_NULL_HANDLE;
++
++    std::lock_guard lock(g_qubeCacheMutex);
++
++    if (!g_qubeCache) {
++      std::vector<char> data;
++      std::ifstream in(qubeCachePath(), std::ios::binary);
++      if (in)
++        data.assign(std::istreambuf_iterator<char>(in), {});
++
++      VkPipelineCacheCreateInfo info = { VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO };
++      info.initialDataSize = data.size();
++      info.pInitialData    = data.empty() ? nullptr : data.data();
++
++      if (vk->vkCreatePipelineCache(vk->device(), &info, nullptr, &g_qubeCache)) {
++        info.initialDataSize = 0;
++        info.pInitialData    = nullptr;
++        if (vk->vkCreatePipelineCache(vk->device(), &info, nullptr, &g_qubeCache))
++          g_qubeCache = VK_NULL_HANDLE;
++      }
++    }
++
++    return g_qubeCache;
++  }
++
++  static void qubePipelineCacheSave(const Rc<vk::DeviceFn>& vk) {
++    if (!g_qubeCache || (++g_qubeCacheNew % 4u) != 0u)
++      return;
++
++    std::lock_guard lock(g_qubeCacheMutex);
++    size_t size = 0;
++
++    if (vk->vkGetPipelineCacheData(vk->device(), g_qubeCache, &size, nullptr) || !size)
++      return;
++
++    std::vector<char> data(size);
++    if (vk->vkGetPipelineCacheData(vk->device(), g_qubeCache, &size, data.data()))
++      return;
++
++    std::string tmp = qubeCachePath() + ".tmp";
++    { std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
++      out.write(data.data(), std::streamsize(size)); }
++    std::rename(tmp.c_str(), qubeCachePath().c_str());
++  }
++
++  static bool qubeAsyncPipelinesEnabled() {
++    static const bool enabled = env::getEnvVar("DXVK_ASYNC_PIPELINES") != "0";
++    return enabled;
++  }
++
++  static uint32_t qubeAsyncPipelineWaitMs() {
++    static const uint32_t ms = [] {
++      std::string v = env::getEnvVar("DXVK_ASYNC_WAIT_MS");
++      return v.empty() ? 150u : uint32_t(std::strtoul(v.c_str(), nullptr, 10));
++    }();
++    return ms;
++  }
++
++
+   DxvkGraphicsPipelineHandle DxvkGraphicsPipeline::getPipelineHandle(
+     const DxvkGraphicsPipelineStateInfo& state) {
+     DxvkGraphicsPipelineInstance* instance = this->findInstance(state);
+@@ -1074,6 +1153,27 @@
+         // Keep pipeline object locked, at worst we're going to stall
+         // a state cache worker and the current thread needs priority.
+         bool canCreateBasePipeline = this->canCreateBasePipeline(state);
++
++        // QUBE: compile asynchronously without gpl to avoid stalling qemu main loop
++        if (!canCreateBasePipeline && qubeAsyncPipelinesEnabled()) {
++          instance = &(*m_pipelines.emplace(state, VK_NULL_HANDLE, VK_NULL_HANDLE,
++            computeAttachmentMask(state)));
++          m_stats->numGraphicsPipelines += 1;
++          lock.unlock();
++
++          m_workers->compileGraphicsPipeline(this, state, DxvkPipelinePriority::High);
++          this->writePipelineStateToCache(state);
++
++          auto deadline = dxvk::high_resolution_clock::now()
++            + std::chrono::milliseconds(qubeAsyncPipelineWaitMs());
++
++          while (!instance->fastHandle.load()
++              && dxvk::high_resolution_clock::now() < deadline)
++            std::this_thread::sleep_for(std::chrono::microseconds(200));
++
++          return instance->getHandle();
++        }
++
+         instance = this->createInstance(state, canCreateBasePipeline);
+ 
+         // Unlock here since we may dispatch the pipeline to a worker,
+@@ -1353,7 +1453,8 @@
+     info.basePipelineIndex  = -1;
+ 
+     VkPipeline pipeline = VK_NULL_HANDLE;
+-    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
++    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), qubePipelineCache(vk), 1, &info, nullptr, &pipeline);
++    if (!vr) qubePipelineCacheSave(vk);
+ 
+     if (vr && vr != VK_PIPELINE_COMPILE_REQUIRED_EXT)
+       Logger::err(str::format("DxvkGraphicsPipeline: Failed to create base pipeline: ", vr));
+@@ -1426,7 +1527,8 @@
+       info.flags |= VK_PIPELINE_CREATE_DEPTH_STENCIL_ATTACHMENT_FEEDBACK_LOOP_BIT_EXT;
+ 
+     VkPipeline pipeline = VK_NULL_HANDLE;
+-    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
++    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), qubePipelineCache(vk), 1, &info, nullptr, &pipeline);
++    if (!vr) qubePipelineCacheSave(vk);
+ 
+     if (vr != VK_SUCCESS) {
+       Logger::err(str::format("DxvkGraphicsPipeline: Failed to compile pipeline: ", vr));
+diff -ru --no-dereference -x spirv a/src/dxvk/meson.build b/src/dxvk/meson.build
+--- a/src/dxvk/meson.build	2026-12-23 00:48:30.228596080 +0000
++++ b/src/dxvk/meson.build	2026-12-20 17:03:38.000000000 +0000
+@@ -131,9 +131,12 @@
+ endif
+ 
+ dxvk_extra_deps = [ dependency('threads') ]
+-if platform == 'linux'
++if platform == 'linux' or platform == 'android'
+   dxvk_extra_deps += [ cpp.find_library('dl', required: false) ]
+ endif
++if platform == 'android'
++  dxvk_extra_deps += [ cpp.find_library('log', required: false) ]
++endif
+ 
+ dxvk_lib = static_library('dxvk', dxvk_src, glsl_generator.process(dxvk_shaders), dxvk_version,
+   link_with           : [ util_lib, spirv_lib, wsi_lib ],
+diff -ru --no-dereference -x spirv a/src/meson.build b/src/meson.build
+--- a/src/meson.build	2026-12-23 00:48:30.229011707 +0000
++++ b/src/meson.build	2026-12-20 17:03:38.000000000 +0000
+@@ -38,6 +38,40 @@
+   subdir('d3d8')
+ endif
+ 
++# QUBE: single combined shared library (libdxvk.so)
++if get_option('dxvk_combined')
++  dxvk_combined_whole = []
++  dxvk_combined_libs  = [ dxvk_lib, spirv_lib, vkcommon_lib, wsi_lib, util_lib ]
++  if get_option('enable_dxgi')
++    dxvk_combined_whole += [ dxgi_dll ]
++  endif
++  if get_option('enable_d3d11')
++    dxvk_combined_whole += [ d3d11_dll ]
++    dxvk_combined_libs  += [ dxbc_lib ]
++  endif
++  if get_option('enable_d3d9')
++    dxvk_combined_whole += [ d3d9_dll ]
++    dxvk_combined_libs  += [ dxso_lib ]
++  endif
++
++  dxvk_combined_ld_args = []
++  dxvk_combined_link_depends = []
++  if platform != 'windows'
++    dxvk_combined_ld_args      += [ '-Wl,--version-script', join_paths(meson.current_source_dir(), 'dxvk.sym') ]
++    dxvk_combined_link_depends += files('dxvk.sym')
++  endif
++
++  dxvk_combined_so = shared_library('dxvk', [],
++    link_whole          : dxvk_combined_whole,
++    link_with           : dxvk_combined_libs,
++    dependencies        : dxvk_extra_deps + wsi_deps,
++    include_directories : dxvk_include_path,
++    link_args           : dxvk_combined_ld_args,
++    link_depends        : dxvk_combined_link_depends,
++    install             : true,
++  )
++endif
++
+ # Nothing selected
+ if not get_option('enable_d3d8') and not get_option('enable_d3d9') and not get_option('enable_dxgi')
+   warning('Nothing selected to be built.?')
+diff -ru --no-dereference -x spirv a/src/util/log/log.cpp b/src/util/log/log.cpp
+--- a/src/util/log/log.cpp	2026-12-23 00:48:30.232011320 +0000
++++ b/src/util/log/log.cpp	2026-12-20 17:03:40.000000000 +0000
+@@ -1,6 +1,10 @@
+ #include <utility>
+ 
+ #include "log.h"
++// QUBE: android logcat header
++#ifdef __ANDROID__
++#include <android/log.h>
++#endif
+ 
+ #include "../util_env.h"
+ 
+@@ -106,6 +110,18 @@
+           // Don't log anything to stderr if we're not on wine. Usually games are
+           // compiled as gui apps anyway, and emitting anything to the standard
+           // output streams can crash certain games.
++// QUBE: route dxvk logs to android logcat
++#elif defined(__ANDROID__)
++          android_LogPriority prio = ANDROID_LOG_INFO;
++          switch (level) {
++            case LogLevel::Trace: prio = ANDROID_LOG_VERBOSE; break;
++            case LogLevel::Debug: prio = ANDROID_LOG_DEBUG;   break;
++            case LogLevel::Info:  prio = ANDROID_LOG_INFO;    break;
++            case LogLevel::Warn:  prio = ANDROID_LOG_WARN;    break;
++            case LogLevel::Error: prio = ANDROID_LOG_ERROR;   break;
++            case LogLevel::None:  prio = ANDROID_LOG_SILENT;  break;
++          }
++          __android_log_print(prio, "DXVK", "%s", adjusted.c_str());
+ #else
+           // For native builds, logging to stderr should be fine.
+           std::cerr << adjusted;
+diff -ru --no-dereference -x spirv a/src/util/util_env.cpp b/src/util/util_env.cpp
+--- a/src/util/util_env.cpp	2026-12-23 00:48:30.232554510 +0000
++++ b/src/util/util_env.cpp	2026-12-20 17:03:40.000000000 +0000
+@@ -1,7 +1,12 @@
++/*
++Copyright (C) Rhn 2026
++*/
++
+ #include <array>
+ #include <cstdlib>
+ #include <filesystem>
+ #include <numeric>
++#include <system_error>
+ 
+ #ifdef __linux__
+ #include <unistd.h>
+@@ -143,7 +148,12 @@
+     widePath[length] = L'\0';
+     return !!CreateDirectoryW(widePath.data(), nullptr);
+ #else
+-    return std::filesystem::create_directories(path);
++    // QUBE: Empty or unwritable paths must not throw in std::filesystem::create_directories
++    if (path.empty())
++      return false;
++
++    std::error_code ec;
++    return std::filesystem::create_directories(path, ec);
+ #endif
+   }
+   
+diff -ru --no-dereference -x spirv a/src/vulkan/vulkan_loader.cpp b/src/vulkan/vulkan_loader.cpp
+--- a/src/vulkan/vulkan_loader.cpp	2026-12-23 00:48:30.234242666 +0000
++++ b/src/vulkan/vulkan_loader.cpp	2026-12-23 00:57:09.766956776 +0000
+@@ -1,3 +1,9 @@
++/*
++Copyright (C) Rhn 2026
++*/
++
++#include <cstdlib>
++#include <cstring>
+ #include <tuple>
+ 
+ #include "vulkan_loader.h"
+@@ -9,11 +15,91 @@
+ 
++#if defined(__ANDROID__)
++extern "C" void* qube_open_driver(const char* path);
++#endif
++
+ namespace dxvk::vk {
+ 
++// vortek: log gpu vendor id and device name on android
++#if defined(__ANDROID__)
++  namespace vortek {
++    static PFN_vkGetInstanceProcAddr                  g_real_vkGetInstanceProcAddr = nullptr;
++    static PFN_vkEnumerateDeviceExtensionProperties   g_real_EnumDevExt            = nullptr;
++    static PFN_vkGetPhysicalDeviceProperties2         g_real_GetPhysDevProps2      = nullptr;
++    static bool                                       g_logged                     = false;
++
++    static void logDevice(VkPhysicalDevice physicalDevice) {
++      if (g_logged || !g_real_GetPhysDevProps2)
++        return;
++
++      VkPhysicalDeviceProperties2 props2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2 };
++      g_real_GetPhysDevProps2(physicalDevice, &props2);
++      g_logged = true;
++      Logger::info(str::format("vortek: Detected GPU vendorID=0x", std::hex, props2.properties.vendorID,
++                               " deviceName=", props2.properties.deviceName));
++    }
++
++    static VKAPI_ATTR VkResult VKAPI_CALL enumerateDeviceExtensionProperties(
++        VkPhysicalDevice       physicalDevice,
++        const char*            pLayerName,
++        uint32_t*              pPropertyCount,
++        VkExtensionProperties* pProperties) {
++      logDevice(physicalDevice);
++      return g_real_EnumDevExt(physicalDevice, pLayerName, pPropertyCount, pProperties);
++    }
++
++    static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL getInstanceProcAddr(
++        VkInstance  instance,
++        const char* pName) {
++      if (!g_real_vkGetInstanceProcAddr || !pName)
++        return nullptr;
++
++      if (instance) {
++        if (!g_real_EnumDevExt)
++          g_real_EnumDevExt = reinterpret_cast<PFN_vkEnumerateDeviceExtensionProperties>(
++              g_real_vkGetInstanceProcAddr(instance, "vkEnumerateDeviceExtensionProperties"));
++        if (!g_real_GetPhysDevProps2)
++          g_real_GetPhysDevProps2 = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2>(
++              g_real_vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceProperties2"));
++
++        if (std::strcmp(pName, "vkEnumerateDeviceExtensionProperties") == 0 && g_real_EnumDevExt)
++          return reinterpret_cast<PFN_vkVoidFunction>(enumerateDeviceExtensionProperties);
++      }
++
++      if (std::strcmp(pName, "vkGetInstanceProcAddr") == 0)
++        return reinterpret_cast<PFN_vkVoidFunction>(getInstanceProcAddr);
++
++      return g_real_vkGetInstanceProcAddr(instance, pName);
++    }
++  }
++#endif
++
+   static std::pair<HMODULE, PFN_vkGetInstanceProcAddr> loadVulkanLibrary() {
++#if defined(__ANDROID__)
++    // QUBE: load custom Vulkan driver via qube_compat when QUBE_VK_DRIVER is set (no system fallback)
++    const char* customDriver = std::getenv("QUBE_VK_DRIVER");
++    if (customDriver && customDriver[0] != '\0') {
++      void* proc = qube_open_driver(customDriver);
++      if (proc) {
++        Logger::info(str::format("Vulkan: Found vkGetInstanceProcAddr via custom driver ", customDriver,
++                                 " @ 0x", std::hex, reinterpret_cast<uintptr_t>(proc)));
++        vortek::g_real_vkGetInstanceProcAddr = reinterpret_cast<PFN_vkGetInstanceProcAddr>(proc);
++        vortek::g_real_EnumDevExt            = nullptr;
++        vortek::g_real_GetPhysDevProps2      = nullptr;
++        vortek::g_logged                     = false;
++        return std::make_pair(static_cast<HMODULE>(nullptr), vortek::getInstanceProcAddr);
++      }
++      Logger::err(str::format("Vulkan: Failed to load custom driver ", customDriver));
++      return { };
++    }
++#endif
+     static const std::array<const char*, 2> dllNames = {{
+ #ifdef _WIN32
+       "winevulkan.dll",
+       "vulkan-1.dll",
++// vortek: load Android system libvulkan.so directly
++#elif defined(__ANDROID__)
++      "/system/lib64/libvulkan.so",
++      "libvulkan.so",
+ #else
+       "libvulkan.so",
+       "libvulkan.so.1",
+@@ -34,7 +121,16 @@
+       }
+ 
+       Logger::info(str::format("Vulkan: Found vkGetInstanceProcAddr in ", dllName, " @ 0x", std::hex, reinterpret_cast<uintptr_t>(proc)));
++#if defined(__ANDROID__)
++      // vortek: wrap vkGetInstanceProcAddr for device logging
++      vortek::g_real_vkGetInstanceProcAddr = reinterpret_cast<PFN_vkGetInstanceProcAddr>(proc);
++      vortek::g_real_EnumDevExt            = nullptr;
++      vortek::g_real_GetPhysDevProps2      = nullptr;
++      vortek::g_logged                     = false;
++      return std::make_pair(library, vortek::getInstanceProcAddr);
++#else
+       return std::make_pair(library, reinterpret_cast<PFN_vkGetInstanceProcAddr>(proc));
++#endif
+     }
+ 
+     Logger::err("Vulkan: vkGetInstanceProcAddr not found");
+@@ -109,4 +205,4 @@
+       this->vkDestroyDevice(m_device, nullptr);
+   }
+   
+-}
+\ No newline at end of file
++}
+diff -ru --no-dereference -x spirv a/src/wsi/meson.build b/src/wsi/meson.build
+--- a/src/wsi/meson.build	2026-12-23 00:48:30.234726784 +0000
++++ b/src/wsi/meson.build	2026-12-20 17:03:40.000000000 +0000
+@@ -13,9 +13,16 @@
+   'glfw/wsi_monitor_glfw.cpp',
+   'glfw/wsi_platform_glfw.cpp',
+   'glfw/wsi_window_glfw.cpp',
++  # QUBE: qge wsi backend
++'qge/wsi_monitor_qge.cpp',
++  'qge/wsi_platform_qge.cpp',
++  'qge/wsi_window_qge.cpp',
+ ]
+ 
+-wsi_deps = [ dep_displayinfo ]
++wsi_deps = []
++if dep_displayinfo.found()
++  wsi_deps += [ dep_displayinfo ]
++endif
+ 
+ if platform == 'windows'
+   lib_setupapi = cpp.find_library('setupapi')
+diff -ru --no-dereference -x spirv a/src/wsi/wsi_edid.cpp b/src/wsi/wsi_edid.cpp
+--- a/src/wsi/wsi_edid.cpp	2026-12-23 00:48:30.235506703 +0000
++++ b/src/wsi/wsi_edid.cpp	2026-12-20 17:03:40.000000000 +0000
+@@ -1,8 +1,11 @@
++// QUBE: make libdisplay-info optional
++#ifdef HAVE_LIBDISPLAY_INFO
+ extern "C" {
+ #include "libdisplay-info/info.h"
+ #include "libdisplay-info/edid.h"
+ #include "libdisplay-info/cta.h"
+ }
++#endif
+ 
+ #include "wsi_edid.h"
+ 
+@@ -13,6 +16,9 @@
+ 
+   std::optional<WsiDisplayMetadata> parseColorimetryInfo(
+     const WsiEdidData&        edidData) {
++#ifndef HAVE_LIBDISPLAY_INFO
++    return std::nullopt;
++#else
+     WsiDisplayMetadata metadata = {};
+ 
+     di_info* info = di_info_parse_edid(edidData.data(), edidData.size());
+@@ -66,6 +72,6 @@
+ 
+     di_info_destroy(info);
+     return metadata;
+-  }
+-
+-}
+\ No newline at end of file
++#endif
++  } // QUBE: close parseColorimetryInfo outside libdisplay-info guard
++}
+diff -ru --no-dereference -x spirv a/src/wsi/wsi_platform.cpp b/src/wsi/wsi_platform.cpp
+--- a/src/wsi/wsi_platform.cpp	2026-12-23 00:48:30.235506703 +0000
++++ b/src/wsi/wsi_platform.cpp	2026-12-20 17:03:40.000000000 +0000
+@@ -21,6 +21,10 @@
+ #if defined(DXVK_WSI_GLFW)
+     &GlfwWSI,
+ #endif
++// QUBE: register qge wsi
++#if defined(DXVK_WSI_QGE)
++    &QgeWSI,
++#endif
+   };
+ 
+   void init() {
+@@ -33,6 +37,9 @@
+         // for other platforms however we _need_ to know which WSI to use!
+ #if defined(DXVK_WSI_WIN32)
+         hint = "Win32";
++// QUBE: default to qge wsi on android
++#elif defined(DXVK_WSI_QGE)
++        hint = "QGE";
+ #else
+         throw DxvkError("DXVK_WSI_DRIVER environment variable unset");
+ #endif
+diff -ru --no-dereference -x spirv a/src/wsi/wsi_platform.h b/src/wsi/wsi_platform.h
+--- a/src/wsi/wsi_platform.h	2026-12-23 00:48:30.235506703 +0000
++++ b/src/wsi/wsi_platform.h	2026-12-20 17:03:40.000000000 +0000
+@@ -114,6 +114,10 @@
+ #if defined(DXVK_WSI_GLFW)
+   extern WsiBootstrap GlfwWSI;
+ #endif
++// QUBE: qge wsi bootstrap
++#if defined(DXVK_WSI_QGE)
++  extern WsiBootstrap QgeWSI;
++#endif
+ 
+   void init();
+   void quit();

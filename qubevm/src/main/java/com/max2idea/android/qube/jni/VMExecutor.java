@@ -5,7 +5,11 @@ Copyright (C) Rhn 2026
 package com.max2idea.android.qube.jni;
 
 import android.content.Context;
+import android.content.ContentResolver;
 import android.content.Intent;
+import android.net.Uri;
+import android.system.ErrnoException;
+import android.system.Os;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.Gravity;
@@ -13,6 +17,7 @@ import android.view.Gravity;
 import com.qube.emu.lib.BuildConfig;
 import com.qube.emu.lib.R;
 import com.max2idea.android.qube.files.FileUtils;
+import com.max2idea.android.qube.R;
 import com.max2idea.android.qube.machine.GraphicsCapabilities;
 import com.max2idea.android.qube.machine.Machine;
 import com.max2idea.android.qube.machine.MachineController;
@@ -988,11 +993,77 @@ class VMExecutor extends MachineExecutor {
      *
      * @return String from the native code vm-executor-jni.cpp
      */
+    // QUBE: stage picked custom Vulkan driver into basefileDir/drivers for QUBE_VK_DRIVER
+    private String prepareVkDriver() throws IOException {
+        Machine machine = getMachine();
+        if (machine == null || !GraphicsCapabilities.supportsCustomVkDriver(machine.getVga())) {
+            return null;
+        }
+        String picked = machine.getVkDriver();
+        if (picked == null || picked.trim().isEmpty()) {
+            return null;
+        }
+
+        File dir = new File(QubeApplication.getBasefileDir(), "drivers");
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            throw new IOException("could not create " + dir);
+        }
+
+        // Copy on every start since cacheDir can be cleared by the system
+        File out = new File(dir, "vulkan_custom.so");
+        if (out.exists()) {
+            out.delete();
+        }
+
+        String decoded = FileUtils.decodeDocumentFilePath(picked);
+        InputStream in;
+        if (decoded.startsWith("content://")) {
+            Uri uri = Uri.parse(decoded);
+            ContentResolver resolver = QubeApplication.getInstance().getContentResolver();
+            in = resolver.openInputStream(uri);
+            if (in == null) {
+                throw new IOException("could not open Vulkan driver URI: " + decoded);
+            }
+        } else {
+            in = new FileInputStream(new File(decoded));
+        }
+
+        try (InputStream src = in; OutputStream os = new FileOutputStream(out)) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = src.read(buf)) > 0) {
+                os.write(buf, 0, n);
+            }
+        }
+
+        out.setReadOnly();
+        return out.getAbsolutePath();
+    }
+
     public String start() {
         String res = null;
         try {
             String[] params = prepareParams(QubeApplication.getInstance());
             printParams(params);
+
+            String vkDriverPath;
+            try {
+                vkDriverPath = prepareVkDriver();
+            } catch (IOException e) {
+                Log.e(TAG, "Failed to prepare custom Vulkan driver: " + e.getMessage(), e);
+                ToastUtils.toastLong(QubeApplication.getInstance(),
+                        QubeApplication.getInstance().getString(R.string.vk_driver_corrupt));
+                return res;
+            }
+            try {
+                if (vkDriverPath != null) {
+                    Os.setenv("QUBE_VK_DRIVER", vkDriverPath, true);
+                } else {
+                    Os.unsetenv("QUBE_VK_DRIVER");
+                }
+            } catch (ErrnoException e) {
+                Log.w(TAG, "Failed to update QUBE_VK_DRIVER env var: " + e.getMessage());
+            }
 
             QmpClient.setExternal(QubeSettingsManager.getEnableExternalQMP(QubeApplication.getInstance()));
             String libFilename = getQemuLibrary();
