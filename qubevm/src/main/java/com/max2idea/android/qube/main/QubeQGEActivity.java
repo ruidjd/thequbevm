@@ -52,10 +52,8 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.MenuItemCompat;
-import androidx.annotation.NonNull;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
@@ -96,7 +94,6 @@ import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -961,8 +958,6 @@ public class QubeQGEActivity extends AppCompatActivity
 
     // Pad mTopLayout bottom to lift virtual_keys_container above keyboard, with listener on main_layout to catch insets early
     private int imeBottomInset = 0;
-    private int navBarBottomInset = 0;
-    private boolean imeAnimationRunning = false;
 
     private void initKeyboardInsets() {
         View root = findViewById(R.id.main_layout);
@@ -984,48 +979,11 @@ public class QubeQGEActivity extends AppCompatActivity
                 toolbar.setPadding(cutout.left, cutout.top, cutout.right, 0);
             }
             v.setPadding(navBars.left, 0, navBars.right, navBars.bottom);
-            navBarBottomInset = navBars.bottom;
             imeBottomInset = Math.max(0, imeInsets.bottom - navBars.bottom);
-            if (!imeAnimationRunning) {
-                applyKeyboardInset(imeBottomInset);
-            }
+            applyKeyboardInset(imeBottomInset);
             updateToolbarForKeyboard(insets.isVisible(WindowInsetsCompat.Type.ime()));
             return insets;
         });
-
-        ViewCompat.setWindowInsetsAnimationCallback(root,
-                new WindowInsetsAnimationCompat.Callback(
-                        WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
-                    @Override
-                    public void onPrepare(@NonNull WindowInsetsAnimationCompat animation) {
-                        if ((animation.getTypeMask() & WindowInsetsCompat.Type.ime()) != 0) {
-                            imeAnimationRunning = true;
-                        }
-                    }
-
-                    @NonNull
-                    @Override
-                    public WindowInsetsCompat onProgress(
-                            @NonNull WindowInsetsCompat insets,
-                            @NonNull List<WindowInsetsAnimationCompat> runningAnimations) {
-                        for (WindowInsetsAnimationCompat anim : runningAnimations) {
-                            if ((anim.getTypeMask() & WindowInsetsCompat.Type.ime()) != 0) {
-                                int imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
-                                applyKeyboardInset(Math.max(0, imeBottom - navBarBottomInset));
-                                break;
-                            }
-                        }
-                        return insets;
-                    }
-
-                    @Override
-                    public void onEnd(@NonNull WindowInsetsAnimationCompat animation) {
-                        if ((animation.getTypeMask() & WindowInsetsCompat.Type.ime()) != 0) {
-                            imeAnimationRunning = false;
-                            applyKeyboardInset(imeBottomInset);
-                        }
-                    }
-                });
     }
 
     private void applyKeyboardInset(int bottom) {
