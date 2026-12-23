@@ -106,17 +106,17 @@ jobs:
       - name: Download QEMU source
         if: steps.cache-native.outputs.cache-hit != 'true'
         run: |
-          wget -q https://download.qemu.org/qemu-${{ env.QEMU_VERSION }}.tar.xz
+          wget https://download.qemu.org/qemu-${{ env.QEMU_VERSION }}.tar.xz
 
       - name: Download dependency sources
         if: steps.cache-native.outputs.cache-hit != 'true'
         run: |
-          wget -q https://download.gnome.org/sources/glib/2.90/glib-${{ env.GLIB_VERSION }}.tar.xz
-          wget -q https://github.com/libffi/libffi/releases/download/v${{ env.LIBFFI_VERSION }}/libffi-${{ env.LIBFFI_VERSION }}.tar.gz
-          wget -q https://gitlab.freedesktop.org/pixman/pixman/-/archive/pixman-${{ env.PIXMAN_VERSION }}/pixman-pixman-${{ env.PIXMAN_VERSION }}.tar.gz -O pixman-${{ env.PIXMAN_VERSION }}.tar.gz
-          wget -q https://gitlab.freedesktop.org/slirp/libslirp/-/archive/v${{ env.LIBSLIRP_VERSION }}/libslirp-v${{ env.LIBSLIRP_VERSION }}.zip
-          wget -q https://github.com/anholt/libepoxy/archive/refs/tags/${{ env.EPOXY_VERSION }}.zip -O libepoxy-${{ env.EPOXY_VERSION }}.zip
-          wget -q https://gitlab.freedesktop.org/virgl/virglrenderer/-/archive/virglrenderer-${{ env.VIRGLRENDERER_VERSION }}/virglrenderer-virglrenderer-${{ env.VIRGLRENDERER_VERSION }}.tar.gz -O virglrenderer-${{ env.VIRGLRENDERER_VERSION }}.tar.gz
+          wget https://download.gnome.org/sources/glib/2.90/glib-${{ env.GLIB_VERSION }}.tar.xz
+          wget https://github.com/libffi/libffi/releases/download/v${{ env.LIBFFI_VERSION }}/libffi-${{ env.LIBFFI_VERSION }}.tar.gz
+          wget https://gitlab.freedesktop.org/pixman/pixman/-/archive/pixman-${{ env.PIXMAN_VERSION }}/pixman-pixman-${{ env.PIXMAN_VERSION }}.tar.gz -O pixman-${{ env.PIXMAN_VERSION }}.tar.gz
+          wget https://gitlab.freedesktop.org/slirp/libslirp/-/archive/v${{ env.LIBSLIRP_VERSION }}/libslirp-v${{ env.LIBSLIRP_VERSION }}.zip
+          wget https://github.com/anholt/libepoxy/archive/refs/tags/${{ env.EPOXY_VERSION }}.zip -O libepoxy-${{ env.EPOXY_VERSION }}.zip
+          wget https://gitlab.freedesktop.org/virgl/virglrenderer/-/archive/virglrenderer-${{ env.VIRGLRENDERER_VERSION }}/virglrenderer-virglrenderer-${{ env.VIRGLRENDERER_VERSION }}.tar.gz -O virglrenderer-${{ env.VIRGLRENDERER_VERSION }}.tar.gz
           git clone --depth 1 https://github.com/rhn-1k/qubevm-bios.git bios
           git clone --depth 1 --branch v${{ env.DXVK_VERSION }} --recurse-submodules https://github.com/doitsujin/dxvk.git dxvk
 
