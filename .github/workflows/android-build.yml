@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        host: [ arm64-v8a, x86_64 ]
+        host: [ arm64-v8a ]
 
     steps:
       - name: Checkout code
@@ -44,8 +44,8 @@ jobs:
           else
             QEMU_VERSION="$QEMU_VERSION"
           fi
-          BUILD_GUEST="x86_64-softmmu,aarch64-softmmu,ppc64-softmmu,sparc-softmmu"
-          BUILD_GUEST_LABEL="all"
+          BUILD_GUEST="x86_64-softmmu"
+          BUILD_GUEST_LABEL="x86_64"
           echo "QEMU_VERSION=$QEMU_VERSION" >> $GITHUB_ENV
           echo "BUILD_GUEST=$BUILD_GUEST" >> $GITHUB_ENV
           echo "BUILD_GUEST_LABEL=$BUILD_GUEST_LABEL" >> $GITHUB_ENV
@@ -117,7 +117,7 @@ jobs:
           wget -q https://gitlab.freedesktop.org/slirp/libslirp/-/archive/v${{ env.LIBSLIRP_VERSION }}/libslirp-v${{ env.LIBSLIRP_VERSION }}.zip
           wget -q https://github.com/anholt/libepoxy/archive/refs/tags/${{ env.EPOXY_VERSION }}.zip -O libepoxy-${{ env.EPOXY_VERSION }}.zip
           wget -q https://gitlab.freedesktop.org/virgl/virglrenderer/-/archive/virglrenderer-${{ env.VIRGLRENDERER_VERSION }}/virglrenderer-virglrenderer-${{ env.VIRGLRENDERER_VERSION }}.tar.gz -O virglrenderer-${{ env.VIRGLRENDERER_VERSION }}.tar.gz
-          git clone --depth 1 https://github.com/nixltch/QubeVM-BIOS.git bios
+          git clone --depth 1 https://github.com/rhn-1k/qubevm-bios.git bios
           git clone --depth 1 --branch v${{ env.DXVK_VERSION }} --recurse-submodules https://github.com/doitsujin/dxvk.git dxvk
 
       - name: Extract sources into jni
