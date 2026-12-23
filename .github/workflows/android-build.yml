@@ -8,13 +8,13 @@ on:
       qemu_version:
         description: 'QEMU version to build'
         required: true
-        default: '7.2.22'
+        default: '11.2.0'
         type: choice
         options:
           - 7.2.22
           - 11.2.0
 env:
-  QEMU_VERSION: "11.2.0"
+  QEMU_VERSION: "7.2.22"
   GLIB_VERSION: "2.90.2"
   LIBFFI_VERSION: "3.8.3"
   PIXMAN_VERSION: "0.46.4"
@@ -114,9 +114,9 @@ jobs:
           wget https://download.gnome.org/sources/glib/2.90/glib-${{ env.GLIB_VERSION }}.tar.xz
           wget https://github.com/libffi/libffi/releases/download/v${{ env.LIBFFI_VERSION }}/libffi-${{ env.LIBFFI_VERSION }}.tar.gz
           wget https://gitlab.freedesktop.org/pixman/pixman/-/archive/pixman-${{ env.PIXMAN_VERSION }}/pixman-pixman-${{ env.PIXMAN_VERSION }}.tar.gz -O pixman-${{ env.PIXMAN_VERSION }}.tar.gz
-          wget https://gitlab.freedesktop.org/slirp/libslirp/-/archive/v${{ env.LIBSLIRP_VERSION }}/libslirp-v${{ env.LIBSLIRP_VERSION }}.zip
+          git clone --depth 1 --branch v${{ env.LIBSLIRP_VERSION }} https://gitlab.freedesktop.org/slirp/libslirp.git libslirp
           wget https://github.com/anholt/libepoxy/archive/refs/tags/${{ env.EPOXY_VERSION }}.zip -O libepoxy-${{ env.EPOXY_VERSION }}.zip
-          wget https://gitlab.freedesktop.org/virgl/virglrenderer/-/archive/virglrenderer-${{ env.VIRGLRENDERER_VERSION }}/virglrenderer-virglrenderer-${{ env.VIRGLRENDERER_VERSION }}.tar.gz -O virglrenderer-${{ env.VIRGLRENDERER_VERSION }}.tar.gz
+          git clone --depth 1 --branch ${{ env.VIRGLRENDERER_VERSION }} https://gitlab.freedesktop.org/virgl/virglrenderer.git virglrenderer
           git clone --depth 1 https://github.com/rhn-1k/qubevm-bios.git bios
           git clone --depth 1 --branch v${{ env.DXVK_VERSION }} --recurse-submodules https://github.com/doitsujin/dxvk.git dxvk
 
@@ -128,19 +128,17 @@ jobs:
           tar -xJf ${{ github.workspace }}/glib-${{ env.GLIB_VERSION }}.tar.xz && mv glib-${{ env.GLIB_VERSION }} glib
           tar -xzf ${{ github.workspace }}/libffi-${{ env.LIBFFI_VERSION }}.tar.gz && mv libffi-${{ env.LIBFFI_VERSION }} libffi
           tar -xzf ${{ github.workspace }}/pixman-${{ env.PIXMAN_VERSION }}.tar.gz && mv pixman-pixman-${{ env.PIXMAN_VERSION }} pixman
-          tar -xzf ${{ github.workspace }}/virglrenderer-${{ env.VIRGLRENDERER_VERSION }}.tar.gz && mv virglrenderer-virglrenderer-${{ env.VIRGLRENDERER_VERSION }} virglrenderer
           unzip -q ${{ github.workspace }}/libepoxy-${{ env.EPOXY_VERSION }}.zip && mv libepoxy-${{ env.EPOXY_VERSION }} libepoxy
           cp -r ${{ github.workspace }}/bios bios
           cp -r ${{ github.workspace }}/dxvk dxvk
+          cp -r ${{ github.workspace }}/virglrenderer virglrenderer
 
       - name: Place libslirp into QEMU subprojects
         if: steps.cache-native.outputs.cache-hit != 'true' && (env.QEMU_VERSION == '7.2.22' || env.QEMU_VERSION == '11.2.0')
         working-directory: qubevm/src/main/jni
         run: |
           mkdir -p qemu/subprojects
-          unzip -q ${{ github.workspace }}/libslirp-v${{ env.LIBSLIRP_VERSION }}.zip -d qemu/subprojects/
-          mv qemu/subprojects/libslirp-v${{ env.LIBSLIRP_VERSION }} \
-             qemu/subprojects/libslirp
+          cp -r ${{ github.workspace }}/libslirp qemu/subprojects/libslirp
 
       - name: Patch QEMU
         if: steps.cache-native.outputs.cache-hit != 'true'
