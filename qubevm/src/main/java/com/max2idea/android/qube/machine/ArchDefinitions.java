@@ -45,6 +45,9 @@ public class ArchDefinitions {
                 networkCards.addAll(commonNetworkCards);
                 networkCards.addAll(Arrays.asList(Installer.getAttrs(context, R.raw.arm_nic_cards)));
                 break;
+            case aarch64_windows:
+                networkCards.add("virtio-net-pci");
+                break;
             case ppc:
             case ppc64:
                 networkCards.addAll(commonNetworkCards);
@@ -96,6 +99,11 @@ public class ArchDefinitions {
             vgaValues.add(GraphicsCapabilities.VIRTIO_GPU_GL_PCI);
         }
 
+        if (QubeApplication.arch == Config.Arch.aarch64_windows) {
+            vgaValues.add("ramfb");
+            return vgaValues;
+        }
+
         if (QubeApplication.arch == Config.Arch.ppc || QubeApplication.arch == Config.Arch.ppc64) {
             vgaValues.add("ati-vga");
             vgaValues.add("cirrus-vga");
@@ -144,6 +152,11 @@ public class ArchDefinitions {
         if (QubeApplication.arch == Config.Arch.sparc || QubeApplication.arch == Config.Arch.m68k)
             return arrList;
 
+        if (QubeApplication.arch == Config.Arch.aarch64_windows) {
+            arrList.add("usb-tablet");
+            return arrList;
+        }
+
         arrList.add("ps2");
         arrList.add("usb-mouse");
         arrList.add("usb-tablet");
@@ -172,6 +185,9 @@ public class ArchDefinitions {
         if (stored == null) {
             return null;
         }
+        if ("aarch64-windows".equals(stored)) {
+            return Config.Arch.aarch64_windows;
+        }
         try {
             return Config.Arch.valueOf(stored);
         } catch (IllegalArgumentException ex) {
@@ -186,8 +202,12 @@ public class ArchDefinitions {
         // Load the QEMU guest architectures based on the libs directory
         // because it's more solid
         for (Config.Arch arch : Config.Arch.values()) {
-            if (loader.findLibrary("qemu-system-" + arch.name()) != null)
+            if (arch == Config.Arch.aarch64_windows) {
+                if (loader.findLibrary("winvm") != null)
+                    arrList.add("aarch64-windows");
+            } else if (loader.findLibrary("qemu-system-" + arch.name()) != null) {
                 arrList.add(arch.name());
+            }
         }
         return arrList;
     }
@@ -211,6 +231,9 @@ public class ArchDefinitions {
             case aarch64:
                 arrList.add(context.getString(R.string.default_option));
                 arrList.addAll(Arrays.asList(Installer.getAttrs(context, R.raw.arm_cpu)));
+                break;
+            case aarch64_windows:
+                arrList.add("cortex-a76");
                 break;
             case ppc:
             case ppc64:
@@ -243,6 +266,9 @@ public class ArchDefinitions {
             case arm:
             case aarch64:
                 arrList.addAll(Arrays.asList(Installer.getAttrs(context, R.raw.arm_machine_types)));
+                break;
+            case aarch64_windows:
+                arrList.add("virt");
                 break;
             case ppc:
             case ppc64:

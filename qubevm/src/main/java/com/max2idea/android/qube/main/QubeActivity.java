@@ -2610,6 +2610,7 @@ public class QubeActivity extends AppCompatActivity
         }
 
         setRowVisibility(R.id.kvml, View.VISIBLE);
+
     }
 
     private void setRowVisibility(int viewId, int visibility) {
@@ -4390,7 +4391,6 @@ public class QubeActivity extends AppCompatActivity
         mMachineType.invalidate();
         int pos = machineTypeAdapter.getPosition(SpinnerAdapter.getDisplayValue(mMachineType, machineType));
         mMachineType.setSelection(Math.max(pos, 0));
-
     }
 
     private void populateUI() {

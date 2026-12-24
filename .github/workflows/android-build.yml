@@ -23,6 +23,11 @@ env:
   VIRGLRENDERER_VERSION: "1.3.0"
   DXVK_VERSION: "3.2.1"
   NDK_ROOT: "${{ github.workspace }}/android-ndk-r30"
+  CCACHE_DIR: "${{ github.workspace }}/.ccache"
+  CCACHE_MAXSIZE: "5G"
+  CCACHE_COMPILERCHECK: "content"
+  CCACHE_BASEDIR: "${{ github.workspace }}"
+  NDK_CCACHE: "ccache"
 
 jobs:
   build:
@@ -44,8 +49,8 @@ jobs:
           else
             QEMU_VERSION="$QEMU_VERSION"
           fi
-          BUILD_GUEST="x86_64-softmmu"
-          BUILD_GUEST_LABEL="x86_64"
+          BUILD_GUEST="aarch64-softmmu"
+          BUILD_GUEST_LABEL="aarch64"
           echo "QEMU_VERSION=$QEMU_VERSION" >> $GITHUB_ENV
           echo "BUILD_GUEST=$BUILD_GUEST" >> $GITHUB_ENV
           echo "BUILD_GUEST_LABEL=$BUILD_GUEST_LABEL" >> $GITHUB_ENV
@@ -61,11 +66,7 @@ jobs:
       - name: Install deps
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y \
-            make autoconf automake git \
-            binutils libtool-bin pkg-config flex bison \
-            gettext texinfo rsync apksigner \
-            libglib2.0-dev libpixman-1-dev zlib1g-dev gtk-doc-tools glslang-tools build-essential python3 acpica-tools
+          sudo apt-get install -y make autoconf automake git ccache binutils libtool-bin pkg-config flex bison gettext texinfo rsync apksigner libglib2.0-dev libpixman-1-dev zlib1g-dev gtk-doc-tools glslang-tools build-essential python3 acpica-tools
 
       - name: Install meson + ninja
         run: |
@@ -73,10 +74,10 @@ jobs:
           sudo pip3 install --upgrade meson mako
           meson --version
 
-      # CACHE: Android NDK. Same key every run, so this hits after run #1.
-      - name: Cache Android NDK
+      # CACHE: Android NDK
+      - name: Restore Android NDK
         id: cache-ndk
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: android-ndk-r30
           key: ndk-r30-30.0.16248370
@@ -88,10 +89,69 @@ jobs:
           unzip -q ndk.zip
           rm ndk.zip
 
+      - name: Save Android NDK
+        if: steps.cache-ndk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: android-ndk-r30
+          key: ndk-r30-30.0.16248370
+
       # CACHE: Restore the compiled outputs if found
-      # if something changed, make a new cache
-      - name: Cache native build output
-        id: cache-native
+      - name: Restore glib and libffi
+        id: cache-glib
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            qubevm/src/main/jni/glib
+            qubevm/src/main/jni/libffi
+          key: dep-glib-ffi-${{ matrix.host }}-${{ env.QEMU_VERSION }}-${{ env.GLIB_VERSION }}-${{ env.LIBFFI_VERSION }}-${{ hashFiles('qubevm/src/main/jni/patches/glib-*.patch') }}
+
+      - name: Restore pixman
+        id: cache-pixman
+        uses: actions/cache/restore@v5
+        with:
+          path: qubevm/src/main/jni/pixman
+          key: dep-pixman-${{ matrix.host }}-${{ env.PIXMAN_VERSION }}
+
+      - name: Restore libepoxy
+        id: cache-epoxy
+        uses: actions/cache/restore@v5
+        with:
+          path: qubevm/src/main/jni/libepoxy
+          key: dep-epoxy-${{ matrix.host }}-${{ env.EPOXY_VERSION }}
+
+      - name: Restore virglrenderer
+        id: cache-virgl
+        uses: actions/cache/restore@v5
+        with:
+          path: qubevm/src/main/jni/virglrenderer
+          key: dep-virgl-${{ matrix.host }}-${{ env.VIRGLRENDERER_VERSION }}-${{ hashFiles('qubevm/src/main/jni/patches/virglrenderer-*.patch') }}
+
+      - name: Restore DXVK
+        id: cache-dxvk
+        uses: actions/cache/restore@v5
+        with:
+          path: qubevm/src/main/jni/dxvk
+          key: dep-dxvk-${{ matrix.host }}-${{ env.DXVK_VERSION }}-${{ hashFiles('qubevm/src/main/jni/patches/dxvk-*.patch', 'qubevm/src/main/jni/dxvk-addons/**') }}
+
+      - name: Restore BIOS
+        id: cache-bios
+        uses: actions/cache/restore@v5
+        with:
+          path: qubevm/src/main/jni/bios
+          key: dep-bios-v1
+
+      - name: Restore ccache
+        id: cache-ccache
+        uses: actions/cache/restore@v5
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.host }}-${{ env.QEMU_VERSION }}-${{ env.BUILD_GUEST_LABEL }}-${{ github.sha }}
+          restore-keys: |
+            ccache-${{ matrix.host }}-${{ env.QEMU_VERSION }}-${{ env.BUILD_GUEST_LABEL }}-
+
+      - name: Cache QEMU output
+        id: cache-qemu
         uses: actions/cache@v5
         with:
           path: |
@@ -100,56 +160,75 @@ jobs:
             qubevm/src/main/jniLibs
             qubevm/src/main/assets/**
             !qubevm/src/main/assets/CHANGELOG
+          key: qemu-out-${{ matrix.host }}-${{ env.QEMU_VERSION }}-${{ env.BUILD_GUEST_LABEL }}-${{ hashFiles('qubevm/src/main/jni/patches/qemu-*.patch', 'qubevm/src/main/jni/patches/libslirp-*.patch', 'qubevm/src/main/jni/qemu-addons/**', 'qubevm/src/main/jni/Makefile') }}
 
-          key: native-libs-${{ matrix.host }}-${{ env.QEMU_VERSION }}-${{ env.BUILD_GUEST_LABEL }}-${{ hashFiles('qubevm/src/main/jni/patches/**', 'qubevm/src/main/jni/qemu-addons/**', 'qubevm/src/main/jni/dxvk-addons/**', 'qubevm/src/main/jni/Makefile') }}
-
-      - name: Download QEMU source
-        if: steps.cache-native.outputs.cache-hit != 'true'
-        run: |
-          wget https://download.qemu.org/qemu-${{ env.QEMU_VERSION }}.tar.xz
-
-      - name: Download dependency sources
-        if: steps.cache-native.outputs.cache-hit != 'true'
-        run: |
-          wget https://download.gnome.org/sources/glib/2.90/glib-${{ env.GLIB_VERSION }}.tar.xz
-          wget https://github.com/libffi/libffi/releases/download/v${{ env.LIBFFI_VERSION }}/libffi-${{ env.LIBFFI_VERSION }}.tar.gz
-          wget https://gitlab.freedesktop.org/pixman/pixman/-/archive/pixman-${{ env.PIXMAN_VERSION }}/pixman-pixman-${{ env.PIXMAN_VERSION }}.tar.gz -O pixman-${{ env.PIXMAN_VERSION }}.tar.gz
-          git clone --depth 1 --branch v${{ env.LIBSLIRP_VERSION }} https://gitlab.freedesktop.org/slirp/libslirp.git libslirp
-          wget https://github.com/anholt/libepoxy/archive/refs/tags/${{ env.EPOXY_VERSION }}.zip -O libepoxy-${{ env.EPOXY_VERSION }}.zip
-          git clone --depth 1 --branch ${{ env.VIRGLRENDERER_VERSION }} https://gitlab.freedesktop.org/virgl/virglrenderer.git virglrenderer
-          git clone --depth 1 https://github.com/rhn-1k/qubevm-bios.git bios
-          git clone --depth 1 --branch v${{ env.DXVK_VERSION }} --recurse-submodules https://github.com/doitsujin/dxvk.git dxvk
-
-      - name: Extract sources into jni
-        if: steps.cache-native.outputs.cache-hit != 'true'
+      - name: Fetch QEMU and libslirp
+        if: steps.cache-qemu.outputs.cache-hit != 'true'
         working-directory: qubevm/src/main/jni
         run: |
-          tar -xJf ${{ github.workspace }}/qemu-${{ env.QEMU_VERSION }}.tar.xz && mv qemu-${{ env.QEMU_VERSION }} qemu
-          tar -xJf ${{ github.workspace }}/glib-${{ env.GLIB_VERSION }}.tar.xz && mv glib-${{ env.GLIB_VERSION }} glib
-          tar -xzf ${{ github.workspace }}/libffi-${{ env.LIBFFI_VERSION }}.tar.gz && mv libffi-${{ env.LIBFFI_VERSION }} libffi
-          tar -xzf ${{ github.workspace }}/pixman-${{ env.PIXMAN_VERSION }}.tar.gz && mv pixman-pixman-${{ env.PIXMAN_VERSION }} pixman
-          unzip -q ${{ github.workspace }}/libepoxy-${{ env.EPOXY_VERSION }}.zip && mv libepoxy-${{ env.EPOXY_VERSION }} libepoxy
-          cp -r ${{ github.workspace }}/bios bios
-          cp -r ${{ github.workspace }}/dxvk dxvk
-          cp -r ${{ github.workspace }}/virglrenderer virglrenderer
+          wget -q https://download.qemu.org/qemu-${{ env.QEMU_VERSION }}.tar.xz
+          tar -xJf qemu-${{ env.QEMU_VERSION }}.tar.xz
+          mv qemu-${{ env.QEMU_VERSION }} qemu
+          rm qemu-${{ env.QEMU_VERSION }}.tar.xz
+          if [ "${{ env.QEMU_VERSION }}" = "7.2.22" ] || [ "${{ env.QEMU_VERSION }}" = "11.2.0" ]; then
+            git clone --depth 1 --branch v${{ env.LIBSLIRP_VERSION }} https://gitlab.freedesktop.org/slirp/libslirp.git qemu/subprojects/libslirp
+          fi
 
-      - name: Place libslirp into QEMU subprojects
-        if: steps.cache-native.outputs.cache-hit != 'true' && (env.QEMU_VERSION == '7.2.22' || env.QEMU_VERSION == '11.2.0')
+      - name: Fetch glib and libffi
+        if: steps.cache-glib.outputs.cache-hit != 'true'
         working-directory: qubevm/src/main/jni
         run: |
-          mkdir -p qemu/subprojects
-          cp -r ${{ github.workspace }}/libslirp qemu/subprojects/libslirp
+          wget -q https://download.gnome.org/sources/glib/2.90/glib-${{ env.GLIB_VERSION }}.tar.xz
+          wget -q https://github.com/libffi/libffi/releases/download/v${{ env.LIBFFI_VERSION }}/libffi-${{ env.LIBFFI_VERSION }}.tar.gz
+          tar -xJf glib-${{ env.GLIB_VERSION }}.tar.xz
+          mv glib-${{ env.GLIB_VERSION }} glib
+          rm glib-${{ env.GLIB_VERSION }}.tar.xz
+          tar -xzf libffi-${{ env.LIBFFI_VERSION }}.tar.gz
+          mv libffi-${{ env.LIBFFI_VERSION }} libffi
+          rm libffi-${{ env.LIBFFI_VERSION }}.tar.gz
+
+      - name: Fetch pixman
+        if: steps.cache-pixman.outputs.cache-hit != 'true'
+        working-directory: qubevm/src/main/jni
+        run: |
+          wget -q https://gitlab.freedesktop.org/pixman/pixman/-/archive/pixman-${{ env.PIXMAN_VERSION }}/pixman-pixman-${{ env.PIXMAN_VERSION }}.tar.gz -O pixman.tar.gz
+          tar -xzf pixman.tar.gz
+          mv pixman-pixman-${{ env.PIXMAN_VERSION }} pixman
+          rm pixman.tar.gz
+
+      - name: Fetch libepoxy
+        if: steps.cache-epoxy.outputs.cache-hit != 'true'
+        working-directory: qubevm/src/main/jni
+        run: |
+          wget -q https://github.com/anholt/libepoxy/archive/refs/tags/${{ env.EPOXY_VERSION }}.zip -O libepoxy.zip
+          unzip -q libepoxy.zip
+          mv libepoxy-${{ env.EPOXY_VERSION }} libepoxy
+          rm libepoxy.zip
+
+      - name: Fetch virglrenderer
+        if: steps.cache-virgl.outputs.cache-hit != 'true'
+        working-directory: qubevm/src/main/jni
+        run: git clone --depth 1 --branch ${{ env.VIRGLRENDERER_VERSION }} https://gitlab.freedesktop.org/virgl/virglrenderer.git virglrenderer
+
+      - name: Fetch BIOS
+        if: steps.cache-bios.outputs.cache-hit != 'true'
+        working-directory: qubevm/src/main/jni
+        run: git clone --depth 1 https://github.com/rhn-1k/qubevm-bios.git bios
+
+      - name: Fetch DXVK
+        if: steps.cache-dxvk.outputs.cache-hit != 'true'
+        working-directory: qubevm/src/main/jni
+        run: git clone --depth 1 --branch v${{ env.DXVK_VERSION }} --recurse-submodules https://github.com/doitsujin/dxvk.git dxvk
 
       - name: Patch QEMU
-        if: steps.cache-native.outputs.cache-hit != 'true'
-        working-directory: qubevm/src/main/jni
-        run: |
-          cd qemu && patch -p1 < ../patches/qemu-${{ env.QEMU_VERSION }}.patch
+        if: steps.cache-qemu.outputs.cache-hit != 'true'
+        working-directory: qubevm/src/main/jni/qemu
+        run: patch -p1 < ../patches/qemu-${{ env.QEMU_VERSION }}.patch
 
       - name: Patch glib
-        if: steps.cache-native.outputs.cache-hit != 'true'
+        if: steps.cache-glib.outputs.cache-hit != 'true'
+        working-directory: qubevm/src/main/jni/glib
         run: |
-          cd ${{ github.workspace }}/qubevm/src/main/jni/glib
           if [ "${{ env.QEMU_VERSION }}" = "11.2.0" ]; then
             patch -p1 < ../patches/glib-${{ env.GLIB_VERSION }}.patch
           elif [ "${{ env.QEMU_VERSION }}" = "7.2.22" ]; then
@@ -157,28 +236,24 @@ jobs:
           fi
 
       - name: Patch libslirp
-        if: steps.cache-native.outputs.cache-hit != 'true' && (env.QEMU_VERSION == '7.2.22' || env.QEMU_VERSION == '11.2.0')
-        working-directory: qubevm/src/main/jni
-        run: |
-          cd qemu/subprojects/libslirp \
-            && patch -p1 < ../../../patches/libslirp-${{ env.LIBSLIRP_VERSION }}.patch
+        if: steps.cache-qemu.outputs.cache-hit != 'true' && (env.QEMU_VERSION == '7.2.22' || env.QEMU_VERSION == '11.2.0')
+        working-directory: qubevm/src/main/jni/qemu/subprojects/libslirp
+        run: patch -p1 < ../../../patches/libslirp-${{ env.LIBSLIRP_VERSION }}.patch
 
       - name: Patch virglrenderer
-        if: steps.cache-native.outputs.cache-hit != 'true'
-        working-directory: qubevm/src/main/jni
-        run: |
-          cd virglrenderer && patch -p1 < ../patches/virglrenderer-1.3.0-android-egl.patch
+        if: steps.cache-virgl.outputs.cache-hit != 'true'
+        working-directory: qubevm/src/main/jni/virglrenderer
+        run: patch -p1 < ../patches/virglrenderer-1.3.0-android-egl.patch
 
       - name: Patch DXVK
-        if: steps.cache-native.outputs.cache-hit != 'true'
-        working-directory: qubevm/src/main/jni
+        if: steps.cache-dxvk.outputs.cache-hit != 'true'
+        working-directory: qubevm/src/main/jni/dxvk
         run: |
-          cd dxvk \
-            && patch -p1 < ../patches/dxvk-${{ env.DXVK_VERSION }}.patch \
-            && cp -r ../dxvk-addons/* .
+          patch -p1 < ../patches/dxvk-${{ env.DXVK_VERSION }}.patch
+          cp -r ../dxvk-addons/* .
 
       - name: Build native libraries
-        if: steps.cache-native.outputs.cache-hit != 'true'
+        if: steps.cache-qemu.outputs.cache-hit != 'true'
         working-directory: qubevm/src/main/jni
         env:
           USE_QEMU_VERSION: ${{ env.QEMU_VERSION }}
@@ -189,7 +264,83 @@ jobs:
           BUILD_THREADS: "16"
           NDK_TOOLCHAIN_VERSION: "clang"
           USE_VENUS: ${{ env.USE_VENUS }}
-        run: make qube
+        run: |
+          REAL_CLANG="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          REAL_CLANGXX="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++"
+          test -x "$REAL_CLANG"
+          test -x "$REAL_CLANGXX"
+          mkdir -p /tmp/ccache-wrap
+          printf '#!/bin/sh\nexec ccache "%s" "$@"\n' "$REAL_CLANG" > /tmp/ccache-wrap/clang
+          printf '#!/bin/sh\nexec ccache "%s" "$@"\n' "$REAL_CLANGXX" > /tmp/ccache-wrap/clang++
+          chmod +x /tmp/ccache-wrap/clang /tmp/ccache-wrap/clang++
+          ccache -M "$CCACHE_MAXSIZE"
+          ccache -z || true
+          make qube CC=/tmp/ccache-wrap/clang CXX=/tmp/ccache-wrap/clang++
+          ccache -s || true
+
+      # CACHE: save completed libs and ccache even if a later step fails
+      - name: Check built dependencies
+        id: check-deps
+        if: always()
+        working-directory: qubevm/src/main/jni
+        run: |
+          test -d glib && test -d libffi && echo "glib=true" >> $GITHUB_OUTPUT || echo "glib=false" >> $GITHUB_OUTPUT
+          test -d pixman && echo "pixman=true" >> $GITHUB_OUTPUT || echo "pixman=false" >> $GITHUB_OUTPUT
+          test -f libepoxy/build-android/install/lib/libepoxy.so && echo "epoxy=true" >> $GITHUB_OUTPUT || echo "epoxy=false" >> $GITHUB_OUTPUT
+          test -f virglrenderer/build-android/install/lib/libvirglrenderer.so && echo "virgl=true" >> $GITHUB_OUTPUT || echo "virgl=false" >> $GITHUB_OUTPUT
+          test -f dxvk/build-android/install/lib/libdxvk.so && echo "dxvk=true" >> $GITHUB_OUTPUT || echo "dxvk=false" >> $GITHUB_OUTPUT
+          test -d bios && echo "bios=true" >> $GITHUB_OUTPUT || echo "bios=false" >> $GITHUB_OUTPUT
+
+      - name: Save glib and libffi
+        if: always() && steps.cache-glib.outputs.cache-hit != 'true' && steps.check-deps.outputs.glib == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            qubevm/src/main/jni/glib
+            qubevm/src/main/jni/libffi
+          key: dep-glib-ffi-${{ matrix.host }}-${{ env.QEMU_VERSION }}-${{ env.GLIB_VERSION }}-${{ env.LIBFFI_VERSION }}-${{ hashFiles('qubevm/src/main/jni/patches/glib-*.patch') }}
+
+      - name: Save pixman
+        if: always() && steps.cache-pixman.outputs.cache-hit != 'true' && steps.check-deps.outputs.pixman == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: qubevm/src/main/jni/pixman
+          key: dep-pixman-${{ matrix.host }}-${{ env.PIXMAN_VERSION }}
+
+      - name: Save libepoxy
+        if: always() && steps.cache-epoxy.outputs.cache-hit != 'true' && steps.check-deps.outputs.epoxy == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: qubevm/src/main/jni/libepoxy
+          key: dep-epoxy-${{ matrix.host }}-${{ env.EPOXY_VERSION }}
+
+      - name: Save virglrenderer
+        if: always() && steps.cache-virgl.outputs.cache-hit != 'true' && steps.check-deps.outputs.virgl == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: qubevm/src/main/jni/virglrenderer
+          key: dep-virgl-${{ matrix.host }}-${{ env.VIRGLRENDERER_VERSION }}-${{ hashFiles('qubevm/src/main/jni/patches/virglrenderer-*.patch') }}
+
+      - name: Save DXVK
+        if: always() && steps.cache-dxvk.outputs.cache-hit != 'true' && steps.check-deps.outputs.dxvk == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: qubevm/src/main/jni/dxvk
+          key: dep-dxvk-${{ matrix.host }}-${{ env.DXVK_VERSION }}-${{ hashFiles('qubevm/src/main/jni/patches/dxvk-*.patch', 'qubevm/src/main/jni/dxvk-addons/**') }}
+
+      - name: Save BIOS
+        if: always() && steps.cache-bios.outputs.cache-hit != 'true' && steps.check-deps.outputs.bios == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: qubevm/src/main/jni/bios
+          key: dep-bios-v1
+
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v5
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.host }}-${{ env.QEMU_VERSION }}-${{ env.BUILD_GUEST_LABEL }}-${{ github.sha }}
 
       - name: Dump QEMU config logs on failure
         if: failure()
@@ -234,20 +385,13 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build release APK
-        run: |
-          ./gradlew :qubevm:assembleRelease --no-daemon --stacktrace \
-            -PuseVenus=${{ env.USE_VENUS }} -PqemuVersion=${{ env.QEMU_VERSION }}
+        run: ./gradlew :qubevm:assembleRelease --no-daemon --stacktrace -PuseVenus=${{ env.USE_VENUS }} -PqemuVersion=${{ env.QEMU_VERSION }}
 
       - name: Sign release APK
         run: |
           APK="$(find qubevm/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$APK"
-          apksigner sign \
-            --ks keystore/QubeVM.keystore \
-            --ks-key-alias QubeVM \
-            --ks-pass pass:171717 \
-            --key-pass pass:171717 \
-            "$APK"
+          apksigner sign --ks keystore/QubeVM.keystore --ks-key-alias QubeVM --ks-pass pass:171717 --key-pass pass:171717 "$APK"
 
       - name: Package
         run: |

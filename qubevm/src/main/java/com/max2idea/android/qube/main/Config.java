@@ -115,7 +115,7 @@ public class Config {
     public static boolean syncFilesOnClose = true;
 
     public enum Arch {
-        x86, x86_64, arm, aarch64, ppc, ppc64, sparc, m68k
+        x86, x86_64, arm, aarch64, aarch64_windows, ppc, ppc64, sparc, m68k
     }
 
     //Enable if you build with KVM support, needes android-21 platform
