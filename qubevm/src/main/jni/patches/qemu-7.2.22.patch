@@ -1226,23 +1226,3 @@ diff -ru --no-dereference qemu-7.2.22/util/mmap-alloc.c qemu-7.2.22-work/util/mm
  #define MAP_SYNC              0x0
  #define MAP_SHARED_VALIDATE   0x0
  #endif /* CONFIG_LINUX */
-diff -ruN qemu-7.2.22/accel/meson.build qemu-7.2.22-qube/accel/meson.build
---- qemu-7.2.22/accel/meson.build
-+++ qemu-7.2.22-qube/accel/meson.build
-@@ -5,6 +5,7 @@
- subdir('tcg')
- if have_system
-   subdir('hvf')
-   subdir('qtest')
-   subdir('kvm')
-   subdir('xen')
-diff -ruN qemu-7.2.22/target/arm/meson.build qemu-7.2.22-qube/target/arm/meson.build
---- qemu-7.2.22/target/arm/meson.build
-+++ qemu-7.2.22-qube/target/arm/meson.build
-@@ -66,6 +66,7 @@
- ))
- 
- subdir('hvf')
- 
- target_arch += {'arm': arm_ss}
- target_softmmu_arch += {'arm': arm_softmmu_ss}
