@@ -49,8 +49,8 @@ jobs:
           else
             QEMU_VERSION="$QEMU_VERSION"
           fi
-          BUILD_GUEST="aarch64-softmmu"
-          BUILD_GUEST_LABEL="aarch64"
+          BUILD_GUEST="x86_64-softmmu"
+          BUILD_GUEST_LABEL="x86_64"
           echo "QEMU_VERSION=$QEMU_VERSION" >> $GITHUB_ENV
           echo "BUILD_GUEST=$BUILD_GUEST" >> $GITHUB_ENV
           echo "BUILD_GUEST_LABEL=$BUILD_GUEST_LABEL" >> $GITHUB_ENV
