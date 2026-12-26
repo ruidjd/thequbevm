@@ -49,10 +49,6 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
             new ColumnDef(MachineProperty.MEMORY, "TEXT"),
             new ColumnDef(MachineProperty.BOOT_CONFIG, "TEXT"),
             new ColumnDef(MachineProperty.BOOT_MENU, "INTEGER"),
-            new ColumnDef(MachineProperty.KERNEL, "TEXT"),
-            new ColumnDef(MachineProperty.INITRD, "TEXT"),
-            new ColumnDef(MachineProperty.DTB, "TEXT"),
-            new ColumnDef(MachineProperty.APPEND, "TEXT"),
             new ColumnDef(MachineProperty.NETCONFIG, "TEXT"),
             new ColumnDef(MachineProperty.NICCONFIG, "TEXT"),
             new ColumnDef(MachineProperty.HOSTFWD, "TEXT"),
@@ -64,12 +60,7 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
             new ColumnDef(MachineProperty.UI, "TEXT"),
             new ColumnDef(MachineProperty.MOUSE, "TEXT"),
             new ColumnDef(MachineProperty.KEYBOARD, "TEXT"),
-            new ColumnDef(MachineProperty.DISABLE_ACPI, "INTEGER"),
-            new ColumnDef(MachineProperty.DISABLE_HPET, "INTEGER"),
-            new ColumnDef(MachineProperty.DISABLE_TSC, "INTEGER"),
             new ColumnDef(MachineProperty.DISABLE_FD_BOOT_CHK, "INTEGER"),
-            new ColumnDef(MachineProperty.ENABLE_MTTCG, "INTEGER"),
-            new ColumnDef(MachineProperty.ENABLE_KVM, "INTEGER"),
             new ColumnDef(MachineProperty.PRIO, "INTEGER"),
             new ColumnDef(MachineProperty.ENABLE_VENUS, "INTEGER"),
             new ColumnDef(MachineProperty.VENUS_HOST_MEM, "INTEGER"),
@@ -80,7 +71,6 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
             new ColumnDef(MachineProperty.VK_DRIVER, "TEXT"),
             new ColumnDef(MachineProperty.TCG_BUFFER, "INTEGER"),
             new ColumnDef(MachineProperty.STORAGE_DEVICES, "TEXT"),
-            new ColumnDef(MachineProperty.SERIAL_PORTS, "TEXT"),
             new ColumnDef(MachineProperty.EXTRA_PARAMS, "TEXT")
     };
 
@@ -236,47 +226,21 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
         stateValues.put(MachineProperty.CPU.name(), machine.getCpu());
         stateValues.put(MachineProperty.CPUNUM.name(), machine.getCpuNum());
         stateValues.put(MachineProperty.MEMORY.name(), machine.getMemory());
-        stateValues.put(MachineProperty.BOOT_CONFIG.name(), machine.getBootDevice());
         stateValues.put(MachineProperty.NETCONFIG.name(), machine.getNetwork());
         stateValues.put(MachineProperty.NICCONFIG.name(), machine.getNetworkCard());
         stateValues.put(MachineProperty.VGA.name(), machine.getVga());
-        stateValues.put(MachineProperty.VK_DRIVER.name(), machine.getVkDriver());
-        stateValues.put(MachineProperty.VIDEO_MEMORY.name(), machine.getVideoMemory());
-        stateValues.put(MachineProperty.VENUS_HOST_MEM.name(), machine.getVenusHostMem());
-        stateValues.put(MachineProperty.DISABLE_ACPI.name(), machine.getDisableAcpi());
-        stateValues.put(MachineProperty.DISABLE_HPET.name(), machine.getDisableHPET());
-        stateValues.put(MachineProperty.DISABLE_TSC.name(), machine.getDisableTSC());
         stateValues.put(MachineProperty.DISABLE_FD_BOOT_CHK.name(), machine.getDisableFdBootChk());
         stateValues.put(MachineProperty.SOUNDCARD.name(), machine.getSoundCard());
-        stateValues.put(MachineProperty.KERNEL.name(), machine.getKernel());
-        stateValues.put(MachineProperty.INITRD.name(), machine.getInitRd());
-        stateValues.put(MachineProperty.DTB.name(), machine.getDtb());
-        stateValues.put(MachineProperty.APPEND.name(), machine.getAppend());
         stateValues.put(MachineProperty.MACHINETYPE.name(), machine.getMachineType());
         stateValues.put(MachineProperty.ARCH.name(), machine.getArch());
-        stateValues.put(MachineProperty.EXTRA_PARAMS.name(), machine.getExtraParams());
         stateValues.put(MachineProperty.HOSTFWD.name(), machine.getHostFwd());
         stateValues.put(MachineProperty.GUESTFWD.name(), machine.getGuestFwd());
-        if (machine.getRenderer() == 1) {
-            stateValues.put(MachineProperty.UI.name(), "VNC");
-        } else {
-            stateValues.put(MachineProperty.UI.name(), "QGE");
-        }
         stateValues.put(MachineProperty.MOUSE.name(), machine.getMouse());
-        stateValues.put(MachineProperty.KEYBOARD.name(), machine.getKeyboard());
-        stateValues.put(MachineProperty.ENABLE_MTTCG.name(), machine.getEnableMTTCG());
-        stateValues.put(MachineProperty.ENABLE_KVM.name(), machine.getEnableKVM());
         stateValues.put(MachineProperty.PRIO.name(), machine.getPrio());
-        stateValues.put(MachineProperty.ENABLE_VENUS.name(), machine.getEnableVenus());
-        stateValues.put(MachineProperty.BIOS.name(), machine.getBios());
-        stateValues.put(MachineProperty.BIOS_TYPE.name(), machine.getBiosType());
         stateValues.put(MachineProperty.BIOS_CODE.name(), machine.getBiosCode());
         stateValues.put(MachineProperty.BIOS_VARS.name(), machine.getBiosVars());
-        stateValues.put(MachineProperty.TCG_BUFFER.name(), machine.getTcgBuffer());
         stateValues.put(MachineProperty.DNS.name(), machine.getDns());
-        stateValues.put(MachineProperty.BOOT_MENU.name(), machine.getBootMenu());
         stateValues.put(MachineProperty.STORAGE_DEVICES.name(), machine.getStorageDevicesJson());
-        stateValues.put(MachineProperty.SERIAL_PORTS.name(), machine.getSerialPortsJson());
 
         @SuppressLint("SimpleDateFormat")
         SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
@@ -369,48 +333,19 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
             myMachine.setNetworkCard(getStringCol(cur, MachineProperty.NICCONFIG));
             myMachine.setVga(getStringCol(cur, MachineProperty.VGA));
             myMachine.setSoundCard(getStringCol(cur, MachineProperty.SOUNDCARD));
-            myMachine.setDisableACPI(getIntCol(cur, MachineProperty.DISABLE_ACPI));
-            myMachine.setDisableHPET(getIntCol(cur, MachineProperty.DISABLE_HPET));
-            myMachine.setBootDevice(getStringCol(cur, MachineProperty.BOOT_CONFIG));
-            myMachine.setKernel(getStringCol(cur, MachineProperty.KERNEL));
-            myMachine.setInitRd(getStringCol(cur, MachineProperty.INITRD));
-            myMachine.setDtb(getStringCol(cur, MachineProperty.DTB));
-            myMachine.setAppend(getStringCol(cur, MachineProperty.APPEND));
             myMachine.setCpuNum(getIntCol(cur, MachineProperty.CPUNUM));
             myMachine.setMachineType(getStringCol(cur, MachineProperty.MACHINETYPE));
             myMachine.setDisableFdBootChk(getIntCol(cur, MachineProperty.DISABLE_FD_BOOT_CHK));
             myMachine.setArch(getStringCol(cur, MachineProperty.ARCH));
 
-            myMachine.setExtraParams(getStringCol(cur, MachineProperty.EXTRA_PARAMS));
             myMachine.setHostFwd(getStringCol(cur, MachineProperty.HOSTFWD));
             myMachine.setGuestFwd(getStringCol(cur, MachineProperty.GUESTFWD));
-            String ui = getStringCol(cur, MachineProperty.UI);
-            if ("VNC".equals(ui)) {
-                myMachine.setEnableVNC(1);
-                myMachine.setRenderer(1);
-            } else {
-                myMachine.setEnableVNC(0);
-                myMachine.setRenderer(0);
-            }
-            myMachine.setDisableTSC(getIntCol(cur, MachineProperty.DISABLE_TSC));
             myMachine.setMouse(getStringCol(cur, MachineProperty.MOUSE));
-            myMachine.setKeyboard(getStringCol(cur, MachineProperty.KEYBOARD));
-            myMachine.setEnableMTTCG(getIntCol(cur, MachineProperty.ENABLE_MTTCG));
-            myMachine.setEnableKVM(getIntCol(cur, MachineProperty.ENABLE_KVM));
             myMachine.setPrio(getIntCol(cur, MachineProperty.PRIO));
-            myMachine.setEnableVenus(getIntCol(cur, MachineProperty.ENABLE_VENUS));
-            myMachine.setBios(getStringCol(cur, MachineProperty.BIOS));
-            myMachine.setBiosType(getStringCol(cur, MachineProperty.BIOS_TYPE));
             myMachine.setBiosCode(getStringCol(cur, MachineProperty.BIOS_CODE));
             myMachine.setBiosVars(getStringCol(cur, MachineProperty.BIOS_VARS));
-            myMachine.setVkDriver(getStringCol(cur, MachineProperty.VK_DRIVER));
-            myMachine.setTcgBuffer(getIntCol(cur, MachineProperty.TCG_BUFFER));
             myMachine.setDns(getStringCol(cur, MachineProperty.DNS));
-            myMachine.setBootMenu(getIntCol(cur, MachineProperty.BOOT_MENU));
-            myMachine.setVideoMemory(getIntCol(cur, MachineProperty.VIDEO_MEMORY));
-            myMachine.setVenusHostMem(getIntCol(cur, MachineProperty.VENUS_HOST_MEM));
             myMachine.setStorageDevicesJson(getStringCol(cur, MachineProperty.STORAGE_DEVICES));
-            myMachine.setSerialPortsJson(getStringCol(cur, MachineProperty.SERIAL_PORTS));
         }
         cur.close();
 
@@ -481,9 +416,6 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
     @Override
     public void onMachineChanged(Machine machine, MachineProperty property, Object value) {
         switch(property) {
-            case UI:
-                updateMachineField(machine, property, ((int) value) == 1 ? "VNC" : "QGE");
-                return;
             case OTHER:
                 return;
         }

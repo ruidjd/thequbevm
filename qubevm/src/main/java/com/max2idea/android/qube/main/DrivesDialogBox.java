@@ -220,7 +220,7 @@ public class DrivesDialogBox {
         for (int i = 0; i < storageDevices.size(); i++) {
             StorageDeviceConfig dev = storageDevices.get(i);
             if (dev.isRemovable()) {
-                // QEMU limits floppy controller to 2 drives, index 0 and 1
+                // A floppy controller takes to 2 drives, index 0 and 1
                 if (StorageDeviceConfig.TYPE_FLOPPY.equals(dev.getDeviceType())) {
                     int maxFloppy = StorageDeviceConfig.getMaxDevices(StorageDeviceConfig.TYPE_FLOPPY);
                     if (maxFloppy >= 0 && floppyCount >= maxFloppy) {

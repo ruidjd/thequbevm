@@ -36,13 +36,8 @@ public class MachineFilePaths {
                 if (m == null) {
                     continue;
                 }
-                addIfNotEmpty(inUse, m.getKernel());
-                addIfNotEmpty(inUse, m.getInitRd());
-                addIfNotEmpty(inUse, m.getDtb());
-                addIfNotEmpty(inUse, m.getBios());
                 addIfNotEmpty(inUse, m.getBiosCode());
                 addIfNotEmpty(inUse, m.getBiosVars());
-                addIfNotEmpty(inUse, m.getVkDriver());
                 ArrayList<StorageDeviceConfig> drives = m.getStorageDevices();
                 if (drives != null) {
                     for (StorageDeviceConfig drive : drives) {

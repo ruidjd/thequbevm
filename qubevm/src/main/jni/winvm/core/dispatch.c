@@ -1,7 +1,8 @@
+#include "stall.h"
 #include "dispatch.h"
 
-#include "qae_time.h"
 #include <sched.h>
+#include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <dlfcn.h>
@@ -9,13 +10,14 @@
 #include <unistd.h>
 
 #include "exception.h"
+#include "hv_time.h"
 #include "memop.h"
 #include "mmu.h"
 #include "sysreg.h"
 #include "translate.h"
 
 void hv_flush_blocks(HvMachine *m) {
-    /* Every other CPU is parked (stop_the_world): the one moment the TLB layout can change. */
+        // Every other CPU is parked (stop_the_world), the one moment the TLB layout can change.
     if ((hv_knob[HV_K_TLBT] != 0) != hv_tlb_tmajor) {
         hv_tlb_tmajor = hv_knob[HV_K_TLBT] != 0;
         for (int i = 0; i < m->ncpus; i++)
@@ -27,7 +29,7 @@ void hv_flush_blocks(HvMachine *m) {
         if (m->cpus[i]) {
             hv_ijc_reset(m->cpus[i], 0);
             hv_ijc_reset(m->cpus[i], 1);
-            hv_ret_clear(m->cpus[i]); /* they point at code that is going */
+            hv_ret_clear(m->cpus[i]); // they point at code that is going
             memset(m->percpu[i].jc, 0, sizeof m->percpu[i].jc);
         }
     memset(m->hash, 0, sizeof m->hash);
@@ -35,21 +37,25 @@ void hv_flush_blocks(HvMachine *m) {
     m->nslots = 0;
     m->nxchained = 0;
     hv_jit_reset(&m->jit);
-    m->jit.limit = hv_knob[HV_K_JITCAP] > 0 ? ((size_t)hv_knob[HV_K_JITCAP] << 20) / sizeof(uint32_t) : 0; /* MB of it to use (testing) */
-    /* HV_JIT_POISON: nothing old is left to run, so a stale pointer faults where it is used. */
+    m->jit.limit = hv_knob[HV_K_JITCAP] > 0 ? ((size_t)hv_knob[HV_K_JITCAP] << 20) / sizeof(uint32_t) : 0; // MB of it to use (testing)
+        // HV_JIT_POISON, nothing old is left to run, so a stale pointer faults where it is used.
     static int poison = -1;
     if (poison < 0) poison = getenv("HV_JIT_POISON") != NULL;
     m->gen_checks = poison;
     if (poison) {
-        size_t bytes = (size_t)m->jit.capacity * 4;
-        uint32_t *rw = (uint32_t *)((uint8_t *)m->jit.base + m->jit.rw_diff);
-        for (size_t i = 0; i < bytes / 4; i++) rw[i] = 0;
+        static const uint32_t zeros[1024];
+        const size_t chunk = sizeof zeros / sizeof zeros[0];
+        for (size_t i = 0; i < m->jit.capacity; i += chunk) {
+            size_t remaining = m->jit.capacity - i;
+            size_t words = remaining < chunk ? remaining : chunk;
+            hv_jit_write(&m->jit, m->jit.base + i, zeros, words * sizeof zeros[0]);
+        }
         hv_jit_finish(&m->jit, m->jit.base, m->jit.capacity);
     }
 }
 
-/* Parked: not running guest code, nor using its TLB, so other CPUs need not
-   wait for it (TLBIs, a flush). It catches up with requests on the way back. */
+// Parked, not running guest code, nor using its TLB, so other CPUs need not
+// wait for it (TLBIs, a flush). It catches up with requests on the way back.
 static void park(HvCpu *cpu) {
     HvPerCpu *p = cpu->pc_state;
     __atomic_store_n(&p->tlb_live, 0, __ATOMIC_SEQ_CST);
@@ -59,10 +65,10 @@ static void park(HvCpu *cpu) {
 static void unpark(HvCpu *cpu) {
     HvPerCpu *p = cpu->pc_state;
     HvMachine *m = cpu->m;
-    /* A flush rewrites every CPU's branch caches and their salts, taking "parked"
-       to mean nobody is using them. So not back while one runs: hv_cpu_process_requests
-       below may reach them, and a salt read before the flush and stored after it
-       brings the entries of dropped translations back to life. */
+        // A flush rewrites every CPU's branch caches and their salts, taking "parked"
+    // to mean nobody is using them. So not back while one runs, hv_cpu_process_requests
+    // below may reach them, and a salt read before the flush and stored after it
+    // brings the entries of dropped translations back to life.
     for (;;) {
         __atomic_store_n(&p->active, 1, __ATOMIC_SEQ_CST);
         if (!__atomic_load_n(&m->stw_active, __ATOMIC_SEQ_CST)) break;
@@ -72,7 +78,7 @@ static void unpark(HvCpu *cpu) {
         pthread_mutex_unlock(&m->stw_mu);
     }
     __atomic_store_n(&p->tlb_live, 1, __ATOMIC_SEQ_CST);
-    hv_cpu_process_requests(cpu); /* what came in while it was parked */
+    hv_cpu_process_requests(cpu); // what came in while it was parked
 }
 
 static uint32_t block_flags(HvCpu *cpu) {
@@ -85,18 +91,18 @@ static uint32_t block_flags(HvCpu *cpu) {
 }
 
 
-/* Finding a block is lock-free (blocks are only ever added, with a release
-   store, until a flush, which stops every CPU); making one takes the
-   translation lock. Returns NULL if the translations must all be dropped first
-   (m->flush_pending is set: the dispatcher does that, then tries again). */
+// Finding a block is lock-free (blocks are only ever added, with a release
+// store, until a flush, which stops every CPU), making one takes the
+// translation lock. Returns NULL if the translations must all be dropped first
+// (m->flush_pending is set, the dispatcher does that, then tries again).
 #define hash_of hv_block_hash
 #define find hv_block_find
-/* HV_BLOCK_DUMP=file: every 64th (HV_BLOCK_DUMP_EVERY) translated block (guest and host words) for
-   bench/hvdis.py, to see what the translator makes of real code. */
+// HV_BLOCK_DUMP=file, every 64th (HV_BLOCK_DUMP_EVERY) translated block (guest and host words) for
+// bench/hvdis.py, to see what the translator makes of real code.
 static void block_dump(const HvBlock *b, const uint32_t *code) {
     static FILE *f;
     static int on = -1;
-    static uint32_t count, every = 64; /* HV_BLOCK_DUMP_EVERY: the sampling */
+    static uint32_t count, every = 64; // HV_BLOCK_DUMP_EVERY, the sampling
     static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
     if (on < 0) {
         const char *path = getenv("HV_BLOCK_DUMP");
@@ -117,6 +123,24 @@ static void block_dump(const HvBlock *b, const uint32_t *code) {
     pthread_mutex_unlock(&mu);
 }
 
+static int cache_reset_pending(HvMachine *m) {
+    return __atomic_load_n(&m->flush_pending, __ATOMIC_SEQ_CST) ||
+           __atomic_load_n(&m->stw_active, __ATOMIC_SEQ_CST);
+}
+
+// Called with tr_mu held, other vCPUs may exhaust the same region before they park
+// One reset covers every translation from that region
+static HvBlock *request_cache_reset(HvMachine *m, int full) {
+    int requested = !cache_reset_pending(m);
+    if (requested) {
+        if (full) m->stats.flush_full++;
+        __atomic_store_n(&m->flush_pending, 1, __ATOMIC_SEQ_CST);
+    }
+    pthread_mutex_unlock(&m->tr_mu);
+    if (requested) hv_machine_kick_all(m);
+    return NULL;
+}
+
 static HvBlock *lookup(HvCpu *cpu, uint64_t va, uint64_t pa, uint32_t flags, const uint32_t *code, uint32_t avail) {
     HvMachine *m = cpu->m;
     uint32_t j = (uint32_t)((va >> 2) ^ (va >> 18) ^ ((uint64_t)flags << 13)) & ((1u << HV_JC_BITS) - 1);
@@ -133,61 +157,65 @@ static HvBlock *lookup(HvCpu *cpu, uint64_t va, uint64_t pa, uint32_t flags, con
         return b;
     }
 
-    if (m->flush_pending) goto flush_unlocked;
-    /* Writes to this page must take the slow path from now on so we notice them:
-       before its code is read (so a write after that, or the IC IVAU after it,
-       invalidates what we make), and without the lock (it may scan every CPU's
-       TLB; two CPUs doing it at once is harmless). */
+    if (cache_reset_pending(m)) return NULL;
+        // Writes to this page must take the slow path from now on so we notice them,
+    // before its code is read (so a write after that, or the IC IVAU after it,
+    // invalidates what we make), and without the lock (it may scan every CPU's
+    // TLB, two CPUs doing it at once is harmless).
     if (!__atomic_load_n(&ram->code_pages[pg], __ATOMIC_RELAXED)) {
-        __atomic_store_n(&ram->code_pages[pg], 1, __ATOMIC_SEQ_CST); /* before the TLBs: see the end of tlb_fill */
+        __atomic_store_n(&ram->code_pages[pg], 1, __ATOMIC_SEQ_CST); // before the TLBs, see the end of tlb_fill
         m->stats.code_protects++;
-        for (int i = 0; i < m->ncpus; i++) /* in every CPU's TLB, or a write from another CPU goes unnoticed */
+        for (int i = 0; i < m->ncpus; i++) // in every CPU's TLB, or a write from another CPU goes unnoticed
             if (m->cpus[i]) hv_tlb_protect_code_page(m->cpus[i], ram, pg);
         gen = __atomic_load_n(&ram->page_gen[pg], __ATOMIC_ACQUIRE);
     }
-    /* Translate without the lock, into this thread's buffer... */
+        // Translate without the lock, into this thread's buffer...
     HvBlock nb = {.va = va, .pa = pa, .flags = flags, .gen = gen, .ram = ram, .pg = pg, .maker = cpu->index + 1, .jit_gen = __atomic_load_n(&m->jit_gen, __ATOMIC_SEQ_CST)};
-    uint64_t t0 = m->stats_interval ? qae_host_ticks() : 0;
-    if (hv_translate_emit(m, &nb, code, avail) != 0) goto flush_unlocked;
+    uint64_t t0 = m->stats_interval ? hv_ticks() : 0;
+    if (hv_translate_emit(m, &nb, code, avail) != 0) {
+        pthread_mutex_lock(&m->tr_mu);
+        return request_cache_reset(m, 0);
+    }
+    hv_status_probe(cpu, va, code, nb.ninsns);
     if (m->stats_interval) {
-        m->stats.translate_ticks += qae_host_ticks() - t0;
+        m->stats.translate_ticks += hv_ticks() - t0;
         m->stats.translated_insns += nb.ninsns;
     }
-    /* ...and place it in the region (space is reserved atomically, so no lock either)... */
+        // ...and place it in the region (space is reserved atomically, so no lock either)...
     size_t used0 = m->jit.used;
-    if (hv_translate_place(m, &nb) != 0) { /* JIT region full: start over */
+    if (hv_translate_place(m, &nb) != 0) { // JIT region full, start over
         pthread_mutex_lock(&m->tr_mu);
-        m->stats.flush_full++;
-        goto flush;
+        return request_cache_reset(m, 1);
     }
     if (m->gen_checks && nb.jit_gen != __atomic_load_n(&m->jit_gen, __ATOMIC_SEQ_CST))
         fprintf(stderr, "hengevm: cpu %u translated across a flush: gen %u to %u, placed at rx+%llx, used %llx, active %d\n", cpu->index, nb.jit_gen, m->jit_gen, (unsigned long long)(nb.code - m->jit.base) * 4, (unsigned long long)m->jit.used * 4, cpu->pc_state->active);
     block_dump(&nb, code);
-    /* ...then take the lock only to publish it. */
+        // ...then take the lock only to publish it.
     if (pthread_mutex_trylock(&m->tr_mu) != 0) {
-        uint64_t w0 = m->stats_interval ? qae_host_ticks() : 0;
+        uint64_t w0 = m->stats_interval ? hv_ticks() : 0;
         pthread_mutex_lock(&m->tr_mu);
         if (m->stats_interval) {
             m->stats.tr_waits++;
-            m->stats.tr_wait_ticks += qae_host_ticks() - w0;
+            m->stats.tr_wait_ticks += hv_ticks() - w0;
         }
     }
-    b = find(m, h, va, pa, flags, gen); /* another CPU may have just made it: ours is dropped (its space stays used until a flush) */
+    b = find(m, h, va, pa, flags, gen); // another CPU may have just made it, ours is dropped (its space stays used until a flush)
     if (b) {
         pthread_mutex_unlock(&m->tr_mu);
         jc[j].va = va, jc[j].b = b;
         return b;
     }
-    if ((uint32_t)m->nblocks >= m->max_blocks || m->flush_pending) {
-        m->stats.flush_full++;
-        goto flush;
+    if (cache_reset_pending(m)) {
+        pthread_mutex_unlock(&m->tr_mu);
+        return NULL;
     }
+    if ((uint32_t)m->nblocks >= m->max_blocks) return request_cache_reset(m, 1);
     b = &m->blocks[m->nblocks];
     *b = nb;
     m->stats.translations++;
     if (m->stats_interval) {
         m->stats.translated_words += m->jit.used - used0;
-        static uint64_t seen_va[1 << 18], seen_vapa[1 << 18]; /* was this code translated before? (hashed, so approximate) */
+        static uint64_t seen_va[1 << 18], seen_vapa[1 << 18]; // was this code translated before? (hashed, so approximate)
         uint32_t hv = (uint32_t)(((va >> 2) ^ flags) * 0x9e3779b97f4a7c15ull >> 40);
         uint32_t hp = (uint32_t)((((va >> 2) ^ flags) * 0x9e3779b97f4a7c15ull ^ pa * 0xc2b2ae3d27d4eb4full) >> 40);
         if (seen_va[hv >> 6] >> (hv & 63) & 1) m->stats.retrans_va++;
@@ -207,23 +235,16 @@ static HvBlock *lookup(HvCpu *cpu, uint64_t va, uint64_t pa, uint32_t flags, con
     __atomic_store_n(&m->hash[h], b, __ATOMIC_RELEASE);
     pthread_mutex_unlock(&m->tr_mu);
     return b;
-flush_unlocked:
-    pthread_mutex_lock(&m->tr_mu);
-flush:
-    __atomic_store_n(&m->flush_pending, 1, __ATOMIC_SEQ_CST);
-    pthread_mutex_unlock(&m->tr_mu);
-    hv_machine_kick_all(m);
-    return NULL;
 }
 
-/* WFE. xnu's spin loops arm the exclusive monitor on the lock word (LDAXR)
-   and wait for it to change; leaving for the dispatcher every time made a
-   waiting CPU spin through it (a hundred thousand times a second). Wait here
-   instead: the host core sleeps in its own WFE on the host copy of the word,
-   which wakes when another core writes it (or at the event stream, about every
-   microsecond). A request for this CPU (an interrupt, a TLBI) ends the wait, and
-   so does a short timeout, so its timer and devices are seen to. Without a
-   monitor to watch it leaves at once, as before. HV_WFE_SPIN: always that. */
+// WFE. guest spin loops arm the exclusive monitor on the lock word (LDAXR)
+// and wait for it to change, leaving for the dispatcher every time made a
+// waiting CPU spin through it (a hundred thousand times a second). Wait here
+// instead, the host core sleeps in its own WFE on the host copy of the word,
+// which wakes when another core writes it (or at the event stream, about every
+// microsecond). A request for this CPU (an interrupt, a TLBI) ends the wait, and
+// so does a short timeout, so its timer and devices are seen to. Without a
+// monitor to watch it leaves at once, as before. HV_WFE_SPIN, always that.
 static uint32_t wfe(HvCpu *cpu) {
     static int spin = -1;
     if (spin < 0) spin = getenv("HV_WFE_SPIN") != NULL;
@@ -233,32 +254,32 @@ static uint32_t wfe(HvCpu *cpu) {
     uint64_t page = va & ~((1ull << HV_TLB_PAGE_BITS) - 1);
     if (spin || va == ~0ull || (size != 1 && size != 2 && size != 4 && size != 8) || (va & (size - 1)) ||
         e->read_tag == HV_TLB_INVALID || e->read_tag + HV_TLB_ADJ != page) {
-        __atomic_store_n(&cpu->exit_req, 1, __ATOMIC_RELAXED); /* let another CPU run: the dispatcher's way */
+        __atomic_store_n(&cpu->exit_req, 1, __ATOMIC_RELAXED); // let another CPU run, the dispatcher's way
         return 0;
     }
     const void *host = (const void *)(uintptr_t)(va + (uint64_t)e->addend);
     uint64_t want = cpu->excl_val[0] & (size == 8 ? ~0ull : (1ull << (8 * size)) - 1);
-    /* The host's WFE wakes at its event stream (about every microsecond on the
-       Mac); if it does not come back that soon (no event stream), spin instead. */
+        // The host's WFE wakes at its event stream. If it does not come back soon
+    // enough (slow or no event stream), spin instead.
     static int sleep_ok = -1;
     if (sleep_ok < 0) {
-        __asm__ volatile("sevl; wfe" ::: "memory"); /* clear the event register */
-        uint64_t t0 = qae_host_ticks();
+        __asm__ volatile("sevl; wfe" ::: "memory"); // clear the event register
+        uint64_t t0 = hv_ticks();
         __asm__ volatile("wfe" ::: "memory");
-        sleep_ok = qae_host_ticks() - t0 < 24 * 20;
+        sleep_ok = hv_ticks() - t0 < 24 * 20;
     }
-    uint64_t deadline = qae_host_ticks() + 24 * 50; /* 50 us at 24 MHz */
+    uint64_t deadline = hv_ticks() + 24 * 50; // 50 us at 24 MHz
     if (cpu->m->stats_interval) cpu->m->stats.wfe_waits++;
     for (;;) {
         uint64_t v;
-        switch (size) { /* LDAXR arms the host monitor too, so the WFE below wakes on a write */
+        switch (size) { // LDAXR arms the host monitor too, so the WFE below wakes on a write
         case 1: { uint32_t w; __asm__ volatile("ldaxrb %w0, [%1]" : "=r"(w) : "r"(host) : "memory"); v = w; break; }
         case 2: { uint32_t w; __asm__ volatile("ldaxrh %w0, [%1]" : "=r"(w) : "r"(host) : "memory"); v = w; break; }
         case 4: { uint32_t w; __asm__ volatile("ldaxr %w0, [%1]" : "=r"(w) : "r"(host) : "memory"); v = w; break; }
         default: __asm__ volatile("ldaxr %0, [%1]" : "=r"(v) : "r"(host) : "memory"); break;
         }
         if (v != want || __atomic_load_n(&cpu->exit_req, __ATOMIC_RELAXED)) break;
-        if (qae_host_ticks() >= deadline) {
+        if (hv_ticks() >= deadline) {
             __atomic_store_n(&cpu->exit_req, 1, __ATOMIC_RELAXED);
             break;
         }
@@ -269,12 +290,12 @@ static uint32_t wfe(HvCpu *cpu) {
     return 0;
 }
 
-/* After an SVC or ERET, the block the CPU goes to next, if the dispatcher has
-   nothing to do first: no request, interrupt or timer due, no flush, and the
-   block in this CPU's indirect-branch cache for the new state. hv_helper then
-   resumes there instead of leaving (a hundred thousand round trips a second). */
+// After an SVC or ERET, the block the CPU goes to next, if the dispatcher has
+// nothing to do first, no request, interrupt or timer due, no flush, and the
+// block in this CPU's indirect-branch cache for the new state. hv_helper then
+// resumes there instead of leaving (a hundred thousand round trips a second).
 static void *fast_resume(HvCpu *cpu) {
-    static int off = -1; /* HV_NO_FAST_RESUME: every exception and return goes through the dispatcher */
+    static int off = -1; // HV_NO_FAST_RESUME, every exception and return goes through the dispatcher
     if (off < 0) off = getenv("HV_NO_FAST_RESUME") != NULL;
     HvMachine *m = cpu->m;
     HvPerCpu *p = cpu->pc_state;
@@ -285,7 +306,7 @@ static void *fast_resume(HvCpu *cpu) {
         return NULL;
     }
     if ((p->irq_line && !(cpu->daif & HV_PSTATE_I)) || (p->fiq_line && !(cpu->daif & HV_PSTATE_F))) { if (m->stats_interval) m->stats.fr_fail[2]++; return NULL; }
-    if (cpu->timer_due && qae_host_ticks() >= cpu->timer_due) { if (m->stats_interval) m->stats.fr_fail[3]++; return NULL; }
+    if (cpu->timer_due && hv_ticks() >= cpu->timer_due) { if (m->stats_interval) m->stats.fr_fail[3]++; return NULL; }
     uint32_t flags = block_flags(cpu);
     int kernel = flags & HV_BLOCK_EL1;
     uint64_t va = cpu->pc;
@@ -293,7 +314,7 @@ static void *fast_resume(HvCpu *cpu) {
     uint64_t tag = va ^ cpu->ijc_salt[kernel];
     uint64_t *ent = p->ijc + (size_t)(flags & (HV_IJC_TABLES - 1)) * (HV_IJC_TABLE_BYTES / 8) + (size_t)hv_ijc_index(tag) * 2;
     void *code = ent[0] == tag ? (void *)(uintptr_t)ent[1] : ent[2] == tag ? (void *)(uintptr_t)ent[3] : NULL;
-    if (!code) code = hv_ijc_resolve(cpu, va, flags); /* made already but not cached: cache it */
+    if (!code) code = hv_ijc_resolve(cpu, va, flags); // made already but not cached, cache it
     if (code) {
         cpu->exit_reason = HV_EXIT_BRANCH;
         if (m->stats_interval) m->stats.fast_resumes++;
@@ -301,12 +322,12 @@ static void *fast_resume(HvCpu *cpu) {
     return code;
 }
 
-/* Blocks call this through hv_helper_entry. Returns 1 to leave the block. */
-static uint64_t reg_hist[65536]; /* --stats: MRS/MSR/SYS by op0:op1:CRn:CRm:op2; reads low, writes high 32 bits */
+// Blocks call this through hv_helper_entry. Returns 1 to leave the block.
+static uint64_t reg_hist[65536]; // --stats, MRS/MSR/SYS by op0,op1,CRn,CRm,op2, reads low, writes high 32 bits
 
-/* Could this TLBI (just done) change the mapping of pc's page? A page or range
-   containing it, anything wider than one address space, or one address space's
-   all when pc is a user address. */
+// Could this TLBI (just done) change the mapping of pc's page? A page or range
+// containing it, anything wider than one address space, or one address space's
+// all when pc is a user address.
 static int tlbi_may_hit(HvCpu *cpu, uint32_t insn, uint64_t pc) {
     const uint64_t pmask = 0x00ffffffffffffffull & ~((1ull << HV_TLB_PAGE_BITS) - 1);
     uint32_t op1 = (insn >> 16) & 7, crm = (insn >> 8) & 0xf, op2 = (insn >> 5) & 7;
@@ -314,7 +335,7 @@ static int tlbi_may_hit(HvCpu *cpu, uint32_t insn, uint64_t pc) {
     uint64_t xt = rt == 31 ? 0 : cpu->x[rt];
     uint64_t page = pc & pmask;
     if (op1 != 0) return 1;
-    if ((crm == 1 || crm == 3 || crm == 7) && (op2 & 1)) { /* one page (or a large block) */
+    if ((crm == 1 || crm == 3 || crm == 7) && (op2 & 1)) { // one page (or a large block)
         uint64_t va = (uint64_t)((int64_t)((xt & 0xfffffffffffull) << 20) >> 8);
         if ((va & pmask) == page) return 1;
         HvPerCpu *p = cpu->pc_state;
@@ -325,7 +346,7 @@ static int tlbi_may_hit(HvCpu *cpu, uint32_t insn, uint64_t pc) {
         }
         return 0;
     }
-    if ((crm == 2 || crm == 5 || crm == 6) && (op2 & 1)) { /* a range */
+    if ((crm == 2 || crm == 5 || crm == 6) && (op2 & 1)) { // a range
         uint32_t tg = (xt >> 46) & 3;
         int shift = tg == 1 ? 12 : tg == 2 ? 14 : tg == 3 ? 16 : 0;
         if (!shift) return 1;
@@ -334,16 +355,16 @@ static int tlbi_may_hit(HvCpu *cpu, uint32_t insn, uint64_t pc) {
         uint64_t len = pages << shift;
         return page + (1ull << HV_TLB_PAGE_BITS) > va && page < va + len;
     }
-    if ((crm == 1 || crm == 3 || crm == 7) && op2 == 2) return !((pc >> 55) & 1); /* ASIDE1: user pages */
-    return 1; /* VMALLE1 and the rest */
+    if ((crm == 1 || crm == 3 || crm == 7) && op2 == 2) return !((pc >> 55) & 1); // ASIDE1, user pages
+    return 1; // VMALLE1 and the rest
 }
 
 static uint32_t helper(HvCpu *cpu, const HvHelperInfo *info_in);
 
 uint32_t hv_helper(HvCpu *cpu, const HvHelperInfo *info_in) {
     uint32_t r = helper(cpu, info_in);
-    /* An exception just taken (an abort, an undefined instruction, a trap): its
-       vector's block, as after an SVC. */
+        // An exception just taken (an abort, an undefined instruction, a trap), its
+    // vector's block, as after an SVC.
     if (r && cpu->exit_reason == HV_EXIT_EXCEPTION) {
         void *code = fast_resume(cpu);
         if (code) {
@@ -354,17 +375,36 @@ uint32_t hv_helper(HvCpu *cpu, const HvHelperInfo *info_in) {
     return r;
 }
 
+HvTrace hv_htrace[2][HV_TRACE_N];
+uint32_t hv_htrace_n[2];
+
 static uint32_t helper(HvCpu *cpu, const HvHelperInfo *info_in) {
     HvHelperInfo info_copy = *info_in;
-    info_copy.op &= 0xff; /* the rest: hv_helper_thunk's refill flags */
+    info_copy.op &= 0xff; // the rest, hv_helper_thunk's refill flags
     const HvHelperInfo *info = &info_copy;
+    {
+        uint32_t ci = (uint32_t)cpu->index & 1u;
+        uint32_t k = hv_htrace_n[ci]++ & (HV_TRACE_N - 1);
+        HvTrace *t = &hv_htrace[ci][k];
+        t->pc = info->pc;
+        t->insn = info->insn;
+        t->op = info->op;
+        t->x16 = cpu->x[16];
+        t->x17 = cpu->x[17];
+        t->x7 = cpu->x[7];
+        t->x15 = cpu->x[15];
+        t->x30 = cpu->x[30];
+        t->s0 = cpu->spill[0];
+        t->s1 = cpu->spill[1];
+        t->s2 = cpu->spill[2];
+    }
     if (info->op < 12 && cpu->m->stats_interval) cpu->m->stats.helper[info->op]++;
     if (cpu->m->stats_interval && (info->op == HV_OP_MRS || info->op == HV_OP_MSR || info->op == HV_OP_SYS))
         reg_hist[(info->insn >> 5) & 0xffff] += info->op == HV_OP_MRS ? 1 : 1ull << 32;
     switch (info->op) {
     case HV_OP_MEM:
         cpu->m->stat_slow_mem++;
-        if (cpu->m->stats_interval) { /* --stats: which kinds of access take the slow path */
+        if (cpu->m->stats_interval) { // --stats, which kinds of access take the slow path
             HvMemOp op;
             if (hv_mem_decode(info->insn, &op) == 0 && op.kind < 12) cpu->m->stats.slow_kind[op.kind]++;
         }
@@ -376,13 +416,13 @@ static uint32_t helper(HvCpu *cpu, const HvHelperInfo *info_in) {
     case HV_OP_SYS: {
         uint32_t r = hv_sysreg_sys(cpu, info->insn, info->pc);
         if (!r && ((info->insn >> 12) & 0xf) == 8 && tlbi_may_hit(cpu, info->insn, info->pc)) {
-            cpu->pc = info->pc + 4; /* the block carries on otherwise: leave, to fetch the rest anew */
+            cpu->pc = info->pc + 4; // the block carries on otherwise, leave, to fetch the rest anew
             return 1;
         }
         return r;
     }
     case HV_OP_EXCEPTION: {
-        return hv_exception_insn(cpu, info->insn, info->pc); /* SVC: see hv_helper */
+        return hv_exception_insn(cpu, info->insn, info->pc); // SVC, see hv_helper
     }
     case HV_OP_ERET: {
         hv_eret(cpu);
@@ -412,12 +452,12 @@ static uint32_t helper(HvCpu *cpu, const HvHelperInfo *info_in) {
     }
 }
 
-/* Debugging: EL0 is running a block translated from kernel code. Which block, and how did we get here? */
+// Debugging, EL0 is running a block translated from kernel code. Which block, and how did we get here?
 void hv_debug_el0_in_kernel(HvCpu *cpu, const char *what) {
     {
         {
             HvMachine *m = cpu->m;
-            uint32_t *host = (uint32_t *)(uintptr_t)cpu->helper_ret; /* the block's blr into hv_helper_entry */
+            uint32_t *host = (uint32_t *)(uintptr_t)cpu->helper_ret; // the block's blr into hv_helper_entry
             int lo = 0, hi = m->nblocks - 1;
             while (lo < hi) {
                 int mid = (lo + hi + 1) / 2;
@@ -445,39 +485,39 @@ void hv_debug_el0_in_kernel(HvCpu *cpu, const char *what) {
     }
 }
 
-/* WFI: sleep until an interrupt is pending (masked or not) or the next timer
-   event, at most 10 ms. WFI may complete early, so the guest just runs again
-   if nothing happened. */
+// WFI, sleep until an interrupt is pending (masked or not) or the next timer
+// event, at most 10 ms. WFI may complete early, so the guest just runs again
+// if nothing happened.
 static int wait_for_interrupt(HvCpu *cpu) {
     HvMachine *m = cpu->m;
     uint64_t deadline = m->tick ? m->tick(m, cpu) : 0;
     HvPerCpu *p = cpu->pc_state;
     if (p->irq_line || p->fiq_line) return 0;
-    if (!m->tick) return -1; /* nothing could ever wake us */
-    uint64_t now = qae_host_ticks();
-    uint64_t wait_ticks = deadline && deadline > now ? deadline - now : 240000; /* the counter runs at 24 MHz */
+    if (!m->tick) return -1; // nothing could ever wake us
+    uint64_t now = hv_ticks();
+    uint64_t wait_ticks = deadline && deadline > now ? deadline - now : 240000; // the counter runs at 24 MHz
     if (wait_ticks > 240000) wait_ticks = 240000;
-    uint64_t t0 = qae_host_ticks();
-    /* Sleep until the next timer event or until a device thread has work for us. */
-    hv_big_unlock(m); /* let the other CPUs run while this one sleeps */
+    uint64_t t0 = hv_ticks();
+        // Sleep until the next timer event or until a device thread has work for us.
+    hv_big_unlock(m); // let the other CPUs run while this one sleeps
     park(cpu);
-    /* A thread on another CPU often has something for this one microseconds later
-       (a pipe, a Mach message: macOS is made of these), and waking a sleeping host
-       thread takes far longer than that: watch for it a little first. HV_WFI_SPIN: microseconds. */
+        // A thread on another CPU often has something for this one microseconds later
+    // (a pipe or a device irq), and waking a sleeping host
+    // thread takes far longer than that, watch for it a little first. HV_WFI_SPIN, microseconds.
     int spin_us = hv_knob[HV_K_WFI_SPIN];
     if (spin_us) {
-        static int sleep_ok = -1; /* does the host's WFE come back soon by itself? (see wfe()) */
+        static int sleep_ok = -1; // does the host's WFE come back soon by itself? (see wfe())
         if (sleep_ok < 0) {
             __asm__ volatile("sevl; wfe" ::: "memory");
-            uint64_t t = qae_host_ticks();
+            uint64_t t = hv_ticks();
             __asm__ volatile("wfe" ::: "memory");
-            sleep_ok = qae_host_ticks() - t < 24 * 20;
+            sleep_ok = hv_ticks() - t < 24 * 20;
         }
-        uint64_t until = qae_host_ticks() + (uint64_t)spin_us * 24;
+        uint64_t until = hv_ticks() + (uint64_t)spin_us * 24;
         for (;;) {
             uint32_t v;
-            __asm__ volatile("ldaxr %w0, [%1]" : "=r"(v) : "r"(&p->wake_pending) : "memory"); /* a store to it wakes the WFE */
-            if (v || qae_host_ticks() >= until) break;
+            __asm__ volatile("ldaxr %w0, [%1]" : "=r"(v) : "r"(&p->wake_pending) : "memory"); // a store to it wakes the WFE
+            if (v || hv_ticks() >= until) break;
             if (sleep_ok) __asm__ volatile("wfe" ::: "memory");
             else __asm__ volatile("yield" ::: "memory");
         }
@@ -485,22 +525,30 @@ static int wait_for_interrupt(HvCpu *cpu) {
     }
     pthread_mutex_lock(&p->wake_mu);
     if (!p->wake_pending) {
-        struct timespec ts = {(time_t)(wait_ticks / 24000000), (long)(wait_ticks % 24000000) * 1000 / 24};
-        pthread_cond_timedwait_relative_np(&p->wake_cv, &p->wake_mu, &ts);
+        // wake_cv runs on CLOCK_MONOTONIC, so the deadline is absolute monotonic time
+        struct timespec ts;
+        clock_gettime(CLOCK_MONOTONIC, &ts);
+        ts.tv_sec += (time_t)(wait_ticks / 24000000);
+        ts.tv_nsec += (long)((wait_ticks % 24000000) * 1000 / 24);
+        if (ts.tv_nsec >= 1000000000L) {
+            ts.tv_sec += 1;
+            ts.tv_nsec -= 1000000000L;
+        }
+        pthread_cond_timedwait(&p->wake_cv, &p->wake_mu, &ts);
     }
     p->wake_pending = 0;
     pthread_mutex_unlock(&p->wake_mu);
     unpark(cpu);
     hv_big_lock(m);
     m->stats.wfi++;
-    m->stats.wfi_ticks += qae_host_ticks() - t0;
+    m->stats.wfi_ticks += hv_ticks() - t0;
     m->tick(m, cpu);
     return 0;
 }
 
-/* --profile: which guest blocks the sampled host PCs were in. Blocks are laid
-   out in the JIT region in the order they were made, so a binary search over
-   m->blocks finds the one holding a PC. */
+// --profile, which guest blocks the sampled host PCs were in. Blocks are laid
+// out in the JIT region in the order they were made, so a binary search over
+// m->blocks finds the one holding a PC.
 static void print_profile(HvMachine *m) {
     enum { SLOTS = 4096 };
     static struct { uint64_t va; uint32_t flags, n, ninsns; } top[SLOTS];
@@ -520,7 +568,7 @@ static void print_profile(HvMachine *m) {
             const char *name = dladdr(pc, &di) && di.dli_sname ? di.dli_sname : "?";
             static const char *detail;
             if (!detail) detail = getenv("HV_PROF_FN") ? getenv("HV_PROF_FN") : "run";
-            if (!strcmp(name, detail)) { /* per-offset detail for one function (HV_PROF_FN, default the dispatcher loop) */
+            if (!strcmp(name, detail)) { // per-offset detail for one function (HV_PROF_FN, default the dispatcher loop)
                 uint32_t off = (uint32_t)((uint8_t *)pc - (uint8_t *)di.dli_saddr);
                 int r = 0;
                 while (r < nrun && run_off[r].off != off) r++;
@@ -543,7 +591,7 @@ static void print_profile(HvMachine *m) {
         uint32_t h = (uint32_t)((b->va >> 2) ^ b->flags) & (SLOTS - 1);
         int probes = 0;
         while (top[h].n && (top[h].va != b->va || top[h].flags != b->flags) && ++probes < 64) h = (h + 1) & (SLOTS - 1);
-        if (probes == 64) continue; /* table full: the block is too cold to make the list anyway */
+        if (probes == 64) continue; // table full, the block is too cold to make the list anyway
         top[h].va = b->va;
         top[h].flags = b->flags;
         top[h].ninsns = b->ninsns;
@@ -582,13 +630,13 @@ static void print_profile(HvMachine *m) {
 
 static void print_stats(HvCpu *cpu, int force) {
     static uint64_t last_t, start_t;
-    /* This uses floating point, and the host FP registers hold the guest's state. */
+        // This uses floating point, and the host FP registers hold the guest's state.
     hv_fp_leave(cpu);
     uint64_t zero = 0;
     __asm__ volatile("msr fpcr, %0" ::"r"(zero));
     static HvStats last;
     HvMachine *m = cpu->m;
-    uint64_t now = qae_host_ticks();
+    uint64_t now = hv_ticks();
     if (!start_t) start_t = last_t = now;
     if (!force && now - last_t < (uint64_t)m->stats_interval * 24000000ull) {
         hv_fp_enter(cpu);
@@ -609,9 +657,14 @@ static void print_stats(HvCpu *cpu, int force) {
     {
         double tot = 0;
         for (int k = 0; k < 6; k++) tot += RATE(why[k]);
-        /* How much of the interval the CPU thread actually ran: below 100% means the host took it away. */
+                // How much of the interval the CPU thread actually ran, below 100% means the host took it away.
         static double last_busy;
-        (void)last_busy;
+        struct timespec cts;
+        if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cts) == 0) {
+            double busy = cts.tv_sec + cts.tv_nsec / 1e9;
+            fprintf(stderr, "  cpu thread ran %.0f%% of the interval\n", 100 * (busy - last_busy) / dt);
+            last_busy = busy;
+        }
         if (m->ncpus > 1) {
             fprintf(stderr, "  cpus:");
             for (int i = 0; i < m->ncpus; i++)
@@ -622,7 +675,7 @@ static void print_stats(HvCpu *cpu, int force) {
         }
         fprintf(stderr, "  cache drops/s: full %.0f, ASID %.0f, user VA %.0f, kernel VA %.0f, code %.0f (whole user half %.0f, filter full %.0f, big user range %.0f)\n", RATE(reset_why[0]),
                 RATE(reset_why[1]), RATE(reset_why[2]), RATE(reset_why[3]), RATE(reset_why[4]), RATE(reset_why[5]), RATE(reset_why[6]), RATE(reset_why[7]));
-        { /* block hash health: chain lengths and how much of it is stale */
+        { // block hash health, chain lengths and how much of it is stale
             uint64_t used = 0, stale = 0, maxlen = 0, sumsq = 0;
             uint32_t worst = 0;
             for (uint32_t h = 0; h < HV_BLOCK_HASH; h++) {
@@ -707,7 +760,7 @@ static void print_stats(HvCpu *cpu, int force) {
     }
 #undef RATE
     if (m->prof) print_profile(m);
-    /* The five busiest system registers or SYS operations (reads + writes) this interval. */
+        // The five busiest system registers or SYS operations (reads + writes) this interval.
     for (int k = 0; k < 14; k++) {
         uint64_t best = 0;
         uint32_t bi = 0;
@@ -726,19 +779,19 @@ static void print_stats(HvCpu *cpu, int force) {
     hv_fp_enter(cpu);
 }
 
-/* Fill the slot of the chainable exit a block just left through, so it jumps
-   straight to b next time. Chains never need undoing: both blocks are in the
-   same 16 KB page, so when that page's code is invalidated the stale blocks are
-   only reachable from each other, and the exit_req check before every chained
-   jump gets a block that just wrote its own page back to the dispatcher. */
+// Fill the slot of the chainable exit a block just left through, so it jumps
+// straight to b next time. Chains never need undoing, both blocks are in the
+// same 16 KB page, so when that page's code is invalidated the stale blocks are
+// only reachable from each other, and the exit_req check before every chained
+// jump gets a block that just wrote its own page back to the dispatcher.
 static void chain(HvMachine *m, uint64_t *slot, HvBlock *b) {
     uint32_t idx = (uint32_t)(slot - m->slots);
     if (m->gen_checks && (b->jit_gen != m->jit_gen || (m->slot_site[idx] && (uint64_t)(m->slot_site[idx] - m->jit.base) >= m->jit.used)))
         fprintf(stderr, "hengevm: chain slot %u site %p to rx+%llx va %llx: block gen %u now %u\n", idx, (void *)m->slot_site[idx], (unsigned long long)(b->code - m->jit.base) * 4, (unsigned long long)b->va, b->jit_gen, m->jit_gen);
     uint64_t xa = m->slot_xa[idx];
     if (xa) {
-        /* From another page: only to the block in the physical page the exit's
-           check names, and not a stale one (see hv_invalidate_code). */
+                // From another page, only to the block in the physical page the exit's
+        // check names, and not a stale one (see hv_invalidate_code).
         uint64_t page_pa = b->pa & ~((1ull << HV_TLB_PAGE_BITS) - 1);
         uint64_t host = (uint64_t)(uintptr_t)(b->ram->host + (page_pa - b->ram->pa));
         if (host - (b->va & ~((1ull << HV_TLB_PAGE_BITS) - 1)) != xa) return;
@@ -763,7 +816,7 @@ static void chain(HvMachine *m, uint64_t *slot, HvBlock *b) {
         return;
     }
     __atomic_store_n(slot, (uint64_t)(uintptr_t)b->code, __ATOMIC_RELEASE);
-    /* And the stub's B, when the target is in its range: a direct branch, no load. */
+        // And the stub's B, when the target is in its range, a direct branch, no load.
     uint32_t *site = m->slot_site[slot - m->slots];
     int64_t off = site ? b->code - site : 0;
     if (site && off >= -(1 << 25) && off < (1 << 25)) {
@@ -772,7 +825,7 @@ static void chain(HvMachine *m, uint64_t *slot, HvBlock *b) {
         hv_jit_finish(&m->jit, site, 1);
     }
     uint32_t *cond = m->slot_cond[idx];
-    if (cond) { /* the conditional branch to that stub, too */
+    if (cond) { // the conditional branch to that stub, too
         uint32_t insn = *cond;
         if (hv_branch_retarget(&insn, b->code - cond)) {
             hv_jit_write(&m->jit, cond, &insn, 4);
@@ -791,7 +844,7 @@ static int run(HvCpu *cpu, int one) {
     return r;
 }
 
-/* A powered-off CPU waits here, without the big lock, for PSCI CPU_ON. */
+// A powered-off CPU waits here, without the big lock, for PSCI CPU_ON.
 static void wait_while_off(HvCpu *cpu) {
     HvMachine *m = cpu->m;
     HvPerCpu *p = cpu->pc_state;
@@ -809,9 +862,9 @@ static void wait_while_off(HvCpu *cpu) {
     hv_big_lock(m);
 }
 
-/* Dropping every translation: the CPU that finds a flush pending waits until
-   all the others have parked (at this barrier, asleep or off), flushes, and
-   lets them go. Nobody holds a lock while waiting here. */
+// Dropping every translation, the CPU that finds a flush pending waits until
+// all the others have parked (at this barrier, asleep or off), flushes, and
+// lets them go. Nobody holds a lock while waiting here.
 static void stop_the_world(HvCpu *cpu) {
     HvMachine *m = cpu->m;
     pthread_mutex_lock(&m->stw_mu);
@@ -825,7 +878,7 @@ static void stop_the_world(HvCpu *cpu) {
             for (int i = 0; i < m->ncpus; i++)
                 if (m->cpus[i] && m->cpus[i] != cpu && __atomic_load_n(&m->cpus[i]->pc_state->active, __ATOMIC_SEQ_CST)) busy = 1;
             if (!busy) break;
-            hv_cpu_process_requests(cpu); /* one of them may be waiting on a TLBI of ours */
+            hv_cpu_process_requests(cpu); // one of them may be waiting on a TLBI of ours
             if (spins > 100) sched_yield();
         }
         if (m->gen_checks) for (int i = 0; i < m->ncpus; i++) if (m->cpus[i] && m->cpus[i] != cpu && m->cpus[i]->pc_state->active) fprintf(stderr, "hengevm: flush while cpu %d is active\n", i);
@@ -864,8 +917,8 @@ int hv_run_one(HvCpu *cpu) {
     return r;
 }
 
-/* Bring-up aid (log >= 4): report the first block entered with a host address
-   in a guest register, which means the translator leaked one. */
+// Bring-up aid (log >= 4), report the first block entered with a host address
+// in a guest register, which means the translator leaked one.
 static int host_pointer_check(HvCpu *cpu, uint64_t prev_pc) {
     HvMachine *m = cpu->m;
     for (int r = 0; r < 31; r++) {
@@ -888,17 +941,17 @@ static int host_pointer_check(HvCpu *cpu, uint64_t prev_pc) {
 static int run_loop(HvCpu *cpu, int one) {
     HvMachine *m = cpu->m;
     uint32_t since_tick = 0;
-    uint64_t next_due = 0; /* host time of this CPU's next timer event, from its last tick (0: none armed) */
+    uint64_t next_due = 0; // host time of this CPU's next timer event, from its last tick (0, none armed)
     uint64_t last_fault = ~0ull, prev_pc = 0;
     HvBlock *prev_b = NULL;
     uint64_t *pending_chain = NULL;
-    uint64_t chain_pc = 0;    /* where that exit was going, and in which state */
+    uint64_t chain_pc = 0;    // where that exit was going, and in which state
     uint32_t chain_flags = 0;
     uint32_t last_reason = HV_EXIT_BRANCH;
     hv_self = cpu;
     unpark(cpu);
     for (;;) {
-        if (__atomic_load_n(&m->flush_pending, __ATOMIC_SEQ_CST) || __atomic_load_n(&m->stw_active, __ATOMIC_SEQ_CST)) {
+        if (cache_reset_pending(m)) {
             stop_the_world(cpu);
             pending_chain = NULL;
             prev_b = NULL;
@@ -907,27 +960,28 @@ static int run_loop(HvCpu *cpu, int one) {
         hv_cpu_process_requests(cpu);
         if (cpu->halted) return HV_EXIT_HALT;
         if (cpu->off) {
-            wait_while_off(cpu); /* comes back after CPU_ON, reset to its entry point */
+            wait_while_off(cpu); // comes back after CPU_ON, reset to its entry point
             pending_chain = NULL;
             last_reason = HV_EXIT_EXCEPTION;
             continue;
         }
-        /* Someone asked the CPU to leave (the 1 ms kicker, a device, an invalidation): service devices now. */
+                // Someone asked the CPU to leave (the 1 ms kicker, a device, an invalidation), service devices now.
         int kicked = __atomic_exchange_n(&cpu->exit_req, 0, __ATOMIC_RELAXED) != 0;
         if (kicked && m->big_lock_on) {
-            /* Give another CPU its turn. Whatever it does in between may touch
-               what this CPU's exclusive monitor watches, so the monitor clears. */
+                        // Give another CPU its turn. Whatever it does in between may touch
+            // what this CPU's exclusive monitor watches, so the monitor clears.
             cpu->excl_addr = ~0ull;
             hv_big_yield(m);
         }
-        /* Ticks take the device lock, so not every few blocks: on a kick (the 1 ms
-           kicker, a device with work for CPU 0, an interrupt raised for this
-           CPU) or once this CPU's own timer is due. */
-        if (m->tick && (kicked || (++since_tick >= 64 && (since_tick = 0, next_due && qae_host_ticks() >= next_due)))) {
+                // Ticks take the device lock, so not every few blocks, on a kick (the 1 ms
+        // kicker, a device with work for CPU 0, an interrupt raised for this
+        // CPU) or once this CPU's own timer is due.
+        if (m->tick && (kicked || (++since_tick >= 64 && (since_tick = 0, next_due && hv_ticks() >= next_due)))) {
             since_tick = 0;
             next_due = m->tick(m, cpu);
             cpu->timer_due = next_due;
         }
+        if (kicked && m->stats_interval && cpu->index == 0) hv_stall_check(cpu);
         int why = pending_chain ? 0 : kicked ? 1 : last_reason != HV_EXIT_BRANCH ? 2 : 5;
         if (hv_check_interrupts(cpu)) {
             pending_chain = NULL;
@@ -936,10 +990,10 @@ static int run_loop(HvCpu *cpu, int one) {
         if (cpu->pc == m->stop_pc || cpu->pc == m->stop_pc2) {
             if (!m->stop_hook) return HV_EXIT_HALT;
             m->stop_hook(cpu);
-            pending_chain = NULL; /* every call must come back through here */
+            pending_chain = NULL; // every call must come back through here
         }
 
-        if ((m->log || m->gen_checks) && cpu->el && (cpu->sctlr_el1 & 1) && !((cpu->pc >> 55) & 1) && cpu->pc >= 0x100000000ull) { /* EL1 at a user address: how did we get here? */
+        if ((m->log || m->gen_checks) && cpu->el && (cpu->sctlr_el1 & 1) && !((cpu->pc >> 55) & 1) && cpu->pc >= 0x100000000ull) { // EL1 at a user address, how did we get here?
             static int reported;
             if (reported++ < 4) {
                 fprintf(stderr, "hengevm: el1 at user pc %llx: previous block %llx flags %x (%u insns), exit reason %u, why %d, "
@@ -952,7 +1006,7 @@ static int run_loop(HvCpu *cpu, int one) {
                 fprintf(stderr, "\n");
             }
         }
-        if (m->log && !cpu->el && ((cpu->pc >> 55) & 1)) { /* EL0 can never run kernel code: say how we got here */
+        if (m->log && !cpu->el && ((cpu->pc >> 55) & 1)) { // EL0 can never run kernel code, say how we got here
             static int reported;
             if (reported++ < 4)
                 fprintf(stderr, "hengevm: el0 at kernel pc %llx: previous block %llx, exit reason %u, why %d, miss site %llx, "
@@ -964,10 +1018,10 @@ static int run_loop(HvCpu *cpu, int one) {
         uint64_t pa;
         uint32_t avail;
         const uint32_t *code = hv_mmu_fetch(cpu, cpu->pc, &pa, &avail);
-        if (!code) { /* the instruction abort was taken */
-            /* The pc is the vector now, not the branch target: the exit that got
-               here must not be chained to whatever runs next (that put EL0 code
-               on a path straight into the kernel's vector code). */
+        if (!code) { // the instruction abort was taken
+                        // The pc is the vector now, not the branch target, the exit that got
+            // here must not be chained to whatever runs next (that put EL0 code
+            // on a path straight into the kernel's vector code).
             pending_chain = NULL;
             if (cpu->pc == last_fault) return HV_EXIT_FAULT_LOOP;
             last_fault = cpu->pc;
@@ -976,19 +1030,19 @@ static int run_loop(HvCpu *cpu, int one) {
         last_fault = ~0ull;
         uint64_t flushes = m->stats.block_flushes;
         HvBlock *b = lookup(cpu, cpu->pc, pa, block_flags(cpu), code, avail);
-        /* A full flush while translating freed the slot the last exit came through,
-           and new blocks may have it now: chaining it would rewrite one of theirs. */
+                // A full flush while translating freed the slot the last exit came through,
+        // and new blocks may have it now, chaining it would rewrite one of theirs.
         if (m->stats.block_flushes != flushes) pending_chain = NULL;
         if (!b) {
-            /* Everything is about to be dropped, or just was (another CPU may have
-               done the flush this lookup asked for): try again after. */
-            if (m->flush_pending || __atomic_load_n(&m->stw_active, __ATOMIC_SEQ_CST) || m->stats.block_flushes != flushes) continue;
+                        // Everything is about to be dropped, or just was (another CPU may have
+            // done the flush this lookup asked for), try again after.
+            if (cache_reset_pending(m) || m->stats.block_flushes != flushes) continue;
             fprintf(stderr, "hengevm: cannot translate block at %llx\n", (unsigned long long)cpu->pc);
             park(cpu);
             return HV_EXIT_UNSUPPORTED;
         }
-        /* Remember it for indirect branches (not the tests' stop PC: that must reach us). */
-        /* EL0 tables only hold user VAs and EL1 tables kernel VAs, so each half has its own salt. */
+                // Remember it for indirect branches (not the tests' stop PC, that must reach us).
+                // EL0 tables only hold user VAs and EL1 tables kernel VAs, so each half has its own salt.
         int kernel = b->flags & HV_BLOCK_EL1;
         if (m->chain && b->va != m->stop_pc && b->va != m->stop_pc2 && (int)((b->va >> 55) & 1) == kernel) {
             HvPerCpu *pcs = cpu->pc_state;
@@ -996,10 +1050,10 @@ static int run_loop(HvCpu *cpu, int one) {
             uint64_t tag = b->va ^ cpu->ijc_salt[kernel];
             uint64_t *ent = t + (size_t)hv_ijc_index(tag) * 2;
             if (why == 5 && (ent[0] == tag || ent[2] == tag)) {
-                why = 4; /* it was cached: not a miss */
+                why = 4; // it was cached, not a miss
                 static int dbg = -1, shown;
                 if (dbg < 0) dbg = getenv("HV_IJC_DEBUG") != NULL;
-                if (dbg) { /* what instruction came just before the target (put_exit leaves with pc + 4) */
+                if (dbg) { // what instruction came just before the target (put_exit leaves with pc + 4)
                     static uint64_t hist[4], total;
                     uint32_t before = 0;
                     uint64_t off = b->pa - b->ram->pa;
@@ -1030,10 +1084,10 @@ static int run_loop(HvCpu *cpu, int one) {
                             (unsigned long long)prev_pc, prev_b ? prev_b->flags : 0, prev_b ? prev_b->ninsns : 0, last, last_reason);
                 }
             }
-            if (m->stats_interval) { /* what the fill replaces: nothing (cold), another salt's entry, or another target */
+            if (m->stats_interval) { // what the fill replaces, nothing (cold), another salt's entry, or another target
                 uint64_t old = ent[0];
                 int kind = !old ? 0 : (old >> 48) != (tag >> 48) ? 1 : 2;
-                if (kind == 1) { /* another salt: is it still in use, or dead (dropped address space, reset)? */
+                if (kind == 1) { // another salt, is it still in use, or dead (dropped address space, reset)?
                     uint32_t c = (uint32_t)(old >> 48);
                     int alive = kernel ? (c ^ 0xffff) == cpu->kernel_gen : cpu->asid_cid[cpu->cid_asid[c]] == c;
                     if (!alive) kind = 3;
@@ -1042,8 +1096,8 @@ static int run_loop(HvCpu *cpu, int one) {
             }
             if (hv_ijc_fill_checked(cpu, b) && m->stats_interval) m->stats.ijc_fills++;
         }
-        /* The block before left through a chainable direct branch to this one: link them. */
-        /* Only if nothing in between (an abort, an interrupt) sent the CPU elsewhere. */
+                // The block before left through a chainable direct branch to this one, link them.
+                // Only if nothing in between (an abort, an interrupt) sent the CPU elsewhere.
         if (pending_chain && !m->trace && b->va == chain_pc && b->flags == chain_flags) chain(m, pending_chain, b);
         pending_chain = NULL;
         if (m->trace) fprintf(stderr, "block %llx el%u\n", (unsigned long long)cpu->pc, cpu->el);
@@ -1054,22 +1108,22 @@ static int run_loop(HvCpu *cpu, int one) {
         m->stats.recent[m->stats.nrecent++ & 15] = cpu->pc | cpu->el;
         if (why == 5 && m->stats_interval) {
             int kind = 6;
-            /* A plain walk: fetching could raise an abort in the guest. */
+                        // A plain walk, fetching could raise an abort in the guest.
             HvWalk w;
             uint32_t i = 0;
             if (cpu->miss_site) hv_mmu_walk(cpu, cpu->miss_site, HV_ACC_EXEC, cpu->el, &w);
             if (cpu->miss_site && !w.fsc && hv_phys_read(m, w.pa, &i, 4) == 0) {
-                if ((i & 0xfffffc1fu) == 0xd65f0000u || (i & 0xfffffbffu) == 0xd65f0bffu) kind = 0;         /* RET, RETAA/AB */
-                else if ((i & 0xfe9f0000u) == 0xd61f0000u) kind = 1; /* BR, BLR and their PAC forms (bit 24) */
-                else if ((i & 0x7c000000u) == 0x14000000u) kind = 2;                                         /* B, BL */
+                if ((i & 0xfffffc1fu) == 0xd65f0000u || (i & 0xfffffbffu) == 0xd65f0bffu) kind = 0;         // RET, RETAA/AB
+                else if ((i & 0xfe9f0000u) == 0xd61f0000u) kind = 1; // BR, BLR and their PAC forms (bit 24)
+                else if ((i & 0x7c000000u) == 0x14000000u) kind = 2;                                         // B, BL
                 else if ((i & 0xff000010u) == 0x54000000u || (i & 0x7e000000u) == 0x34000000u ||
-                         (i & 0x7e000000u) == 0x36000000u) kind = 3;                                        /* B.cond, CB(N)Z, TB(N)Z */
-                else if ((i & 0xfff8f01fu) == 0xd500401fu) kind = 4;                                         /* MSR (immediate) */
+                         (i & 0x7e000000u) == 0x36000000u) kind = 3;                                        // B.cond, CB(N)Z, TB(N)Z
+                else if ((i & 0xfff8f01fu) == 0xd500401fu) kind = 4;                                         // MSR (immediate)
                 else kind = 5;
             }
             m->stats.miss_kind[kind]++;
         }
-        cpu->miss_site = 0; /* only the next lookup miss sets it again */
+        cpu->miss_site = 0; // only the next lookup miss sets it again
         cpu->exit_reason = HV_EXIT_BRANCH;
         cpu->last_stub = 0;
         cpu->icount++;
@@ -1082,7 +1136,7 @@ static int run_loop(HvCpu *cpu, int one) {
         if (cpu->exit_reason == HV_EXIT_BRANCH && cpu->last_stub && m->chain) {
             pending_chain = (uint64_t *)cpu->last_stub;
             chain_pc = cpu->pc;
-            chain_flags = block_flags(cpu); /* the exiting block's state (a block ends where its state changes) */
+            chain_flags = block_flags(cpu); // the exiting block's state (a block ends where its state changes)
         }
         last_reason = cpu->exit_reason;
         switch (cpu->exit_reason) {

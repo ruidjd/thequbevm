@@ -399,7 +399,7 @@ void hv_tlb_flush_user_range(HvCpu *cpu, uint64_t va, uint64_t len) {
 }
 
 /* A big range of kernel VAs. A full flush here also dropped every process's entries and both halves of the branch
-   caches, and macOS 27 sends ranges like this hundreds of times a second (a phone running it did 120-260 full flushes a
+   caches, and guests send ranges like this hundreds of times a second (a phone running it did 120-260 full flushes a
    second, Sequoia none). Up to 64 MB page by page, as small ranges are; past that, a scan for kernel entries in the range
    and the kernel half of the branch caches. */
 void hv_tlb_flush_kernel_range(HvCpu *cpu, uint64_t va, uint64_t len) {
@@ -492,7 +492,7 @@ static int ijc_drop_va(HvCpu *cpu, uint64_t va, int asid, int remote) {
     HvMachine *m = cpu->m;
     HvPerCpu *p = cpu->pc_state;
     {   /* A return may lead into the page. For the kernel only if it is code the CPU has run;
-           xnu remaps data all the time and its code hardly ever. For a process only if it is the
+           guests remap data all the time and its code hardly ever. For a process only if it is the
            one running: a switch forgets the returns of the others anyway. */
         uint64_t page = va & ~((1ull << HV_TLB_PAGE_BITS) - 1);
         uint32_t sl = (uint32_t)(va >> HV_TLB_PAGE_BITS) & (HV_TLB_SIZE - 1);
@@ -677,7 +677,7 @@ static void write_guard(HvCpu *cpu, HvRam *ram, uint64_t pg, uint32_t code, HvTl
     if (__atomic_load_n(&ram->code_pages[pg], __ATOMIC_RELAXED)) e->write_tag = HV_TLB_INVALID;
 }
 
-/* HV_KVA_HIST (measuring, for a kernel fastmem window): which kernel VAs get TLB fills, per GB from the bottom of xnu's
+/* HV_KVA_HIST (measuring, for a kernel fastmem window): which kernel VAs get TLB fills, per GB from the bottom of the guest kernel's
    kernel VA space, and how many distinct 16 KB pages. hv_kva_hist_dump writes it out. */
 #define KVA_GBS 2048 /* buckets: 2048 of 1 GB from 0xfffffe0000000000 by default; HV_KVA_BASE (hex) and HV_KVA_SHIFT move and widen them */
 static uint64_t KVA_BASE = 0xfffffe0000000000ull;

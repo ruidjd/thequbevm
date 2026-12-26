@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+// SPDX-License-Identifier, GPL-2.0-or-later
 #ifndef HV_WINVIRT_H
 #define HV_WINVIRT_H
 
@@ -19,11 +19,11 @@
 #include "pl031.h"
 #include "pl061.h"
 #include "hda.h"
+#include "virtio_blk.h"
 #include "virtio_net.h"
-#include "virtio_snd.h"
 #include "xhci.h"
 
-/* Standard ARM64 'virt' physical memory map for EDK2 UEFI + Windows 11 ARM64 */
+// Standard ARM64 'virt' physical memory map for EDK2 UEFI + Windows 11 ARM64
 #define WINVIRT_FLASH0_PA     0x00000000ULL
 #define WINVIRT_FLASH1_PA     0x04000000ULL
 #define WINVIRT_GIC_DIST_PA    0x08000000ULL
@@ -47,10 +47,10 @@
 
 #define WINVIRT_INTID_UART    (32 + 1)
 #define WINVIRT_INTID_RTC     (32 + 2)
-#define WINVIRT_INTID_PCIE    (32 + 3) /* SPIs 3..6 -> INTIDs 35..38 */
+#define WINVIRT_INTID_PCIE    (32 + 3) // SPIs 3..6 -> INTIDs 35..38
 #define WINVIRT_INTID_GPIO    (32 + 7)
-#define WINVIRT_INTID_GED     (32 + 9) /* GSI 41 */
-#define WINVIRT_MSI_BASE      80       /* INTIDs 80..143 (64 MSI-X vectors) */
+#define WINVIRT_INTID_GED     (32 + 9) // GSI 41
+#define WINVIRT_MSI_BASE      80       // INTIDs 80..143 (64 MSI-X vectors)
 #define WINVIRT_MSI_COUNT     64
 
 typedef struct HvWinVirt {
@@ -72,22 +72,24 @@ typedef struct HvWinVirt {
     HvPl061 *gpio;
     HvFwCfg *fw_cfg;
     HvFbDisplay *fb;
+    HvVirtio *gpu;
     HvPcie *pcie;
     HvVirtioNet *net;
     HvNvme *nvme0;
     HvNvme *nvme1;
+    HvVirtioBlk *vblk0;
+    HvVirtioBlk *vblk1;
     HvXhci *usb;
     HvHda *hda;
-    HvVirtioSnd *snd;
 
     uint32_t ged_events;
     void (*poll)(void);
 } HvWinVirt;
 
-uint8_t *hv_alloc_no_footprint(uint64_t size);
 int hv_winvirt_create(HvWinVirt *b, HvMachine *m, HvCpu *cpu, int ncpus, uint64_t ram_size,
                       void *prealloc_ram, const char *code_fd_path, const char *vars_fd_path,
-                      HvDisk *disk0, HvDisk *disk1, const uint8_t mac[6], int enable_sound);
+                      HvDisk *disk0, HvDisk *disk1, int disk0_virtio, int disk1_virtio,
+                      const uint8_t mac[6], int enable_sound, int enable_virtual_display);
 void hv_winvirt_reset_cpu(HvWinVirt *b);
 void hv_winvirt_power_button(HvWinVirt *b);
 

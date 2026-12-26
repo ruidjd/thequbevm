@@ -13,7 +13,7 @@
    paths, branch-cache misses, and the literal pool. In a region of 1 MB (the reach of the
    short branches between them) hot parts grow from the bottom and cold parts from the top,
    so code that runs sits together. What runs is a small part of what a translation holds,
-   and macOS runs so much code, so thinly, that how much fits in the CPU's caches and branch
+   and a desktop OS runs so much code, so thinly, that how much fits in the CPU's caches and branch
    tables is a large part of how fast it goes. HV_K2=1: one part, in the order written.
 
    Each part is built in a static buffer and copied into the JIT region once. Branches between
@@ -869,7 +869,7 @@ static void translate_excl_pair(Emit *e, uint32_t insn, uint64_t pc) {
             put(e, UBFM_X(7, 6, 32, 63));
             put(e, UBFM_X(6, 6, 0, 31));
         } else {
-            put(e, LDP_X(6, 7, 15, 0)); /* 16B-aligned LDP is single-copy atomic on Apple Silicon (FEAT_LSE2) */
+            put(e, LDP_X(6, 7, 15, 0)); /* may tear without LSE2: the STXP compares all 16 bytes and fails then */
             if (acqrel) put(e, 0xd50339bfu); /* dmb ishld */
         }
         put(e, STR_X(6, 28, HV_CPU_EXCL_VAL));
@@ -1267,7 +1267,7 @@ static void translate_mem_impl(Emit *e, uint32_t insn, uint64_t pc, int from_exc
 }
 
 /* DC ZVA: zero the 64-byte block holding Xt, on the host's own copy when the
-   TLB maps it writable (xnu's bzero does this a million times a second).
+   TLB maps it writable (zeroing loops does this a million times a second).
    The host's DC ZVA block is 64 bytes too (checked at translation time);
    a miss, a code page or a device takes the SYS helper. */
 static int host_zva_is_64(void) {
@@ -1280,7 +1280,7 @@ static int host_zva_is_64(void) {
     return known;
 }
 
-/* IC IVAU at EL1 (xnu: 100K+ a second), without the helper when the page holds
+/* IC IVAU at EL1 (100K+ a second), without the helper when the page holds
    no translated code: look the address up like a load, find its host page, and
    check the main RAM's code-page flags. A TLB miss, another RAM region or a
    code page take the helper, which invalidates. */
@@ -1508,36 +1508,6 @@ static int translate_msr_inline(Emit *e, uint32_t insn, uint64_t pc) {
     return 0;
 }
 
-/* The guest's counter is the host's mach_absolute_time (CNTVOFF is 0): the
-   counter register the commpage names plus the commpage's offset, read the way
-   libsystem does. EL0 reads check CNTKCTL_EL1's enables and trap through the
-   helper when they are off. */
-#define COMMPAGE_TIMEBASE_OFFSET 0xfffffc088ull
-#define COMMPAGE_TIMEBASE_TYPE   0xfffffc090ull
-static int translate_counter(Emit *e, uint32_t insn, uint64_t pc, int physical) {
-    static int type = -1;
-    if (type < 0) type = *(volatile uint8_t *)(uintptr_t)COMMPAGE_TIMEBASE_TYPE;
-    if (type == 0) return 0; /* the kernel's own path: leave it to the helper */
-    int rt = insn & 0x1f;
-    if (rt == 31) return 1;
-    if (!(e->flags & HV_BLOCK_EL1)) {
-        put(e, 0xb9400000u | (HV_CPU_EL0_CNT / 4) << 10 | 28 << 5 | 6); /* ldr w6, [x28, #el0_cnt] */
-        put(e, 0x36000000u | (physical ? 0u : 1u) << 19 | 6);         /* tbz w6, #enable, helper (patched) */
-        put_ool(e, (Ool){.kind = OOL_MRS, .pc = pc, .insn = insn});
-    }
-    uint32_t slow = e->nool - 1;
-    int el0 = !(e->flags & HV_BLOCK_EL1);
-    int r = is_stolen(rt) ? 15 : rt;
-    if (type == 1) put(e, 0xd5033fdfu);                                  /* isb; then CNTVCT_EL0 */
-    put(e, (type == 1 ? 0xd53be040u : type == 2 ? 0xd53be0c0u : 0xd53cfac0u) | (uint32_t)r);
-    put_lit(e, 6, COMMPAGE_TIMEBASE_OFFSET);
-    put(e, LDR_X(6, 6, 0));
-    put(e, ADD_LSL(r, r, 6, 0));
-    if (r != rt) put(e, STR_X(r, 28, slot_of(rt)));
-    if (el0) e->ool[slow].join = e->n;
-    return 1;
-}
-
 static int translate_sysreg_inline(Emit *e, uint32_t insn, uint64_t pc) {
     if (((insn >> 19) & 3) == 0) return 0; /* MSR (immediate) */
     int read = (insn >> 21) & 1, rt = insn & 0x1f;
@@ -1545,21 +1515,15 @@ static int translate_sysreg_inline(Emit *e, uint32_t insn, uint64_t pc) {
     int el1 = (e->flags & HV_BLOCK_EL1) != 0, spx = (e->flags & HV_BLOCK_SPX) != 0;
     int fp_ok = !(e->flags & HV_BLOCK_FPOFF);
     switch (reg) {
-    case SR(3, 3, 14, 0, 2): /* CNTVCT_EL0 */
-    case SR(3, 3, 14, 0, 6): /* CNTVCTSS_EL0 */
-    case SR(3, 3, 14, 0, 1): /* CNTPCT_EL0 */
-    case SR(3, 3, 14, 0, 5): /* CNTPCTSS_EL0 */
-        if (!read) return 0;
-        return translate_counter(e, insn, pc, reg == SR(3, 3, 14, 0, 1) || reg == SR(3, 3, 14, 0, 5));
-    case SR(3, 3, 9, 13, 0): { /* PMCCNTR_EL0: read on every Windows 11 KiSwapContext */
-        if (!read) return 0;
-        if (rt == 31) return 1;
-        int r = is_stolen(rt) ? 15 : rt;
-        put(e, 0xd53be040u | (uint32_t)r);                        /* mrs xr, cntvct_el0 */
-        put(e, 0xd379e000u | (uint32_t)r << 5 | (uint32_t)r);     /* lsl xr, xr, #7 (~3.072 GHz) */
-        if (r != rt) put(e, STR_X(r, 28, slot_of(rt)));
-        return 1;
-    }
+    case SR(3, 3, 14, 0, 2): // CNTVCT_EL0
+    case SR(3, 3, 14, 0, 6): // CNTVCTSS_EL0
+    case SR(3, 3, 14, 0, 1): // CNTPCT_EL0
+    case SR(3, 3, 14, 0, 5): // CNTPCTSS_EL0
+        // Counter reads go through the sysreg helper, which owns the host clock
+        return 0;
+    case SR(3, 3, 9, 13, 0): // PMCCNTR_EL0: Windows 11 reads it on every context switch
+        // Helper path, scaled from the same host clock as the guest counter
+        return 0;
     case SR(3, 3, 4, 2, 0): /* NZCV */
         put_native_sysreg(e, insn, read);
         return 1;

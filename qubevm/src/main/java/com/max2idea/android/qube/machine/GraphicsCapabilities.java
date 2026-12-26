@@ -74,7 +74,7 @@ public final class GraphicsCapabilities {
     public static String getDisplayBackend(String vga) {
         if (requiresGlDisplay(vga)) {
             // qube-qge is our own -display type
-            // it's more optimized because receives frames directly from qemu
+            // it's more optimized because receives frames directly from the VM
             return "qube-qge,gl=on";
         } else {
             return null;

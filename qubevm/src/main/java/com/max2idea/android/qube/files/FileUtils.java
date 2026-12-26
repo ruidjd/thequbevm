@@ -113,7 +113,7 @@ public class FileUtils {
         return filePath;
     }
 
-    // Resolve SAF tree URI to a real writable path for QEMU (it can't use content://)
+    // Resolve SAF tree URI to a real writable path for native code
     // Returns null if unresolvable, caller should skip instead of crashing
     public static String getRealPathForSharedFolder(Context context, String folderPath) {
         if (folderPath == null || folderPath.trim().isEmpty())
@@ -253,16 +253,6 @@ public class FileUtils {
             Log.e(TAG, "Could not resolve storage volume root for: " + volumeId, e);
         }
         return null;
-    }
-
-    // Convert a drive image path into a form QEMU can open
-    public static String getQemuFilePath(String imagePath) {
-        if (imagePath == null || imagePath.equals(Config.NONE) || imagePath.trim().isEmpty())
-            return null;
-
-        if (imagePath.startsWith("content://") || imagePath.startsWith("/content//"))
-            Log.d(TAG, "getQemuFilePath: returning encoded path for SAF uri: " + imagePath);
-        return encodeDocumentFilePath(imagePath);
     }
 
     public static void saveFileContents(String filePath, String contents) {

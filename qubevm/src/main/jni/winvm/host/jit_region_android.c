@@ -1,4 +1,4 @@
-// Android/Linux ARM64 JIT region allocator (adapted from qae-jit-android.c)
+// Android JIT region: one executable mapping for translated blocks
 #define _GNU_SOURCE
 #include "jit_region.h"
 
@@ -11,6 +11,11 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
+#ifndef MFD_CLOEXEC
+#define MFD_CLOEXEC 0x0001U
+#endif
+
+// Split mapping: one read+write view and one read+execute view of the same memfd
 static int android_open_split_memfd(HvJitRegion *region, size_t bytes) {
 #ifdef __NR_memfd_create
     int fd = (int)syscall(__NR_memfd_create, "winvm-jit", MFD_CLOEXEC);
@@ -47,10 +52,7 @@ static int android_open_split_memfd(HvJitRegion *region, size_t bytes) {
 
 int hv_jit_region_open(HvJitRegion *region, size_t bytes) {
     memset(region, 0, sizeof(*region));
-    if (getenv("HV_JIT_SPLIT")) {
-        return android_open_split_memfd(region, bytes);
-    }
-
+    // Android apps get execmem from SELinux, so one read+write+exec mapping works
     void *p = mmap(NULL, bytes, PROT_READ | PROT_WRITE | PROT_EXEC,
                    MAP_PRIVATE | MAP_ANON, -1, 0);
     if (p != MAP_FAILED) {
@@ -59,7 +61,7 @@ int hv_jit_region_open(HvJitRegion *region, size_t bytes) {
         region->owned = 1;
         return 0;
     }
-
+    // Fallback for hosts that refuse read+write+exec mappings
     return android_open_split_memfd(region, bytes);
 }
 
@@ -84,8 +86,14 @@ void hv_jit_region_close(HvJitRegion *region) {
 }
 
 void hv_jit_write(HvJitRegion *region, uint32_t *start, const void *src, size_t bytes) {
-    uint8_t *w = (uint8_t *)start + region->rw_diff;
-    memcpy(w, src, bytes);
+    // A branch word can be rewritten while another CPU runs it, so write it atomically
+    if (bytes == 4) {
+        uint32_t word;
+        memcpy(&word, src, 4);
+        __atomic_store_n((uint32_t *)((uint8_t *)start + region->rw_diff), word, __ATOMIC_RELEASE);
+        return;
+    }
+    memcpy((uint8_t *)start + region->rw_diff, src, bytes);
 }
 
 void hv_jit_finish(HvJitRegion *region, uint32_t *start, size_t words) {
@@ -96,11 +104,12 @@ void hv_jit_finish(HvJitRegion *region, uint32_t *start, size_t words) {
 }
 
 uint32_t *hv_jit_reserve(HvJitRegion *region, size_t words) {
+    // Keep blocks 8-byte aligned
+    words = (words + 1) & ~(size_t)1;
+    size_t at = __atomic_fetch_add(&region->used, words, __ATOMIC_RELAXED);
     size_t cap = region->limit && region->limit < region->capacity ? region->limit : region->capacity;
-    if (words > cap - region->used) return NULL;
-    uint32_t *p = region->base + region->used;
-    region->used += words;
-    return p;
+    if (at + words > cap) return NULL;
+    return region->base + at;
 }
 
 void hv_jit_reset(HvJitRegion *region) {

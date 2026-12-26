@@ -11,10 +11,6 @@
         android:icon="@drawable/keyboard_mini_24px"
         android:title="@string/toggle_virtual_keys" />
     <item
-        android:id="@+id/itemKeyboardLayout"
-        android:icon="@drawable/language_24px"
-        android:title="@string/keyboard_layout" />
-    <item
         android:id="@+id/itemMouse"
         android:icon="@drawable/mouse_24px"
         android:title="@string/center_mouse" />
@@ -22,10 +18,6 @@
         android:id="@+id/itemZoom"
         android:icon="@drawable/zoom_in_24px"
         android:title="@string/magnifier" />
-    <item
-        android:id="@+id/itemConsoleToggle"
-        android:icon="@drawable/terminal_24px"
-        android:title="@string/console_toggle" />
     <item
         android:id="@+id/itemDrives"
         android:icon="@drawable/hard_drive_24px"

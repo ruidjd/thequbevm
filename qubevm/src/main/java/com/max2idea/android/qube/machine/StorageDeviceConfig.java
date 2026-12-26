@@ -160,7 +160,7 @@ public class StorageDeviceConfig {
         return !TYPE_USB.equals(deviceType) && !TYPE_FLOPPY.equals(deviceType);
     }
 
-    // QEMU limits floppy and vvfat controllers to a fixed amount
+    // Limit floppy and vvfat controllers to a fixed amount
     public static int getMaxDevices(String deviceType) {
         return getMaxDevices(deviceType, null);
     }
@@ -169,9 +169,6 @@ public class StorageDeviceConfig {
     public static int getMaxDevices(String deviceType, String interfaceType) {
         if (TYPE_FLOPPY.equals(deviceType)) {
             return 2;
-        }
-        if (TYPE_CDROM.equals(deviceType) && QubeApplication.arch == Config.Arch.sparc) {
-            return 1;
         }
         if (TYPE_SHARED.equals(deviceType) && IFACE_VVFAT.equals(interfaceType)) {
             return 4;
@@ -208,56 +205,20 @@ public class StorageDeviceConfig {
             return new String[0];
         }
         if (TYPE_SHARED.equals(deviceType)) {
-            if (arch == Config.Arch.m68k || arch == Config.Arch.sparc) {
-                return new String[]{IFACE_VVFAT};
-            }
             return new String[]{IFACE_VVFAT, IFACE_VIRTIO9P};
         }
-        // CDROM has problems with nvme, using this to guard it
-        boolean isCdrom = TYPE_CDROM.equals(deviceType);
-        switch (arch) {
-            // x86
-            case x86:
-            case x86_64:
-                if (isCdrom) {
-                    return new String[]{IFACE_IDE, IFACE_VIRTIO, IFACE_AHCI, IFACE_VIRTIO_SCSI, IFACE_USB, IFACE_LSI_SCSI, IFACE_PIIX3_IDE, IFACE_PIIX4_IDE};
-                }
-                return new String[]{IFACE_IDE, IFACE_VIRTIO, IFACE_AHCI, IFACE_NVME, IFACE_VIRTIO_SCSI, IFACE_USB, IFACE_LSI_SCSI, IFACE_PIIX3_IDE, IFACE_PIIX4_IDE};
-            case arm:
-            case aarch64:
-                if (isCdrom) {
-                    return new String[]{IFACE_VIRTIO, IFACE_AHCI, IFACE_VIRTIO_SCSI, IFACE_USB};
-                }
-                return new String[]{IFACE_VIRTIO, IFACE_AHCI, IFACE_NVME, IFACE_VIRTIO_SCSI, IFACE_USB};
-            case ppc:
-            case ppc64:
-                return new String[]{IFACE_IDE, IFACE_VIRTIO, IFACE_VIRTIO_SCSI, IFACE_USB, IFACE_LSI_SCSI};
-            case m68k:
-            case sparc:
-                return new String[]{IFACE_ESP};
-            default:
-                throw new IllegalStateException("Unsupported guest architecture: " + arch);
+        // WinVM board has two disk slots: virtio-blk or NVMe, CDROM also uses them
+        if (TYPE_CDROM.equals(deviceType)) {
+            return new String[]{IFACE_VIRTIO, IFACE_NVME, IFACE_USB};
         }
+        return new String[]{IFACE_VIRTIO, IFACE_NVME};
     }
 
     public static String getDefaultInterface(Config.Arch arch, String deviceType) {
         if (!hasInterface(deviceType)) {
             return "";
         }
-        if (TYPE_SHARED.equals(deviceType)) {
-            return IFACE_VVFAT;
-        }
-        if (arch == Config.Arch.arm || arch == Config.Arch.aarch64) {
-            // virtio scsi supports changing for cdrom, select it as default option
-            if (TYPE_CDROM.equals(deviceType)) {
-                return IFACE_VIRTIO_SCSI;
-            }
-            return IFACE_VIRTIO;
-        }
-        if (arch == Config.Arch.m68k || arch == Config.Arch.sparc) {
-            return IFACE_ESP;
-        }
-        return IFACE_IDE;
+        return TYPE_SHARED.equals(deviceType) ? IFACE_VVFAT : IFACE_VIRTIO;
     }
 
     public JSONObject toJson() throws JSONException {

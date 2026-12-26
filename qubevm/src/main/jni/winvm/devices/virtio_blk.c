@@ -15,15 +15,14 @@
 #define T_OUT 1
 #define T_FLUSH 4
 #define T_GET_ID 8
-#define T_APPLE_BARRIER 0x10000
 
 #define S_OK 0
 #define S_IOERR 1
 #define S_UNSUPP 2
 
-/* Disk I/O straight between the file and the guest's buffers: the
-   segments of one direction, skipping `off` bytes of them, `len` bytes in all.
-   Returns 0, or -1 on a host error or a buffer outside guest RAM. */
+// Disk I/O straight between the file and the guest buffers, the
+// segments of one direction, skipping `off` bytes of them, `len` bytes in all.
+// Returns 0, or -1 on a host error or a buffer outside guest RAM.
 static int seg_io(HvVirtioBlk *b, const HvVirtqElem *e, int writable, uint32_t off, uint64_t disk_off, uint32_t len) {
     for (int s = 0; s < e->nseg && len; s++) {
         const HvVirtqSeg *g = &e->seg[s];
@@ -53,14 +52,14 @@ static uint32_t readable(const HvVirtqElem *e) {
     return n;
 }
 
-/* Worker thread. */
+// Worker thread.
 static int handle(HvVirtioBlk *b, HvVirtqElem *e, uint32_t *written) {
     HvVirtio *v = &b->vio;
     struct { uint32_t type, reserved; uint64_t sector; } hdr;
     uint32_t wlen = hv_virtq_writable(e);
     *written = 0;
     if (wlen < 1 || hv_virtq_read(v, e, 0, &hdr, sizeof hdr) != sizeof hdr) return -1;
-    uint32_t data = wlen - 1; /* the status byte is the last writable one */
+    uint32_t data = wlen - 1; // the status byte is the last writable one
     uint8_t status = S_OK;
     switch (hdr.type) {
     case T_IN:
@@ -83,8 +82,6 @@ static int handle(HvVirtioBlk *b, HvVirtqElem *e, uint32_t *written) {
         *written = n;
         break;
     }
-    case T_APPLE_BARRIER: /* a no-op here, as in QEMU: requests complete in order */
-        break;
     default:
         status = S_UNSUPP;
         break;
@@ -107,12 +104,11 @@ static uint64_t now_us(void) {
     return (uint64_t)ts.tv_sec * 1000000 + (uint64_t)ts.tv_nsec / 1000;
 }
 
-/* Workers take requests in order and run them in parallel; a flush or an
-   Apple barrier first waits for every request before it to finish, and nothing
-   after it starts until it is done, so their ordering meaning holds. */
+// Workers take requests in order and run them in parallel; a flush first waits
+// for every request before it, and nothing after it starts until it is done.
 static void *worker(void *opaque) {
     HvVirtioBlk *b = opaque;
-    /* HV_BLK_STATS: requests, bytes, flushes and how busy this worker was, every 10 s. */
+    // HV_BLK_STATS, requests, bytes, flushes and how busy this worker was, every 10 s.
     int stats = getenv("HV_BLK_STATS") != NULL;
     uint64_t every = stats && atoi(getenv("HV_BLK_STATS")) > 0 ? (uint64_t)atoi(getenv("HV_BLK_STATS")) * 1000000 : 10000000;
     uint64_t t_last = now_us(), busy = 0, reqs = 0, bytes = 0, flushes = 0, flush_us = 0;
@@ -122,7 +118,7 @@ static void *worker(void *opaque) {
         HvVblkReq *r = &b->ring[b->claimed % HV_VBLK_RING];
         uint32_t type = 0;
         hv_virtq_read(&b->vio, &r->e, 0, &type, 4);
-        int fence = type == T_FLUSH || type == T_APPLE_BARRIER;
+        int fence = type == T_FLUSH;
         b->claimed++;
         if (fence) {
             b->fence = 1;
@@ -158,7 +154,7 @@ static void *worker(void *opaque) {
     return NULL;
 }
 
-/* CPU thread: hand everything the driver made available to the worker, while the ring has room. */
+// CPU thread, hand everything the driver made available to the worker, while the ring has room.
 static void notify(HvVirtio *v, int q) {
     HvVirtioBlk *b = v->dev;
     int any = 0;
@@ -166,14 +162,14 @@ static void notify(HvVirtio *v, int q) {
         HvVblkReq *r = &b->ring[b->submitted % HV_VBLK_RING];
         int got = hv_virtq_pop(v, q, &r->e);
         if (got < 0) {
-            /* A chain this model cannot follow (too many segments, or outside
-               RAM): it is already taken from the ring, so it must still be
-               completed, or the guest loses that request slot for good. */
+            // A chain this model cannot follow (too many segments, or outside
+               // RAM), it is already taken from the ring, so it must still be
+               // completed, or the guest loses that request slot for good.
             fprintf(stderr, "virtio-blk: broken request chain (%d segments seen), failing it\n", r->e.nseg);
             uint8_t st = S_IOERR;
             if (hv_virtq_writable(&r->e)) hv_virtq_write(v, &r->e, hv_virtq_writable(&r->e) - 1, &st, 1);
             hv_virtq_push(v, q, &r->e, 1);
-            hv_virtio_interrupt(v);
+            hv_virtio_queue_interrupt(v, q);
             continue;
         }
         if (got == 0) break;
@@ -191,8 +187,8 @@ void hv_virtio_blk_drain(HvVirtioBlk *b) {
     hv_virtio_blk_poll(b);
 }
 
-/* CPU thread: hand finished requests back, in whatever order they finished;
-   a slot is reused once it and every slot before it are back. */
+// CPU thread, hand finished requests back, in whatever order they finished,
+// a slot is reused once it and every slot before it are back.
 void hv_virtio_blk_poll(HvVirtioBlk *b) {
     if (!b) return;
     int q = -1;
@@ -211,11 +207,11 @@ void hv_virtio_blk_poll(HvVirtioBlk *b) {
         b->published++;
     }
     if (q < 0) return;
-    hv_virtio_interrupt(&b->vio);
-    notify(&b->vio, q); /* requests that waited for room in the ring */
+    hv_virtio_queue_interrupt(&b->vio, q);
+    notify(&b->vio, q); // requests that waited for room in the ring
 }
 
-HvVirtioBlk *hv_virtio_blk_create(HvMachine *m, HvPcie *bus, HvDisk *disk, int apple_variant) {
+HvVirtioBlk *hv_virtio_blk_create(HvMachine *m, HvPcie *bus, HvDisk *disk) {
     HvVirtioBlk *b = calloc(1, sizeof *b);
     HvVirtio *v = &b->vio;
     hv_virtio_init(v, m, 2, 0x010000, 1, F_SEG_MAX | F_BLK_SIZE | F_FLUSH | (disk->readonly ? F_RO : 0));
@@ -228,44 +224,23 @@ HvVirtioBlk *hv_virtio_blk_create(HvMachine *m, HvPcie *bus, HvDisk *disk, int a
     pthread_cond_init(&b->done_cv, NULL);
     for (int i = 0; i < HV_VBLK_WORKERS; i++) pthread_create(&b->worker[i], NULL, worker, b);
     uint64_t capacity = disk->size / 512;
-    /* Apple's driver takes one descriptor per segment from the queue's 256
-       and does not use indirect tables: with segments up to 126, two big
-       writes used them all and the next failed (kIOReturnNoMemory, ENOMEM in
-       APFS, or its cleanup asserted "Adding invalid index 65535"). 32 got a
-       restore through, but a freshly installed Mac's first boot (Spotlight
-       indexing while Setup Assistant starts) still saw page-in ENOMEM; with 8
-       it boots to Setup Assistant cleanly. */
+    // Data segments per request the guest may queue
     uint32_t seg_max = getenv("HV_BLK_SEG_MAX") ? (uint32_t)atoi(getenv("HV_BLK_SEG_MAX")) : 8;
     if (seg_max < 1 || seg_max > HV_VIRTQ_MAX_SEGS - 2) seg_max = 8;
-    uint32_t blk_size = 512, apple_type = (uint32_t)apple_variant;
+    uint32_t blk_size = 512;
     uint16_t num_queues = 1;
     memcpy(v->config + 0, &capacity, 8);
     memcpy(v->config + 12, &seg_max, 4);
     memcpy(v->config + 20, &blk_size, 4);
     memcpy(v->config + 34, &num_queues, 2);
-    memcpy(v->config + 60, &apple_type, 4);
     v->config_len = 96;
-    if (apple_variant) {
-        /* Apple's identifiers, SCSI storage class, as vmapple-virtio-blk-pci sets them. */
-        uint16_t vendor = 0x106b, device = 0x1a00;
-        memcpy(v->pci.config + 0, &vendor, 2);
-        memcpy(v->pci.config + 2, &device, 2);
-        /* Apple vendor data (a virtio 1.2 PCI vendor-data capability, cfg_type
-           9, vendor 0x106b). AppleVirtIOStorageDevice reads 8 bytes of it: if
-           bit 0 of the first byte is clear, or the capability is missing, it
-           reports the disk as AES-XTS inline-encrypted, and APFS then refuses
-           an unencrypted Data volume. These disks are plain files, so bit 0
-           is set. QEMU's model has no such capability. */
-        uint8_t *cap = v->pci.config + 0x88;
-        v->pci.config[0x71] = 0x88; /* chain it after the notify capability */
-        cap[0] = 0x09;
-        cap[1] = 0x00;
-        cap[2] = 6 + 8;
-        cap[3] = 9;
-        memcpy(cap + 4, &vendor, 2);
-        memset(cap + 6, 0, 8);
-        cap[6] = 1; /* not inline-encrypted */
-    }
+    // Subsystem ID 0x1100, as QEMU's modern virtio devices report. The UEFI
+    // Virtio10Dxe driver ignores a device whose subsystem ID is below 0x40
+    // (the disk is then not bootable), and virtio-win's viostor matches
+    // SUBSYS_11001AF4.
+    uint16_t subsystem = 0x1100;
+    memcpy(v->pci.config + 0x2e, &subsystem, 2);
+    hv_virtio_enable_msix(v);
     hv_pcie_attach(bus, &v->pci);
     return b;
 }

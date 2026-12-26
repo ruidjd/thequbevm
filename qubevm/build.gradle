@@ -1,27 +1,5 @@
 apply plugin: 'com.android.application'
 
-def qemuVersion = rootProject.findProperty('qemuVersion') ?: '11.2.0' // fallback
-
-// This is for giving the specific qemu version it's values, copies to raw directory
-tasks.register('syncQemuValues') {
-    doLast {
-        def srcDir = file("${projectDir}/qemu-values/${qemuVersion}")
-        def destDir = file("${projectDir}/src/main/res/raw")
-        destDir.mkdirs()
-        copy {
-            from(srcDir) {
-                include '*.txt'
-            }
-            into destDir
-        }
-    }
-}
-
-// Ensure the qemu values copied before resources are compiled
-tasks.named('preBuild') {
-    dependsOn syncQemuValues
-}
-
 android {
     namespace = 'com.qube.emu.lib'
     compileSdk = 37
@@ -32,6 +10,11 @@ android {
         minSdk = 30
         targetSdk = 37
         ndk { abiFilters "arm64-v8a", "x86_64" }
+        externalNativeBuild {
+            cmake {
+                abiFilters "arm64-v8a"
+            }
+        }
         // Controls whether Venus is enabled into the app (show or hide)
         // fallbacks to false
         buildConfigField "boolean", "USE_VENUS", "${rootProject.findProperty('useVenus') ?: 'false'}"
@@ -76,11 +59,11 @@ android {
         }
     }
 
-//    externalNativeBuild {
-//        ndkBuild {
-//            path 'src/main/jni/Android.mk'
-//        }
-//    }
+    externalNativeBuild {
+        cmake {
+            path 'src/main/jni/winvm/CMakeLists.txt'
+        }
+    }
 }
 
 // Naming apk on host ABI(s) the native libs were built for
@@ -90,7 +73,7 @@ def hostArch = new File(projectDir, 'src/main/jniLibs').list()?.sort()?.join('+'
 androidComponents {
     onVariants(selector()) { variant ->
         variant.outputs.each { output ->
-            output.outputFileName.set("qube-q${rootProject.ext.qemuVersion}-android-${hostArch}-${variant.buildType}.apk")
+            output.outputFileName.set("qube-android-${hostArch}-${variant.buildType}.apk")
         }
     }
 }

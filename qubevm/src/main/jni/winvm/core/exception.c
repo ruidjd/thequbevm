@@ -9,8 +9,8 @@
 #include "dispatch.h"
 #include "mmu.h"
 
-/* Only EL0 and EL1 exist for the guest; HengeVM plays EL2 (PSCI over HVC, as
-   QEMU's vmapple machine sets up) and there is no EL3. */
+/* Only EL0 and EL1 exist for the guest; the engine plays EL2 (PSCI over HVC)
+   and there is no EL3. */
 
 #define PSTATE_EXTRA_MASK ((1ull << 22) | (1ull << 23) | (1ull << 12) | (1ull << 24) | (1ull << 25))
 
@@ -73,6 +73,76 @@ void hv_take_exception(HvCpu *cpu, int type, uint32_t esr, uint64_t far, int set
 }
 
 void hv_raise_sync(HvCpu *cpu, uint32_t ec, uint32_t iss, uint64_t far, uint64_t pc) {
+    // Log each new synchronous exception once, with the guest instruction, to find translator gaps
+    static uint64_t seen[64];
+    static int nseen;
+    uint64_t key = pc ^ ((uint64_t)ec << 56) ^ ((uint64_t)(iss & 0x1ffffff) << 30);
+    int known = 0;
+    for (int i = 0; i < nseen; i++)
+        if (seen[i] == key) {
+            known = 1;
+            break;
+        }
+    if (!known) {
+        if (nseen < 64) seen[nseen++] = key;
+        uint32_t insn = 0;
+        uint64_t pa;
+        if (!hv_mmu_access(cpu, pc, HV_ACC_EXEC, cpu->el, &pa)) hv_phys_read(cpu->m, pa, &insn, 4);
+        fprintf(stderr, "winvm: sync exc ec=0x%x iss=0x%x far=0x%llx pc=0x%llx el=%u insn=0x%08x\n", ec,
+                iss & 0x1ffffff, (unsigned long long)far, (unsigned long long)pc, cpu->el, insn);
+        // Full register and memory state for the first fault of each kind
+        char b[1800];
+        size_t n = 0;
+#define SYNC_ADD(...) do { if (n < sizeof b) { int k = snprintf(b + n, sizeof b - n, __VA_ARGS__); if (k > 0) n += (size_t)k; } } while (0)
+        SYNC_ADD("winvm: regs");
+        for (int i = 0; i < 31; i++) SYNC_ADD(" x%d=%llx", i, (unsigned long long)cpu->x[i]);
+        SYNC_ADD(" sp=%llx sctlr=%llx ttbr0=%llx ttbr1=%llx tcr=%llx vbar=%llx cntvoff=%llx",
+                 (unsigned long long)cpu->sp, (unsigned long long)cpu->sctlr_el1, (unsigned long long)cpu->ttbr0_el1,
+                 (unsigned long long)cpu->ttbr1_el1, (unsigned long long)cpu->tcr_el1, (unsigned long long)cpu->vbar_el1,
+                 (unsigned long long)cpu->cntvoff);
+        SYNC_ADD(" spill=%llx,%llx,%llx,%llx", (unsigned long long)cpu->spill[0], (unsigned long long)cpu->spill[1],
+                 (unsigned long long)cpu->spill[2], (unsigned long long)cpu->spill[3]);
+        fprintf(stderr, "%s\n", b);
+        n = 0;
+        for (int i = 0; i < cpu->m->nram; i++) {
+            HvRam *r = &cpu->m->ram[i];
+            SYNC_ADD(" ram%d pa=%llx size=%llx host=%llx ro=%d", i, (unsigned long long)r->pa, (unsigned long long)r->size,
+                     (unsigned long long)(uintptr_t)r->host, r->readonly);
+        }
+        HvTlbEntry *te = hv_tlb_ent(cpu, (uint32_t)(far >> HV_TLB_PAGE_BITS) & (HV_TLB_SIZE - 1), hv_tlb_table(cpu, 1));
+        SYNC_ADD(" tlb1 fa=%llx tag_r=%llx tag_w=%llx tag_x=%llx addend=%llx host_r=%llx",
+                 (unsigned long long)(far & ~(uint64_t)((1u << HV_TLB_PAGE_BITS) - 1)),
+                 (unsigned long long)te->read_tag, (unsigned long long)te->write_tag,
+                 (unsigned long long)te->exec_tag, (unsigned long long)te->addend,
+                 (unsigned long long)(uintptr_t)((far & ~(uint64_t)((1u << HV_TLB_PAGE_BITS) - 1)) + (uint64_t)te->addend));
+        fprintf(stderr, "%s\n", b);
+        // If x0 points at mapped memory, show the first 96 bytes there
+        n = 0;
+        uint64_t q[12];
+        int got = 0;
+        for (int i = 0; i < 12; i++) {
+            uint64_t p = 0;
+            if (hv_mmu_access(cpu, cpu->x[0] + (uint64_t)i * 8, HV_ACC_READ, cpu->el, &p) || hv_phys_read(cpu->m, p, q + i, 8)) break;
+            got++;
+        }
+        SYNC_ADD("winvm: mem[x0=%llx]:", (unsigned long long)cpu->x[0]);
+        for (int i = 0; i < got; i++) SYNC_ADD(" %llx", (unsigned long long)q[i]);
+        fprintf(stderr, "%s\n", b);
+        // Recent helper calls on this CPU, oldest first
+        {
+            uint32_t ci = (uint32_t)cpu->index & 1u;
+            uint32_t cnt = hv_htrace_n[ci];
+            uint32_t show = cnt < HV_TRACE_N ? cnt : HV_TRACE_N;
+            for (uint32_t i = cnt - show; i < cnt; i++) {
+                HvTrace *t = &hv_htrace[ci][i & (HV_TRACE_N - 1)];
+                fprintf(stderr, "winvm: tr %llu pc=%llx insn=%08x op=%u x16=%llx x17=%llx x7=%llx x15=%llx x30=%llx s=%llx,%llx,%llx\n",
+                        (unsigned long long)i, (unsigned long long)t->pc, t->insn, t->op, (unsigned long long)t->x16,
+                        (unsigned long long)t->x17, (unsigned long long)t->x7, (unsigned long long)t->x15, (unsigned long long)t->x30,
+                        (unsigned long long)t->s0, (unsigned long long)t->s1, (unsigned long long)t->s2);
+            }
+        }
+#undef SYNC_ADD
+    }
     int set_far = ec == HV_EC_PC_ALIGN || ec == HV_EC_IABT_LOWER || ec == HV_EC_IABT_SAME ||
                   ec == HV_EC_DABT_LOWER || ec == HV_EC_DABT_SAME;
     hv_take_exception(cpu, HV_EXC_SYNC, ec << 26 | 1u << 25 | (iss & 0x1ffffff), far, set_far, pc);
@@ -181,22 +251,6 @@ static uint64_t psci(HvCpu *cpu, uint64_t fn) {
         if (!t) return (uint64_t)-2;
         return t->off ? 1 : 0;
     }
-    /* vmapple's paravirtualized PAC (XNU osfmk/arm64/hv_hvc.h): the guest
-       cannot program PAC keys itself, so the hypervisor does. HengeVM never
-       signs pointers, so there is nothing to program; each call only has to
-       succeed (XNU spins on a nonzero x0). */
-    case 0xc1000000: /* VMAPPLE_PAC_SET_INITIAL_STATE */
-    case 0xc1000002: /* VMAPPLE_PAC_SET_A_KEYS */
-    case 0xc1000003: /* VMAPPLE_PAC_SET_B_KEYS */
-    case 0xc1000004: /* VMAPPLE_PAC_SET_EL0_DIVERSIFIER */
-    case 0xc1000005: /* VMAPPLE_PAC_SET_EL0_DIVERSIFIER_AT_EL1 */
-    case 0xc1000006: /* VMAPPLE_PAC_SET_G_KEY */
-    case 0xc10000f0: /* VMAPPLE_PAC_NOP */
-        return 0;
-    case 0xc1000001: /* VMAPPLE_PAC_GET_DEFAULT_KEYS: x2 = default ROP id, x3 = default JOP id */
-        cpu->x[2] = 0x524f50; /* the values only name keys, and no key is ever used */
-        cpu->x[3] = 0x4a4f50;
-        return 0;
     default:
         if (cpu->m->log) fprintf(stderr, "hengevm: unknown hypervisor call %#llx (x1 %#llx) at el%u\n",
                                  (unsigned long long)fn, (unsigned long long)cpu->x[1], cpu->el);
@@ -233,9 +287,20 @@ int hv_exception_insn(HvCpu *cpu, uint32_t insn, uint64_t pc) {
         hv_take_exception(cpu, HV_EXC_SYNC, HV_EC_SVC64 << 26 | 1u << 25 | imm16, 0, 0, pc + 4);
         return 1;
     }
-    if (opc == 0 && ll == 2 && cpu->el == 1) { /* HVC: the hypervisor's PSCI and vmapple's PAC calls */
+    /* HVC: the hypervisor's PSCI calls. SMC #0 gets the same
+       answers: the tables say HVC, but some boot loaders call PSCI through SMC
+       anyway (as on hardware with EL3 firmware), and an undefined instruction
+       there leaves them spinning in their exception vector. */
+    int smc = opc == 0 && ll == 3 && imm16 == 0;
+    if (((opc == 0 && ll == 2) || smc) && cpu->el == 1) {
+        static int smc_logged;
+        if (smc && !smc_logged) {
+            smc_logged = 1;
+            fprintf(stderr, "winvm: guest uses SMC for firmware calls (x0 %#llx), answering as PSCI\n",
+                    (unsigned long long)cpu->x[0]);
+        }
         cpu->x[0] = psci(cpu, cpu->x[0]);
-        if (!cpu->halted && !cpu->off) return 0; /* like a call: the block carries on (xnu makes one per context switch) */
+        if (!cpu->halted && !cpu->off) return 0; /* like a call: the block carries on */
         cpu->pc = pc + 4;
         cpu->exit_reason = cpu->halted ? HV_EXIT_HALT : HV_EXIT_BRANCH; /* CPU_OFF: the dispatcher parks it */
         return 1;
@@ -244,7 +309,7 @@ int hv_exception_insn(HvCpu *cpu, uint32_t insn, uint64_t pc) {
         hv_take_exception(cpu, HV_EXC_SYNC, HV_EC_BRK << 26 | 1u << 25 | imm16, 0, 0, pc);
         return 1;
     }
-    /* SMC with no EL3, HVC from EL0, HLT without halting debug, DCPS: undefined. */
+    /* SMC with a nonzero immediate, HVC or SMC from EL0, HLT without halting debug, DCPS: undefined. */
     hv_raise_undef(cpu, pc);
     return 1;
 }

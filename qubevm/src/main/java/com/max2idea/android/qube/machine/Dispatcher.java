@@ -34,9 +34,6 @@ public final class Dispatcher implements ViewListener {
             case SOUNDCARD:
                 machine.setSoundCard(convertString(property, value));
                 break;
-            case ENABLE_VENUS:
-                machine.setEnableVenus(convertBoolean(property, value) ? 1 : 0);
-                break;
             case ARCH:
                 machine.setArch(convertString(property, value));
                 break;
@@ -46,32 +43,8 @@ public final class Dispatcher implements ViewListener {
             case MEMORY:
                 machine.setMemory(convertInt(property, value));
                 break;
-            case TCG_BUFFER:
-                machine.setTcgBuffer(convertInt(property, value));
-                break;
-            case VIDEO_MEMORY:
-                machine.setVideoMemory(convertInt(property, value));
-                break;
-            case VENUS_HOST_MEM:
-                machine.setVenusHostMem(convertInt(property, value));
-                break;
             case CPUNUM:
                 machine.setCpuNum(convertInt(property, value));
-                break;
-            case KERNEL:
-                machine.setKernel(convertString(property, value));
-                break;
-            case INITRD:
-                machine.setInitRd(convertString(property, value));
-                break;
-            case DTB:
-                machine.setDtb(convertString(property, value));
-                break;
-            case BIOS:
-                machine.setBios(convertString(property, value));
-                break;
-            case BIOS_TYPE:
-                machine.setBiosType(convertString(property, value));
                 break;
             case BIOS_CODE:
                 machine.setBiosCode(convertString(property, value));
@@ -79,47 +52,20 @@ public final class Dispatcher implements ViewListener {
             case BIOS_VARS:
                 machine.setBiosVars(convertString(property, value));
                 break;
-            case VK_DRIVER:
-                machine.setVkDriver(convertString(property, value));
-                break;
-            case APPEND:
-                machine.setAppend(convertString(property, value));
-                break;
-            case BOOT_CONFIG:
-                machine.setBootDevice(convertString(property, value));
-                break;
             case NETCONFIG:
                 machine.setNetwork(convertString(property, value));
                 break;
             case NICCONFIG:
                 machine.setNetworkCard(convertString(property, value));
                 break;
-            case DISABLE_HPET:
-                machine.setDisableHPET(convertBoolean(property, value) ? 1 : 0);
-                break;
-            case DISABLE_TSC:
-                machine.setDisableTSC(convertBoolean(property, value) ? 1 : 0);
-                break;
             case VGA:
                 machine.setVga(convertString(property, value));
-                break;
-            case DISABLE_ACPI:
-                machine.setDisableACPI(convertBoolean(property, value) ? 1 : 0);
                 break;
             case DISABLE_FD_BOOT_CHK:
                 machine.setDisableFdBootChk(convertBoolean(property, value) ? 1 : 0);
                 break;
-            case ENABLE_KVM:
-                machine.setEnableKVM(convertBoolean(property, value) ? 1 : 0);
-                break;
-            case ENABLE_MTTCG:
-                machine.setEnableMTTCG(convertBoolean(property, value) ? 1 : 0);
-                break;
             case PRIO:
                 machine.setPrio(convertBoolean(property, value) ? 1 : 0);
-                break;
-            case BOOT_MENU:
-                machine.setBootMenu(convertBoolean(property, value) ? 1 : 0);
                 break;
             case HOSTFWD:
                 machine.setHostFwd(convertString(property, value));
@@ -130,23 +76,11 @@ public final class Dispatcher implements ViewListener {
             case MOUSE:
                 changeMouse(convertString(property, value));
                 break;
-            case UI:
-                changeUi(convertString(property, value));
-                break;
-            case KEYBOARD:
-                machine.setKeyboard(convertString(property, value));
-                break;
             case MACHINETYPE:
                 machine.setMachineType(convertString(property, value));
                 break;
-            case EXTRA_PARAMS:
-                machine.setExtraParams(convertString(property, value));
-                break;
             case STORAGE_DEVICES:
                 machine.setStorageDevicesJson(convertString(property, value));
-                break;
-            case SERIAL_PORTS:
-                machine.setSerialPortsJson(convertString(property, value));
                 break;
             default:
                 throw new RuntimeException("Unmapped UI field: " + property);
@@ -156,20 +90,6 @@ public final class Dispatcher implements ViewListener {
     private void changeMouse(String mouseCfg) {
         String[] values = mouseCfg.split(" ");
         getMachine().setMouse(values[0]);
-    }
-
-    private void changeUi(String ui) {
-        Machine machine = getMachine();
-        if (machine == null) {
-            return;
-        }
-        if ("VNC".equals(ui)) {
-            machine.setRenderer(1);
-            machine.setEnableVNC(1);
-        } else if ("QGE".equals(ui)) {
-            machine.setRenderer(0);
-            machine.setEnableVNC(0);
-        }
     }
 
     @Override

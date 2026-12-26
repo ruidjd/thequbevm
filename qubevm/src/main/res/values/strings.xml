@@ -30,11 +30,6 @@
     <string name="screenshot_saved">Screenshot saved: </string>
     <string name="screenshot_failed">Screenshot failed</string>
     <string name="display">Display</string>
-    <string name="displayInfoTitle">Display</string>
-    <string name="displayInfoMessage"><![CDATA[
-        <b>QGE (Qube Graphics Engine)</b> is the optimized built-in display wrapper, it receives and displays the frames in native way, without latency<br/><br/>
-        <b>VNC (Virtual Network Computing)</b> is the balanced choice for those who want to run the app as a host, it starts QEMU\'s VNC server without opening a viewer inside the app, so you can connect to the VM from any external VNC client instead.
-    ]]></string>
     <string name="absolutePointerInstructions">Make sure the guest os supports touch screen devices!\n\n \
         Choose Mouse = \"usb-tablet\" from Qube before you boot the machine.</string>
     <string name="externalMouseInstructions">Plug in your USB/Bluetooth Mouse in your Android device.</string>
@@ -42,33 +37,27 @@
     <string name="magnifier">Magnifier</string>
     <string name="magnifier_on">Pinch to zoom, drag with two fingers to scroll</string>
     <string name="magnifier_off">Magnifier off</string>
-    <string name="welcomeText">Welcome to Qube Emulator, a port of QEMU for Android devices. Qube can emulate several operating systems. For links to downloads, guides, and virtual disk images visit the Qube Wiki. Download software and images only from trusted websites!</string>
+    <string name="welcomeText">Welcome to Qube Emulator, which runs Windows on ARM64 on Android devices. Download software and images only from trusted websites!</string>
     <string name="checkForUpdates">Check for Updates on Startup</string>
     <string name="sdcardNotMounted">Error: SD card is not mounted</string>
     <string name="vmNotRunning">VM not running</string>
     <string name="Running">Running</string>
     <string name="Stopped">Stopped</string>
     <string name="orientation">Orientation</string>
-    <string name="keyboard">Keyboard</string>
     <string name="mouse">Mouse</string>
     <string name="desktopMode">Desktop Mode</string>
     <string name="highPriorityWarning">Warning! High Priority might increase emulation speed but will slow your phone down!</string>
     <string name="advancedTools">Advanced Tools</string>
     <string name="faq">FAQ</string>
     <string name="open">Open</string>
-    <string name="enableMTTCG">MTTCG</string>
-    <string name="enableMTTCGWarning">Enabling MTTCG requires a phone with multi cores cpu.\nIf you don\'t know what this is press Cancel.\n\nIf you experience app crashing or freezing disable this option. Do you want to continue?</string>
-    <string name="tcgBufferLabel">TCG Buffer</string>
     <string name="failToCreateMachineDirError">Could not create internal machine directory</string>
     <string name="chooseDirToCreateImage">Choose a directory to create your image</string>
     <string name="ImageCreated">Image Created</string>
-    <string name="vncServer">VNC Server</string>
     <string name="DeleteVM">Delete VM</string>
     <string name="deleteVMWarning">Delete VM? you will lose the machine configuration only, disk images files will not be deleted</string>
     <string name="NoMachineSelected">No Machine selected</string>
     <string name="multipleVCPU">Multiple vCPUs</string>
-    <string name="multipleVCPUWarning">Warning! Setting Multiple Virtual CPUs will NOT result in additional performance unless you use KVM or MTTCG. Your device might even be slow or the Guest OS might hang so it is advised to use 1 CPU. \n\n</string>
-    <string name="disableTSCInstructions">If your guest OS is not able to boot check option \'Disable TSC\' and restart the VM.</string>
+    <string name="multipleVCPUWarning">Warning! Setting Multiple Virtual CPUs may slow your device or hang the Guest OS, so 1 CPU is advised. \n\n</string>
     <string name="DoYouWantToContinue">Do you want to continue?</string>
     <string name="Auto">Auto</string>
     <string name="Landscape">Landscape</string>
@@ -100,7 +89,7 @@
     <string name="License">License</string>
     <string name="About">About</string>
     <string name="app_version_format">Version %1$s</string>
-    <string name="about_engine">Based on QEMU %1$s</string>
+    <string name="about_engine">Engine: %1$s</string>
     <string name="about_independent">QubeVM is a community maintained fork of the Limbo PC Emulator</string>
     <string name="about_community">Community</string>
     <string name="about_github">GitHub</string>
@@ -112,12 +101,6 @@
     <string name="SomethingWentWrong">An issue during last run</string>
     <string name="CopySummary">Copy</string>
     <string name="UnknownErrorCause">The VM stopped unexpectedly and the exact cause could not be determined.</string>
-    <string name="AllowExternalVNCConnections">Allow External VNC Connections</string>
-    <string name="AllowExternalVNCSummary">Allow external VNC Clients. Needs app restart. VNC Connections are not encrypted so only use in a private network that you trust!</string>
-    <string name="EnableQMPServerSummary">Run QMP Server. This is needed to changing removable drives.</string>
-    <string name="EnableQMPServer">Enable QMP Server</string>
-    <string name="AllowExternalQMPConnectionsSummary">Allow external QMP CLients. Needs app restart. Connections are not encrypted so only use in a private network that you trust!</string>
-    <string name="AllowExternalQMPConnections">Allow External QMP Connections</string>
     <string name="HighPriority">High Priority</string>
     <string name="AlwaysShowToolbar">Always show the Toolbar</string>
     <string name="AlwaysToolbar">Always Toolbar</string>
@@ -140,11 +123,7 @@
     <string name="ResetVMWarning">To avoid any corrupt data make sure you have already shutdown the Operating system from within the VM. Continue?</string>
     <string name="VMRunning">VM Running</string>
     <string name="MachineDeleted">Machine deleted</string>
-    <string name="ExternalVNCEnabledWarning">You have enabled External VNC. Anyone on the same network could access and control your virtual machine! Make sure you trust your network. Continue?</string>
-    <string name="EnableKVMWarning">Warning! You will need an Android Device with the same architecture as the emulated Guest. Make sure you have installed an Android kernel with KVM support. If you do not know what this is press Cancel now.\n\nIf you experience crashes disable this option. Do you want to continue?</string>
-    <string name="EnableKVM">KVM</string>
     <string name="server">Server</string>
-    <string name="ExtraParams">Extra Params</string>
     <string name="CouldNotCreateBaseDir">Could not create base directory</string>
     <string name="CouldNotCreateMachineDir">Could not create machine directory</string>
     <string name="CouldNotCreateDirForImage">Could not create directory for image</string>
@@ -190,7 +169,6 @@
     <string name="NicCard">NIC Card</string>
     <string name="DNSServer">DNS Server</string>
     <string name="HostForward">Host Forward</string>
-    <string name="EnableQMPForChangingDrives">Enable QMP in settings to change removable drives</string>
     <string name="PointerSpeed">Pointer Speed</string>
     <string name="PointerSpeedSummary">Cursor movement speed in trackpad/relative mode</string>
     <string name="RefreshRate">VM Refresh Rate</string>
@@ -228,9 +206,6 @@
     <string name="cpu_model_label">CPU Model</string>
     <string name="cpu_cores_label">CPU Cores</string>
     <string name="ram_memory_label">RAM Memory</string>
-    <string name="disable_hpet_label">Disable HPET</string>
-    <string name="disable_tsc_label">Disable TSC</string>
-    <string name="disable_acpi_label">Disable ACPI</string>
 
     <!-- Storage section -->
     <string name="section_disks">Drives</string>
@@ -256,30 +231,16 @@
 
     <!-- BIOS section -->
     <string name="section_bios">BIOS</string>
-    <string name="bios_type_label">BIOS type</string>
     <string name="bios_code_label">Code</string>
     <string name="bios_vars_label">Vars</string>
-    <string name="boot_menu_label">Boot Menu</string>
 
     <!-- Boot section -->
-    <string name="section_boot">Boot</string>
-    <string name="boot_from_label">Boot from Device</string>
     <string name="bios_label">BIOS</string>
     <string name="uefi_label">UEFI</string>
-    <string name="kernel_label">Kernel</string>
-    <string name="initrd_label">Initrd</string>
-    <string name="dtb_label">DTB</string>
-    <string name="append_label">Append</string>
-    <string name="append_hint">ie: root=/dev/sda1</string>
 
     <!-- Graphics section -->
     <string name="section_graphics">Graphics</string>
     <string name="video_display_label">Video Display</string>
-    <string name="video_memory_label">Video Memory</string>
-    <string name="vk_driver_label">Vulkan Driver</string>
-    <string name="vk_driver_corrupt">Driver is corrupt, can\'t boot VM</string>
-    <string name="venus_host_mem_label">Venus Host Memory</string>
-    <string name="use_venus_accelerator_label">Venus Accelerator</string>
     <string name="virgl_requires_qge">3D acceleration uses QGE display. Qube switched to it</string>
     <string name="change_screen_resolution">Change Screen Resolution</string>
     <string name="resolution_dialog_title">Resolution</string>
@@ -298,7 +259,6 @@
     <string name="no_resolutions">No resolutions found in BIOS</string>
     <string name="videoDisplayInfoTitle">Video Display</string>
     <string name="videoDisplayInfoMessage"><![CDATA[
-        <b>std (x86, ARM, PowerPC)</b> is the standard and stable option that comes with QEMU<br/><br/>
         <b>cirrus (x86)</b> is suitable for older operating systems from the 90s<br/><br/>
         <b>vmvga (x86)</b> emulates VMware SVGA II with 3D acceleration, recommended for Windows<br/><br/>
         <b>vmvga (9.0c, 10, 11) (x86)</b> VMware SVGA II 3D with a fixed Direct3D version<br/><br/>
@@ -317,10 +277,6 @@
         <b>nographic</b> disables display output entirely, uses serial console only, useful for headless runs
     ]]></string>
 
-    <string name="venusInfoTitle">Venus Accelerator</string>
-    <string name="venusInfoMessage"><![CDATA[
-        <b>Venus</b> is the new VirGL Vulkan accelerator. It improves graphics performance, but may be unstable on some devices or VM OSes.
-    ]]></string>
 
     <!-- Audio section -->
     <string name="section_audio">Audio</string>
@@ -335,8 +291,6 @@
 
     <!-- Advanced section -->
     <string name="section_advanced">Advanced</string>
-    <string name="extra_params_label">Extra Params</string>
-    <string name="extra_params_hint">-device sb16,-cpu max,...</string>
 
     <!-- Log view -->
     <string name="clear_label">Clear</string>
@@ -369,15 +323,7 @@
     <string name="summary_cpu">CPU</string>
     <string name="summary_cpu_plural">CPUs</string>
     <string name="summary_mb">MB</string>
-    <string name="summary_boot_from">Boot from</string>
-    <string name="summary_kernel">kernel</string>
-    <string name="summary_initrd">initrd</string>
-    <string name="summary_dtb">dtb</string>
-    <string name="summary_append">append</string>
     <string name="summary_video_card">Video Card</string>
-    <string name="keyboard_layout">Keyboard Layout</string>
-    <string name="keyboard_layout_search">Search layouts</string>
-    <string name="keyboard_layout_empty">No layouts found</string>
     <string name="app_language">App Language</string>
 
     <!-- Settings -->
@@ -387,8 +333,6 @@
     <string name="pref_category_updates">Updates</string>
     <string name="pref_category_files">Files</string>
     <string name="pref_category_ui">UI</string>
-    <string name="pref_category_qmp">QMP</string>
-    <string name="pref_category_vnc">VNC</string>
     <string name="pref_category_virtual_keys">Virtual Keys</string>
     <string name="pref_category_disk">Disk</string>
 
@@ -397,7 +341,6 @@
     <string name="hard_disk_label">Hard Disk</string>
     <string name="floppy_label">Floppy</string>
     <string name="confirm_delete_device">Are you sure you want to remove this drive?</string>
-    <string name="confirm_delete_serial">Are you sure you want to remove this serial port?</string>
     <string name="add_storage_device">Add Drives</string>
     <string name="edit_storage_device">Edit Drive</string>
     <string name="device_type">Drive Type</string>
@@ -408,18 +351,5 @@
     <string name="read_only">Read-only</string>
     <string name="drive_limit_reached">You can\'t create more than %d for this drive type</string>
 
-    <string name="section_serial">Serial Ports</string>
-    <string name="add_serial_port">Add Serial Port</string>
-    <string name="edit_serial_port">Edit Serial Port</string>
-    <string name="serial_port_label">Label</string>
-    <string name="serial_port_type">Port Type</string>
-    <string name="serial_port_backend">Backend</string>
-    <string name="serial_port_tcp_port">TCP Port</string>
-    <string name="no_serial_ports_configured">No serial ports configured</string>
-    <string name="console_toggle">Toggle Console</string>
-    <string name="no_serial_console_ports">No serial port with Terminal backend is configured.</string>
-    <string name="serial_send">Send</string>
-    <string name="serial_clear">Clear</string>
-    <string name="serial_input_hint">Type command and press Send…</string>
     <string name="more_errors">%d more...</string>
 </resources>

@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Layout of the one BAR (BAR 4, 16 KB), as QEMU's virtio-pci lays it out. */
+// Layout of the modern transport BAR (BAR 4, 16 KB), as in QEMU.
 #define BAR 4
 #define COMMON 0x0000
 #define ISR 0x1000
@@ -18,7 +18,7 @@
 
 static void add_cap(HvVirtio *v, uint8_t at, uint8_t next, uint8_t type, uint32_t off, uint32_t len) {
     uint8_t *c = v->pci.config + at;
-    c[0] = 0x09;                    /* vendor-specific */
+    c[0] = 0x09;                    // vendor-specific
     c[1] = next;
     c[2] = type == 2 ? 20 : 16;
     c[3] = type;
@@ -31,14 +31,17 @@ static void add_cap(HvVirtio *v, uint8_t at, uint8_t next, uint8_t type, uint32_
     }
 }
 
-static void reset(HvVirtio *v) {
+void hv_virtio_reset(HvVirtio *v) {
     v->driver_features = 0;
     v->dfsel = v->gfsel = 0;
     v->status = 0;
     v->isr = 0;
     v->qsel = 0;
-    for (int i = 0; i < v->nq; i++) v->q[i] = (HvVirtq){.size = HV_VIRTQ_MAX_SIZE};
+    v->config_msix_vector = UINT16_MAX;
+    for (int i = 0; i < v->nq; i++)
+        v->q[i] = (HvVirtq){.size = HV_VIRTQ_MAX_SIZE, .msix_vector = UINT16_MAX};
     hv_pci_set_intx(&v->pci, 0);
+    if (v->on_reset) v->on_reset(v);
 }
 
 static uint64_t common_read(HvVirtio *v, uint64_t off) {
@@ -48,15 +51,15 @@ static uint64_t common_read(HvVirtio *v, uint64_t off) {
     case 0x04: return v->dfsel < 2 ? (uint32_t)(v->features >> (32 * v->dfsel)) : 0;
     case 0x08: return v->gfsel;
     case 0x0c: return v->gfsel < 2 ? (uint32_t)(v->driver_features >> (32 * v->gfsel)) : 0;
-    case 0x10: return 0xffff;                  /* config_msix_vector: no MSI-X */
+    case 0x10: return v->config_msix_vector;
     case 0x12: return v->nq;
     case 0x14: return v->status;
     case 0x15: return v->config_gen;
     case 0x16: return v->qsel;
     case 0x18: return q ? q->size : 0;
-    case 0x1a: return 0xffff;
+    case 0x1a: return q ? q->msix_vector : UINT16_MAX;
     case 0x1c: return q ? q->enabled : 0;
-    case 0x1e: return v->qsel;                 /* queue_notify_off = queue index */
+    case 0x1e: return v->qsel;                 // queue_notify_off = queue index
     case 0x20: return q ? (uint32_t)q->desc : 0;
     case 0x24: return q ? q->desc >> 32 : 0;
     case 0x28: return q ? (uint32_t)q->avail : 0;
@@ -84,19 +87,21 @@ static void common_write(HvVirtio *v, uint64_t off, uint64_t val, unsigned size)
             v->driver_features = (v->driver_features & ~mask) | (((uint64_t)(uint32_t)val << (32 * v->gfsel)) & v->features);
         }
         break;
+    case 0x10: v->config_msix_vector = val < v->pci.msix_nvec ? (uint16_t)val : UINT16_MAX; break;
     case 0x14:
-        if ((uint8_t)val == 0) reset(v);
+        if ((uint8_t)val == 0) hv_virtio_reset(v);
         else v->status = (uint8_t)val;
         break;
     case 0x16: v->qsel = (uint16_t)val; break;
     case 0x18:
         if (q && val && val <= HV_VIRTQ_MAX_SIZE && !(val & (val - 1))) q->size = (uint16_t)val;
-        else if (q) /* the driver would index its rings by a size we do not use: say so */
+        else if (q) // the driver would index its rings by a size we do not use, say so
             fprintf(stderr, "virtio %04x: queue %u size %llu refused (max %d)\n", v->pci.config[2] | v->pci.config[3] << 8,
                     v->qsel, (unsigned long long)val, HV_VIRTQ_MAX_SIZE);
         if (getenv("HV_VIRTIO_CFG_LOG"))
             fprintf(stderr, "virtio %04x: queue %u size %llu\n", v->pci.config[2] | v->pci.config[3] << 8, v->qsel, (unsigned long long)val);
         break;
+    case 0x1a: if (q) q->msix_vector = val < v->pci.msix_nvec ? (uint16_t)val : UINT16_MAX; break;
     case 0x1c: if (q) q->enabled = val & 1; break;
     case 0x20: case 0x24: if (q) set64(&q->desc, off, val, size); break;
     case 0x28: case 0x2c: if (q) set64(&q->avail, off, val, size); break;
@@ -109,7 +114,7 @@ static uint64_t bar_read(HvPciDev *d, int bar, uint64_t off, unsigned size) {
     HvVirtio *v = d->opaque;
     if (bar != BAR) return ~0ull;
     if (off < ISR) return common_read(v, off);
-    if (off < DEVICE) { /* ISR: reading clears it and drops the line */
+    if (off < DEVICE) { // ISR, reading clears it and drops the line
         uint8_t isr = v->isr;
         v->isr = 0;
         hv_pci_set_intx(&v->pci, 0);
@@ -121,7 +126,7 @@ static uint64_t bar_read(HvPciDev *d, int bar, uint64_t off, unsigned size) {
         if (o < v->config_len) memcpy(&r, v->config + o, size > v->config_len - o ? v->config_len - o : size);
         static int cfg_log = -1;
         if (cfg_log < 0) cfg_log = getenv("HV_VIRTIO_CFG_LOG") != NULL;
-        if (cfg_log) /* debugging: which device config fields the driver reads */
+        if (cfg_log) // debugging, which device config fields the driver reads
             fprintf(stderr, "virtio %04x:%04x config read +%u (%u) = %llx\n", v->pci.config[0] | v->pci.config[1] << 8,
                     v->pci.config[2] | v->pci.config[3] << 8, o, size, (unsigned long long)r);
         return r;
@@ -138,7 +143,7 @@ static void bar_write(HvPciDev *d, int bar, uint64_t off, uint64_t val, unsigned
         if (v->config_write) v->config_write(v, (uint32_t)(off - DEVICE), val, size);
     } else if (off >= NOTIFY) {
         int q = (int)((off - NOTIFY) / NOTIFY_MULT);
-        if (q < v->nq && v->q[q].enabled && (v->status & 4) && v->notify) v->notify(v, q); /* DRIVER_OK */
+        if (q < v->nq && v->q[q].enabled && (v->status & 4) && v->notify) v->notify(v, q); // DRIVER_OK
     }
 }
 
@@ -152,13 +157,18 @@ void hv_virtio_init(HvVirtio *v, HvMachine *m, int device_id, uint32_t class_cod
     v->pci.bar_read = bar_read;
     v->pci.bar_write = bar_write;
     hv_pci_add_bar(&v->pci, BAR, 0x4000, 1);
-    v->pci.config[0x06] |= 0x10;                 /* capability list */
+    v->pci.config[0x06] |= 0x10;                 // capability list
     v->pci.config[0x34] = 0x40;
     add_cap(v, 0x40, 0x50, 1, COMMON, 0x38);
     add_cap(v, 0x50, 0x60, 3, ISR, 1);
     add_cap(v, 0x60, 0x70, 4, DEVICE, 0x100);
     add_cap(v, 0x70, 0x00, 2, NOTIFY, NOTIFY_MULT * HV_VIRTQ_MAX);
-    reset(v);
+    hv_virtio_reset(v);
+}
+
+void hv_virtio_enable_msix(HvVirtio *v) {
+    hv_pci_add_bar(&v->pci, 0, 0x1000, 0);
+    hv_pci_add_msix(&v->pci, 0x84, 0, 0, 0x800, v->nq + 1);
 }
 
 void hv_virtio_interrupt(HvVirtio *v) {
@@ -166,21 +176,26 @@ void hv_virtio_interrupt(HvVirtio *v) {
     hv_pci_set_intx(&v->pci, 1);
 }
 
+void hv_virtio_queue_interrupt(HvVirtio *v, int q) {
+    if (hv_pci_msix_enabled(&v->pci)) hv_pci_msix_notify(&v->pci, v->q[q].msix_vector);
+    else hv_virtio_interrupt(v);
+}
+
 int hv_virtq_pop(HvVirtio *v, int qi, HvVirtqElem *e) {
     HvVirtq *q = &v->q[qi];
     uint16_t *avail = hv_phys_ptr(v->m, q->avail, 4 + 2u * q->size);
-    if (!avail) return 0; /* not set up: nothing taken (-1 means an element was taken but is broken) */
+    if (!avail) return 0; // not set up, nothing taken (-1 means an element was taken but is broken)
     uint16_t idx = __atomic_load_n(&avail[1], __ATOMIC_ACQUIRE);
     if (q->last_avail == idx) return 0;
-    /* The guest writes the ring entry (and the descriptors) before the index,
-       from another core: the acquire above keeps these reads after it, or a
-       stale entry (the driver fills unused ones with 0xffff) comes back. */
+        // The guest writes the ring entry (and the descriptors) before the index,
+    // from another core, the acquire above keeps these reads after it, or a
+    // stale entry (the driver fills unused ones with 0xffff) comes back.
     uint16_t head = __atomic_load_n(&avail[2 + q->last_avail % q->size], __ATOMIC_RELAXED);
     if (head >= q->size) {
-        /* Not written yet as far as this core can see (the driver keeps unused
-           entries at 0xffff). Taking it would complete a request that does not
-           exist (the guest panics "Adding invalid index 65535") or lose the
-           real one: leave it for the next notify or poll. */
+                // Not written yet as far as this core can see (the driver keeps unused
+        // entries at 0xffff). Taking it would complete a request that does not
+        // exist (the guest panics "Adding invalid index 65535") or lose the
+        // real one, leave it for the next notify or poll.
         static int said;
         if (said++ < 10)
             fprintf(stderr, "virtio %04x: avail entry %u not ready (head %u, idx %u); retrying later\n",
@@ -211,7 +226,7 @@ int hv_virtq_pop(HvVirtio *v, int qi, HvVirtqElem *e) {
         memcpy(&len, d + 8, 4);
         memcpy(&flags, d + 12, 2);
         memcpy(&next, d + 14, 2);
-        if (flags & DESC_F_INDIRECT) { /* not offered, but harmless to follow */
+        if (flags & DESC_F_INDIRECT) { // not offered, but harmless to follow
             table = addr;
             count = len / 16;
             i = 0;
@@ -228,8 +243,8 @@ int hv_virtq_pop(HvVirtio *v, int qi, HvVirtqElem *e) {
 void hv_virtq_push(HvVirtio *v, int qi, const HvVirtqElem *e, uint32_t written) {
     HvVirtq *q = &v->q[qi];
     if (e->head >= q->size || !q->out[e->head]) {
-        /* Not something the driver gave us (or given back already): pushing it
-           would corrupt its free list. */
+                // Not something the driver gave us (or given back already), pushing it
+        // would corrupt its free list.
         static int said;
         if (said++ < 10)
             fprintf(stderr, "virtio %04x q%d: completion of head %u that is not outstanding (dropped)\n",

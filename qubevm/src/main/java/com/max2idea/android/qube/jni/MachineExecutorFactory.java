@@ -12,13 +12,13 @@ public class MachineExecutorFactory {
 
     public static MachineExecutor createMachineExecutor(MachineController machineController, MachineExecutorType type) {
         switch (type) {
-            case QEMU:
+            case WINVM:
                 return new VMExecutor(machineController);
         }
         return null;
     }
 
     public enum MachineExecutorType {
-        QEMU
+        WINVM
     }
 }

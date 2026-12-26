@@ -9,7 +9,7 @@
    +0x08..0x09: Selector register (16-bit BIG-ENDIAN!)
    +0x10..0x17: DMA descriptor physical address (64-bit BIG-ENDIAN; writing +0x14 triggers DMA)
    FWCfgDmaAccess in guest RAM (all fields 32/64-bit BIG-ENDIAN):
-     uint32_t control;  // bit 0 ERROR, bit 1 READ, bit 2 SKIP, bit 3 SELECT (sel in bits 31:16), bit 4 WRITE
+     uint32_t control;  // bit 0 ERROR, bit 1 READ, bit 2 SKIP, bit 3 SELECT (sel in bits 31 to 16), bit 4 WRITE
      uint32_t length;
      uint64_t address;
 */

@@ -1,12 +1,6 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+// SPDX-License-Identifier, GPL-2.0-or-later
 #include "winvm.h"
 
-#ifdef __APPLE__
-#include <CoreFoundation/CoreFoundation.h>
-#include <TargetConditionals.h>
-#include <os/lock.h>
-#include <pthread/qos.h>
-#endif
 #include <pthread.h>
 #include <signal.h>
 #include <stdatomic.h>
@@ -17,10 +11,9 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "audio_mac.h"
+#include "audio_android.h"
 #include "dispatch.h"
 #include "net_slirp.h"
-#include "share.h"
 
 static HvMachine m;
 static HvCpu cpus[HV_MAX_CPUS];
@@ -30,22 +23,15 @@ static HvWinVirt board;
 static HvDisk disk0 = {.fd = -1};
 static HvDisk disk1 = {.fd = -1};
 static int net_on;
-static int share_on;
 static _Atomic int stop_requested;
 
-#ifdef __APPLE__
-static os_unfair_lock display_lock = OS_UNFAIR_LOCK_INIT;
-static CFTypeRef display_layer;
-#else
 static pthread_mutex_t display_lock = PTHREAD_MUTEX_INITIALIZER;
 static void *display_layer;
-#endif
 static int display_layer_set;
 static _Atomic(HvFbDisplay *) display_fb;
 
 static void (*exit_cb)(int reason);
 
-int hv_winvm_share_up(void) { return share_on; }
 HvMachine *hv_winvm_machine(void) { return &m; }
 HvWinVirt *hv_winvm_board(void) { return &board; }
 
@@ -71,13 +57,8 @@ static int fail(char *err, size_t n, const char *msg) {
 static struct sigaction prior_ill, prior_bus, prior_segv;
 static void on_ill(int sig, siginfo_t *info, void *ctx) {
     ucontext_t *uc = ctx;
-#ifdef __APPLE__
-    uint64_t pc = uc->uc_mcontext->__ss.__pc;
-#elif defined(__aarch64__)
+    // bionic keeps the faulting pc in the flat arm64 sigcontext
     uint64_t pc = (uint64_t)uc->uc_mcontext.pc;
-#else
-    uint64_t pc = 0;
-#endif
     uint64_t rx = (uint64_t)(uintptr_t)m.jit.base;
     uint64_t size = (uint64_t)m.jit.capacity * 4;
     int in_rx = pc >= rx && pc < rx + size;
@@ -108,48 +89,21 @@ static void prepare_cpu_thread(void) {
     sigdelset(&set, SIGTRAP);
     sigdelset(&set, SIGFPE);
     pthread_sigmask(SIG_BLOCK, &set, NULL);
-
-#ifdef __APPLE__
-    const char *q = getenv("HV_QOS");
-#if TARGET_OS_IPHONE
-    qos_class_t c = QOS_CLASS_USER_INITIATED;
-#else
-    qos_class_t c = QOS_CLASS_USER_INTERACTIVE;
-#endif
-    if (q && !strcmp(q, "ui")) c = QOS_CLASS_USER_INTERACTIVE;
-    else if (q && !strcmp(q, "init")) c = QOS_CLASS_USER_INITIATED;
-    else if (q && !strcmp(q, "default")) c = QOS_CLASS_DEFAULT;
-    if (c != QOS_CLASS_DEFAULT) pthread_set_qos_class_self_np(c, 0);
-#endif
 }
 
 void hv_winvm_set_display_layer(void *layer) {
-#ifdef __APPLE__
-    CFTypeRef retained = layer ? CFRetain(layer) : NULL;
-    #ifdef __APPLE__
-    os_unfair_lock_lock(&display_lock);
-#else
-    pthread_mutex_lock(&display_lock);
-#endif
-    CFTypeRef previous = display_layer;
-    display_layer = retained;
-    display_layer_set = 1;
-    HvFbDisplay *fb = atomic_load_explicit(&display_fb, memory_order_acquire);
-    if (fb) hv_fb_metal_set_layer(fb, layer);
-    #ifdef __APPLE__
-    os_unfair_lock_unlock(&display_lock);
-#else
-    pthread_mutex_unlock(&display_lock);
-#endif
-    if (previous) CFRelease(previous);
-#else
+    // The Android presenter copies frames itself, only remember the handle
     pthread_mutex_lock(&display_lock);
     display_layer = layer;
     display_layer_set = 1;
     HvFbDisplay *fb = atomic_load_explicit(&display_fb, memory_order_acquire);
-    if (fb) hv_fb_metal_set_layer(fb, layer);
+    if (fb) hv_fb_set_surface(fb, layer);
     pthread_mutex_unlock(&display_lock);
-#endif
+}
+
+// Frame limit is kept by the Java presenter, accept and store it for API parity
+void hv_winvm_set_display_frame_limit(unsigned fps) {
+    (void)fps;
 }
 
 int hv_winvm_display_size(uint32_t *w, uint32_t *h) {
@@ -157,7 +111,8 @@ int hv_winvm_display_size(uint32_t *w, uint32_t *h) {
     if (!fb) return -1;
     const uint8_t *px = NULL;
     uint32_t fw = 0, fh = 0, st = 0;
-    if (hv_fb_display_get_frame(fb, &px, &fw, &fh, &st) != 0) return -1;
+    if (hv_fb_display_lock_frame(fb, &px, &fw, &fh, &st, NULL) != 0) return -1;
+    hv_fb_display_unlock_frame(fb);
     if (w) *w = fw;
     if (h) *h = fh;
     return 0;
@@ -165,7 +120,7 @@ int hv_winvm_display_size(uint32_t *w, uint32_t *h) {
 
 uint64_t hv_winvm_display_frames(void) {
     HvFbDisplay *fb = atomic_load_explicit(&display_fb, memory_order_acquire);
-    return fb ? hv_fb_metal_frames(fb) : 0;
+    return fb ? hv_fb_frames(fb) : 0;
 }
 
 int hv_winvm_save_png(const char *path) {
@@ -199,15 +154,11 @@ int hv_winvm_create(const HvWinVmConfig *c, char *err, size_t errlen) {
     }
 
     size_t jit = c->jit_bytes ? c->jit_bytes : ((size_t)768 << 20);
-    int r = c->jit_rx ? hv_machine_init_jit(&m, c->jit_rx, c->jit_rw, jit) : hv_machine_init(&m, jit);
+    int r = hv_machine_init(&m, jit);
     if (r != 0) return fail(err, errlen, "Cannot initialize ARM64 JIT region (is JIT active?).");
 
-#if TARGET_OS_IPHONE
-    /* Defer synchronous guest NVMe FLUSH fsyncs on iOS APFS NAND; explicit host checkpoints call hv_disk_sync(). */
-    if (!getenv("HV_FLUSH")) hv_knob[HV_K_FLUSH] = 1;
-#endif
-
     m.log = c->log;
+    m.allow_el0_currentel = 1; // Windows user mode reads CurrentEL, return zero there
     m.stats_interval = c->stats_interval;
     if (getenv("HV_SLOW_MEM")) m.slow_mem = 1;
     ncpus = c->ncpus < 1 ? 1 : c->ncpus > HV_MAX_CPUS ? HV_MAX_CPUS : c->ncpus;
@@ -216,18 +167,12 @@ int hv_winvm_create(const HvWinVmConfig *c, char *err, size_t errlen) {
     uint64_t ram_bytes = (c->ram_mb ? c->ram_mb : 4096ULL) << 20;
     static const uint8_t mac[6] = {0x02, 0x57, 0x49, 0x4e, 0x00, 0x01};
     if (hv_winvirt_create(&board, &m, cpus, ncpus, ram_bytes, c->prealloc_ram, c->code_fd, c->vars_fd,
-                          d0_ptr, d1_ptr, mac, c->enable_sound) != 0) {
+                          d0_ptr, d1_ptr, c->disk0_virtio, c->disk1_virtio, mac, c->enable_sound,
+                          c->enable_virtual_display) != 0) {
         return fail(err, errlen, "Cannot create virtual ARM64 Windows board (insufficient RAM or missing firmware).");
     }
     hv_winvirt_reset_cpu(&board);
 
-    share_on = 0;
-    if (c->share_dir && *c->share_dir && c->share_sock && *c->share_sock) {
-        if (hv_share_start(c->share_dir, c->share_sock, NULL) == 0) {
-            hv_net_set_share_socket(c->share_sock);
-            share_on = 1;
-        }
-    }
     if (board.net && !c->no_net) {
         if (hv_net_attach(&m, board.net) == 0) net_on = 1;
         else fprintf(stderr, "winvm: user-mode SLIRP networking unavailable\n");
@@ -235,18 +180,10 @@ int hv_winvm_create(const HvWinVmConfig *c, char *err, size_t errlen) {
     if (board.hda && c->enable_sound) hv_audio_attach_hda(board.hda);
     board.poll = board_poll;
 
-    #ifdef __APPLE__
-    os_unfair_lock_lock(&display_lock);
-#else
     pthread_mutex_lock(&display_lock);
-#endif
-    if (display_layer_set && board.fb) hv_fb_metal_set_layer(board.fb, (void *)display_layer);
+    if (display_layer_set && board.fb) hv_fb_set_surface(board.fb, display_layer);
     atomic_store_explicit(&display_fb, board.fb, memory_order_release);
-    #ifdef __APPLE__
-    os_unfair_lock_unlock(&display_lock);
-#else
     pthread_mutex_unlock(&display_lock);
-#endif
 
     return 0;
 }
@@ -254,11 +191,7 @@ int hv_winvm_create(const HvWinVmConfig *c, char *err, size_t errlen) {
 static void *kicker_thread(void *unused) {
     (void)unused;
     while (!atomic_load_explicit(&stop_requested, memory_order_relaxed)) {
-#if TARGET_OS_IPHONE
-        usleep(2500);
-#else
         usleep(1000);
-#endif
         hv_machine_kick_all(&m);
     }
     return NULL;
@@ -308,11 +241,11 @@ int hv_winvm_run_cpu0(void) {
     for (;;) {
         int r = hv_run(&cpus[0]);
         hv_winvm_flush_disks();
-        /* PSCI SYSTEM_RESET sets halted == 2: perform warm reboot without tearing down RAM/JIT! */
+                // PSCI SYSTEM_RESET sets halted == 2, perform warm reboot without tearing down RAM/JIT!
         if (cpus[0].halted == 2 && !atomic_load(&stop_requested)) {
             fprintf(stderr, "winvm: guest requested PSCI SYSTEM_RESET — rebooting...\n");
             join_secondaries();
-            /* Reset GIC, ITS, PCIe, and pflash state for warm reboot */
+                        // Reset GIC, ITS, PCIe, and pflash state for warm reboot
             if (board.gic) {
                 pthread_mutex_lock(&board.gic->mu);
                 board.gic->ctlr = 0;
@@ -331,13 +264,18 @@ int hv_winvm_run_cpu0(void) {
                 pthread_mutex_unlock(&board.gic->mu);
             }
             hv_gicv3_its_reset(board.its);
+            if (board.gpu) hv_virtio_reset(board.gpu);
             hv_pcie_reset(board.pcie);
             if (board.flash1) {
                 board.flash1->cmd = 0xff;
                 board.flash1->wcycle = 0;
                 board.flash1->status = 0x80;
             }
-            if (board.fb) board.fb->active = 0;
+            if (board.fb) {
+                pthread_mutex_lock(&board.fb->mu);
+                board.fb->active = 0;
+                pthread_mutex_unlock(&board.fb->mu);
+            }
             hv_winvirt_reset_cpu(&board);
             m.flush_pending = 1;
             spawn_secondaries();
@@ -352,6 +290,7 @@ static void *cpu0_thread(void *unused) {
     int r = hv_winvm_run_cpu0();
     atomic_store(&stop_requested, 1);
     join_secondaries();
+    if (board.gpu) hv_virtio_reset(board.gpu);
     if (exit_cb) exit_cb(r);
     return NULL;
 }
@@ -405,9 +344,13 @@ void hv_winvm_tablet(double x_norm, double y_norm, uint8_t buttons, int8_t wheel
     hv_xhci_tablet(board.usb, ax, ay, buttons, wheel);
 }
 
+void hv_winvm_gamepad(const HvGamepadState *state) {
+    if (board.usb) hv_xhci_gamepad(board.usb, state);
+}
+
 void hv_winvm_send_ctrl_alt_del(void) {
     if (!board.usb) return;
-    /* Left Ctrl (0xe0), Left Alt (0xe2), Delete (0x4c) */
+        // Left Ctrl (0xe0), Left Alt (0xe2), Delete (0x4c)
     hv_xhci_key(board.usb, 0xe0, 1);
     hv_xhci_key(board.usb, 0xe2, 1);
     hv_xhci_key(board.usb, 0x4c, 1);

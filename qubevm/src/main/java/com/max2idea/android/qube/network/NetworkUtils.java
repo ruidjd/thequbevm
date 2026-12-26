@@ -37,36 +37,6 @@ public class NetworkUtils {
         }
     }
 
-    public static String getVNCAddress(Context context) {
-        String addr = null;
-        if (QubeSettingsManager.getEnableExternalVNC(context))
-            addr = getExternalIpAddress();
-        if(addr == null)
-            return getLocalIpAddress();
-        return addr;
-    }
-
-    public static String getLocalIpAddress() {
-        return Config.defaultVNCHost;
-    }
-
-    public static String getExternalIpAddress() {
-        try {
-            for (Enumeration<NetworkInterface> en = NetworkInterface.getNetworkInterfaces(); en.hasMoreElements(); ) {
-                NetworkInterface intf = en.nextElement();
-                for (Enumeration<InetAddress> enumIpAddr = intf.getInetAddresses(); enumIpAddr.hasMoreElements(); ) {
-                    InetAddress inetAddress = enumIpAddr.nextElement();
-                    if (!inetAddress.isLoopbackAddress() && inetAddress.getHostAddress().contains(".")) {
-                        return inetAddress.getHostAddress();
-                    }
-                }
-            }
-        } catch (SocketException ex) {
-            ex.printStackTrace();
-        }
-        return null;
-    }
-
     public static byte[] getContentFromUrl(String urlPath) throws IOException {
         HttpURLConnection conn = null;
         InputStream is = null;

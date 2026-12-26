@@ -19,7 +19,7 @@ import fi.iki.elonen.NanoHTTPD;
 
 /**
  Lightweight HTTP server that shares the host's Download folder with the VM guest
- Accessible at 10.0.2.2 over QEMU's SLIRP networking
+ Accessible at 10.0.2.2 from a guest with user-mode networking
  */
 public class SharedFolderServer extends NanoHTTPD {
 

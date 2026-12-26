@@ -1,0 +1,61 @@
+name: Build WinVM APK
+
+on:
+  push:
+    branches: [ master, main ]
+  workflow_dispatch:
+
+env:
+  NDK_VERSION: "30.0.16248370"
+
+jobs:
+  build-winvm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "ndk;${{ env.NDK_VERSION }} cmake;3.22.1"
+
+      - name: Restore Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-winvm-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-winvm-
+
+      - name: Make Gradle executable
+        run: chmod +x ./gradlew
+
+      - name: Build WinVM release APK (libwinvm.so only)
+        run: ./gradlew :qubevm:assembleRelease --no-daemon --stacktrace -PuseVenus=false
+
+      - name: Sign release APK
+        run: |
+          sudo apt install apksigner -y -qq
+          APK="$(find qubevm/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          apksigner sign --ks keystore/QubeVM.keystore --ks-key-alias QubeVM --ks-pass pass:171717 --key-pass pass:171717 "$APK"
+
+      - name: Package
+        run: |
+          PKG="qube-${{ matrix.host }}"
+          mkdir -p "$PKG"
+          find qubevm/build/outputs/apk/release/ -name "*.apk" -exec cp {} "$PKG"/ \;
+          zip -r "$PKG.zip" "$PKG/"
+
+      - name: Upload
+        run: |
+          curl --fail --show-error --location -H "X-Expiration-Seconds: 86400" -T "qube-${{ matrix.host }}.zip" bashupload.app

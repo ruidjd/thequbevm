@@ -163,7 +163,6 @@ int hv_pci_mem_enabled(const HvPciDev *d) {
 }
 
 static int intx_line_of(HvPcie *p, HvPciDev *d) {
-    if (!p->gpex_swizzle) return d->slot;
     int pin = d->config[0x3d] ? d->config[0x3d] : 1;
     return (d->slot + pin - 1) & 3;
 }
@@ -329,10 +328,6 @@ void hv_pcie_add_high_mmio(HvPcie *p, uint64_t high_pa, uint64_t high_size) {
 
 void hv_pcie_add_pio(HvPcie *p, uint64_t pio_pa, uint64_t pio_size) {
     hv_machine_add_mmio(p->m, pio_pa, pio_size, p, pio_read, pio_write, "pcie-pio");
-}
-
-void hv_pcie_set_gpex_swizzle(HvPcie *p, int enable) {
-    p->gpex_swizzle = enable;
 }
 
 void hv_pcie_set_msi_doorbell(HvPcie *p, uint64_t doorbell_pa) {

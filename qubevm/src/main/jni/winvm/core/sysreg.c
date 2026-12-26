@@ -1,6 +1,6 @@
 #include "sysreg.h"
 
-#include "qae_time.h"
+#include "hv_time.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -9,71 +9,68 @@
 #include "memop.h"
 #include "mmu.h"
 #include <stdlib.h>
+#include <sys/auxv.h>
+#include <asm/hwcap.h>
 
-/* System registers are named by op0:op1:CRn:CRm:op2, which is bits 20..5 of MRS/MSR. */
+// System registers are named by op0,op1,CRn,CRm,op2, which is bits 20..5 of MRS/MSR.
 #define R(op0, op1, crn, crm, op2) ((op0) << 14 | (op1) << 11 | (crn) << 7 | (crm) << 3 | (op2))
 
-/* ID registers: only features the translator handles. Host features are a
-   superset (Apple M1 and later), so copied instructions always exist. */
-#define ID_AA64PFR0  0x1100000001110011ull /* EL0/EL1 AArch64, FP+AdvSIMD with FP16, GICv3 sysregs, CSV2, CSV3 */
-#define ID_AA64ISAR0 0x0011100110212120ull /* AES+PMULL, SHA1, SHA2/512, CRC32, LSE, RDM, SHA3, DotProd, FHM, FlagM */
-#define ID_AA64ISAR1 0x0000001100211001ull /* DPB, JSCVT, FCMA, LRCPC2, FRINTTS, SB (no PAuth: Cortex-A76 + no-op PAC) */
-
-// Clamp baseline ID registers to host ARM64 features so older ARMv8.0/8.1 phones don't SIGILL
-static uint64_t clamp_id_nibbles(uint64_t cap, uint64_t host) {
-    uint64_t out = 0;
-    for (int shift = 0; shift < 64; shift += 4) {
-        uint64_t c = (cap >> shift) & 0xfull;
-        uint64_t h = (host >> shift) & 0xfull;
-        out |= (c < h ? c : h) << shift;
-    }
-    return out;
-}
-
-static uint64_t clamp_pfr0_fp_simd(uint64_t cap, uint64_t host) {
-    uint64_t out = cap;
-    for (int shift = 16; shift <= 20; shift += 4) {
-        uint64_t c = (cap >> shift) & 0xfull;
-        uint64_t h = (host >> shift) & 0xfull;
-        uint64_t v = (h == 0xfull) ? 0xfull : (c < h ? c : h);
-        out = (out & ~(0xfull << shift)) | (v << shift);
-    }
-    return out;
-}
-
-static uint64_t host_id_pfr0, host_id_isar0, host_id_isar1;
-static int host_ids_ready;
-
-static void init_host_ids(void) {
-    if (host_ids_ready) return;
-    host_id_pfr0 = ID_AA64PFR0;
-    host_id_isar0 = ID_AA64ISAR0;
-    host_id_isar1 = ID_AA64ISAR1;
-#if defined(__aarch64__) && defined(__linux__)
-    uint64_t pfr0 = 0, isar0 = 0, isar1 = 0;
-    __asm__ volatile("mrs %0, id_aa64pfr0_el1" : "=r"(pfr0));
-    __asm__ volatile("mrs %0, id_aa64isar0_el1" : "=r"(isar0));
-    __asm__ volatile("mrs %0, id_aa64isar1_el1" : "=r"(isar1));
-    host_id_pfr0 = clamp_pfr0_fp_simd(ID_AA64PFR0, pfr0);
-    host_id_isar0 = clamp_id_nibbles(ID_AA64ISAR0, isar0);
-    host_id_isar1 = clamp_id_nibbles(ID_AA64ISAR1, isar1);
-#endif
-    host_ids_ready = 1;
-}
-#define ID_AA64MMFR0 0x0000000000100025ull /* 48-bit PA, 16-bit ASID, 4K/16K/64K granules */
-#define ID_AA64MMFR1 0x0000000000111000ull /* HPDS, LOR, PAN */
-#define ID_AA64DFR0  0x0000000000000006ull /* Armv8 debug, no PMU */
-#define MIDR         0x414fd0b1ull         /* ARM Cortex-A76 r4p1: recognized by Windows 11 ARM64 ntoskrnl */
-#define CTR_EL0      0x9444c004ull         /* 64-byte lines, PIPT I-cache, IDC */
-#define CLIDR        0x0a200023ull         /* L1 split, L2 unified */
+// ID registers: the features the translator handles. Guest instructions run on the
+// host CPU, so host_features() drops whatever this phone does not have.
+#define ID_AA64PFR0  0x1100000001110011ull // EL0/EL1 AArch64, FP+AdvSIMD with FP16, GICv3 sysregs, CSV2, CSV3
+#define ID_AA64ISAR0 0x0011100110212120ull // AES+PMULL, SHA1, SHA2/512, CRC32, LSE, RDM, SHA3, DotProd, FHM, FlagM
+#define ID_AA64ISAR1 0x0000001100211001ull // DPB, JSCVT, FCMA, LRCPC2, FRINTTS, SB (no PAuth, Cortex-A76 + no-op PAC)
+#define ID_AA64MMFR0 0x0000000000100025ull // 48-bit PA, 16-bit ASID, 4K/16K/64K granules
+#define ID_AA64MMFR1 0x0000000000111000ull // HPDS, LOR, PAN
+#define ID_AA64DFR0  0x0000000000000006ull // Armv8 debug, no PMU
+#define MIDR         0x414fd0b1ull         // ARM Cortex-A76 r4p1, recognized by Windows 11 ARM64 ntoskrnl
+#define CTR_EL0      0x9444c004ull         // 64-byte lines, PIPT I-cache, IDC
+#define CLIDR        0x0a200023ull         // L1 split, L2 unified
 #define CNTFRQ       24000000ull
 
 static uint64_t counter(void) {
-    return qae_host_ticks(); /* 24 MHz scaled monotonic clock */
+    return hv_ticks(); // 24 MHz monotonic host clock
 }
 
 uint64_t hv_counter(void) {
     return counter();
+}
+
+// Sets the 4-bit ID field at shift to at most level
+static uint64_t cap_field(uint64_t v, unsigned shift, unsigned level) {
+    if (((v >> shift) & 15) > level) v = (v & ~(15ull << shift)) | (uint64_t)level << shift;
+    return v;
+}
+
+// An ID register with the features the host does not report removed
+static uint64_t host_features(uint64_t v, uint32_t reg) {
+    unsigned long hw = getauxval(AT_HWCAP), hw2 = getauxval(AT_HWCAP2);
+    if (reg == R(3, 0, 0, 4, 0)) { // PFR0, 0 means FP and AdvSIMD without half precision
+        if (!(hw & HWCAP_FPHP)) v = cap_field(v, 16, 0);
+        if (!(hw & HWCAP_ASIMDHP)) v = cap_field(v, 20, 0);
+    } else if (reg == R(3, 0, 0, 6, 0)) { // ISAR0
+        if (!(hw & HWCAP_PMULL)) v = cap_field(v, 4, 1);
+        if (!(hw & HWCAP_AES)) v = cap_field(v, 4, 0);
+        if (!(hw & HWCAP_SHA1)) v = cap_field(v, 8, 0);
+        if (!(hw & HWCAP_SHA512)) v = cap_field(v, 12, 1);
+        if (!(hw & HWCAP_SHA2)) v = cap_field(v, 12, 0);
+        if (!(hw & HWCAP_CRC32)) v = cap_field(v, 16, 0);
+        if (!(hw & HWCAP_ATOMICS)) v = cap_field(v, 20, 0);
+        if (!(hw & HWCAP_ASIMDRDM)) v = cap_field(v, 28, 0);
+        if (!(hw & HWCAP_SHA3)) v = cap_field(v, 32, 0);
+        if (!(hw & HWCAP_ASIMDDP)) v = cap_field(v, 44, 0);
+        if (!(hw & HWCAP_ASIMDFHM)) v = cap_field(v, 48, 0);
+        if (!(hw & HWCAP_FLAGM)) v = cap_field(v, 52, 0);
+    } else if (reg == R(3, 0, 0, 6, 1)) { // ISAR1
+        if (!(hw & HWCAP_DCPOP)) v = cap_field(v, 0, 0);
+        if (!(hw & HWCAP_JSCVT)) v = cap_field(v, 12, 0);
+        if (!(hw & HWCAP_FCMA)) v = cap_field(v, 16, 0);
+        if (!(hw & HWCAP_ILRCPC)) v = cap_field(v, 20, 1);
+        if (!(hw & HWCAP_LRCPC)) v = cap_field(v, 20, 0);
+        if (!(hw2 & HWCAP2_FRINT)) v = cap_field(v, 32, 0);
+        if (!(hw & HWCAP_SB)) v = cap_field(v, 36, 0);
+    }
+    return v;
 }
 
 static int undefined(HvCpu *cpu, uint64_t pc) {
@@ -81,52 +78,53 @@ static int undefined(HvCpu *cpu, uint64_t pc) {
     return 1;
 }
 
-/* Timer control: ISTATUS (bit 2) reflects the compare right now. */
+// Timer control, ISTATUS (bit 2) reflects the compare right now.
 static uint64_t timer_ctl(uint64_t ctl, uint64_t cval, uint64_t now) {
     ctl &= 3;
     if ((ctl & 1) && now >= cval) ctl |= 4;
     return ctl;
 }
 
-/* EL0 is allowed only a few registers, some gated by SCTLR_EL1 / CNTKCTL_EL1. */
+// EL0 is allowed only a few registers, some gated by SCTLR_EL1 / CNTKCTL_EL1.
 static int el0_allowed(HvCpu *cpu, uint32_t reg, int write) {
     uint64_t k = cpu->cntkctl_el1;
     switch (reg) {
-    case R(3, 3, 4, 2, 0): case R(3, 3, 4, 4, 0): case R(3, 3, 4, 4, 1): /* NZCV, FPCR, FPSR */
-    case R(3, 3, 13, 0, 2):                                               /* TPIDR_EL0 */
-    case R(3, 3, 4, 2, 5): case R(3, 3, 4, 2, 6):                         /* DIT, SSBS */
+    case R(3, 3, 4, 2, 0): case R(3, 3, 4, 4, 0): case R(3, 3, 4, 4, 1): // NZCV, FPCR, FPSR
+    case R(3, 3, 13, 0, 2):                                               // TPIDR_EL0
+    case R(3, 3, 4, 2, 5): case R(3, 3, 4, 2, 6):                         // DIT, SSBS
         return 1;
-    case R(3, 3, 4, 2, 1): return (cpu->sctlr_el1 >> 9) & 1;            /* DAIF: UMA */
-    case R(3, 3, 13, 0, 3): return !write;                               /* TPIDRRO_EL0 */
-    case R(3, 3, 0, 0, 1): return !write && ((cpu->sctlr_el1 >> 15) & 1); /* CTR_EL0: UCT */
-    case R(3, 3, 0, 0, 7): return !write;                                /* DCZID_EL0 */
-    case R(3, 3, 14, 0, 0): return !write && (k & 3);                    /* CNTFRQ */
-    case R(3, 3, 14, 0, 1): case R(3, 3, 14, 0, 5): return !write && (k & 1);       /* CNTPCT */
-    case R(3, 3, 14, 0, 2): case R(3, 3, 14, 0, 6): return !write && ((k >> 1) & 1); /* CNTVCT */
-    case R(3, 3, 14, 3, 0): case R(3, 3, 14, 3, 1): case R(3, 3, 14, 3, 2): return (k >> 8) & 1; /* CNTV_* */
-    case R(3, 3, 14, 2, 0): case R(3, 3, 14, 2, 1): case R(3, 3, 14, 2, 2): return (k >> 9) & 1; /* CNTP_* */
-    case R(3, 3, 9, 13, 0): return !write;                               /* PMCCNTR_EL0 */
+    case R(3, 3, 4, 2, 1): return (cpu->sctlr_el1 >> 9) & 1;            // DAIF, UMA
+    case R(3, 0, 4, 2, 2): return !write && cpu->m->allow_el0_currentel; // CurrentEL, guest EL0 reads zero
+    case R(3, 3, 13, 0, 3): return !write;                               // TPIDRRO_EL0
+    case R(3, 3, 0, 0, 1): return !write && ((cpu->sctlr_el1 >> 15) & 1); // CTR_EL0, UCT
+    case R(3, 3, 0, 0, 7): return !write;                                // DCZID_EL0
+    case R(3, 3, 14, 0, 0): return !write && (k & 3);                    // CNTFRQ
+    case R(3, 3, 14, 0, 1): case R(3, 3, 14, 0, 5): return !write && (k & 1);       // CNTPCT
+    case R(3, 3, 14, 0, 2): case R(3, 3, 14, 0, 6): return !write && ((k >> 1) & 1); // CNTVCT
+    case R(3, 3, 14, 3, 0): case R(3, 3, 14, 3, 1): case R(3, 3, 14, 3, 2): return (k >> 8) & 1; // CNTV_*
+    case R(3, 3, 14, 2, 0): case R(3, 3, 14, 2, 1): case R(3, 3, 14, 2, 2): return (k >> 9) & 1; // CNTP_*
+    case R(3, 3, 9, 13, 0): return !write;                               // PMCCNTR_EL0
     default: return 0;
     }
 }
 
-/* Returns 0 and sets *v, or -1 if the register does not exist. */
+// Returns 0 and sets *v, or -1 if the register does not exist.
 static int read_reg(HvCpu *cpu, uint32_t reg, uint64_t *v) {
     uint64_t now = counter();
     HvMachine *m = cpu->m;
     switch (reg) {
     case R(3, 3, 4, 2, 0): *v = cpu->nzcv & 0xf0000000; return 0;
     case R(3, 3, 4, 2, 1): *v = cpu->daif; return 0;
-    case R(3, 0, 4, 2, 2): *v = (uint64_t)cpu->el << 2; return 0;      /* CurrentEL */
+    case R(3, 0, 4, 2, 2): *v = (uint64_t)cpu->el << 2; return 0;      // CurrentEL
     case R(3, 0, 4, 2, 0): *v = cpu->spsel; return 0;
-    case R(3, 0, 4, 2, 3): *v = cpu->pstate_extra & (1u << 22); return 0; /* PAN */
-    case R(3, 0, 4, 2, 4): *v = cpu->pstate_extra & (1u << 23); return 0; /* UAO */
-    case R(3, 3, 4, 2, 5): *v = cpu->pstate_extra & (1u << 24); return 0; /* DIT */
-    case R(3, 3, 4, 2, 6): *v = cpu->pstate_extra & (1u << 12); return 0; /* SSBS */
-    /* FPCR/FPSR live in the host registers while the guest runs (hv_fp_enter). */
+    case R(3, 0, 4, 2, 3): *v = cpu->pstate_extra & (1u << 22); return 0; // PAN
+    case R(3, 0, 4, 2, 4): *v = cpu->pstate_extra & (1u << 23); return 0; // UAO
+    case R(3, 3, 4, 2, 5): *v = cpu->pstate_extra & (1u << 24); return 0; // DIT
+    case R(3, 3, 4, 2, 6): *v = cpu->pstate_extra & (1u << 12); return 0; // SSBS
+        // FPCR/FPSR live in the host registers while the guest runs (hv_fp_enter).
     case R(3, 3, 4, 4, 0): __asm__ volatile("mrs %0, fpcr" : "=r"(*v)); return 0;
     case R(3, 3, 4, 4, 1): __asm__ volatile("mrs %0, fpsr" : "=r"(*v)); return 0;
-    case R(3, 0, 4, 1, 0): *v = cpu->spsel ? cpu->sp_el0 : cpu->sp; return 0; /* SP_EL0 */
+    case R(3, 0, 4, 1, 0): *v = cpu->spsel ? cpu->sp_el0 : cpu->sp; return 0; // SP_EL0
     case R(3, 0, 4, 0, 0): *v = cpu->spsr_el1; return 0;
     case R(3, 0, 4, 0, 1): *v = cpu->elr_el1; return 0;
     case R(3, 0, 1, 0, 0): *v = cpu->sctlr_el1; return 0;
@@ -143,7 +141,7 @@ static int read_reg(HvCpu *cpu, uint32_t reg, uint64_t *v) {
     case R(3, 0, 10, 2, 0): *v = cpu->mair_el1; return 0;
     case R(3, 0, 10, 3, 0): *v = cpu->amair_el1; return 0;
     case R(3, 0, 12, 0, 0): *v = cpu->vbar_el1; return 0;
-    case R(3, 0, 12, 1, 0): /* ISR_EL1: interrupts pending at the CPU, masked or not */
+    case R(3, 0, 12, 1, 0): // ISR_EL1, interrupts pending at the CPU, masked or not
         *v = (cpu->pc_state && cpu->pc_state->irq_line ? 1u << 7 : 0) | (cpu->pc_state && cpu->pc_state->fiq_line ? 1u << 6 : 0);
         return 0;
     case R(3, 0, 13, 0, 1): *v = cpu->contextidr_el1; return 0;
@@ -152,28 +150,28 @@ static int read_reg(HvCpu *cpu, uint32_t reg, uint64_t *v) {
     case R(3, 3, 13, 0, 3): *v = cpu->tpidrro_el0; return 0;
     case R(3, 0, 14, 1, 0): *v = cpu->cntkctl_el1; return 0;
     case R(2, 0, 0, 2, 2): *v = cpu->mdscr_el1; return 0;
-    case R(2, 0, 1, 1, 4): *v = 0x8; return 0;                           /* OSLSR_EL1: OS lock implemented, unlocked */
+    case R(2, 0, 1, 1, 4): *v = 0x8; return 0;                           // OSLSR_EL1, OS lock implemented, unlocked
     case R(3, 2, 0, 0, 0): *v = cpu->csselr_el1; return 0;
 
-    /* Identification */
+        // Identification
     case R(3, 0, 0, 0, 0): *v = MIDR; return 0;
     case R(3, 0, 0, 0, 5): *v = cpu->mpidr; return 0;
-    case R(3, 0, 0, 0, 6): *v = 0; return 0;                             /* REVIDR */
-    case R(3, 0, 0, 4, 0): init_host_ids(); *v = host_id_pfr0; return 0;
+    case R(3, 0, 0, 0, 6): *v = 0; return 0;                             // REVIDR
+    case R(3, 0, 0, 4, 0): *v = host_features(ID_AA64PFR0, reg); return 0;
     case R(3, 0, 0, 5, 0): *v = ID_AA64DFR0; return 0;
-    case R(3, 0, 0, 6, 0): init_host_ids(); *v = host_id_isar0; return 0;
-    case R(3, 0, 0, 6, 1): init_host_ids(); *v = host_id_isar1; return 0;
+    case R(3, 0, 0, 6, 0): *v = host_features(ID_AA64ISAR0, reg); return 0;
+    case R(3, 0, 0, 6, 1): *v = host_features(ID_AA64ISAR1, reg); return 0;
     case R(3, 0, 0, 7, 0): *v = ID_AA64MMFR0; return 0;
     case R(3, 0, 0, 7, 1): *v = ID_AA64MMFR1; return 0;
     case R(3, 3, 0, 0, 1): *v = CTR_EL0; return 0;
-    case R(3, 3, 0, 0, 7): *v = 4; return 0;                             /* DCZID: 64-byte DC ZVA */
+    case R(3, 3, 0, 0, 7): *v = 4; return 0;                             // DCZID, 64-byte DC ZVA
     case R(3, 1, 0, 0, 1): *v = CLIDR; return 0;
-    case R(3, 1, 0, 0, 7): *v = 0; return 0;                             /* AIDR */
-    case R(3, 1, 0, 0, 0):                                               /* CCSIDR for CSSELR's level */
+    case R(3, 1, 0, 0, 7): *v = 0; return 0;                             // AIDR
+    case R(3, 1, 0, 0, 0):                                               // CCSIDR for CSSELR's level
         *v = (cpu->csselr_el1 >> 1) == 0 ? (127u << 13 | 7u << 3 | 2) : (2047u << 13 | 15u << 3 | 2);
         return 0;
 
-    /* Generic timer */
+        // Generic timer
     case R(3, 3, 14, 0, 0): *v = CNTFRQ; return 0;
     case R(3, 3, 14, 0, 1): case R(3, 3, 14, 0, 5): *v = now; return 0;
     case R(3, 3, 14, 0, 2): case R(3, 3, 14, 0, 6): *v = now - cpu->cntvoff; return 0;
@@ -184,15 +182,15 @@ static int read_reg(HvCpu *cpu, uint32_t reg, uint64_t *v) {
     case R(3, 3, 14, 3, 1): *v = timer_ctl(cpu->cntv_ctl, cpu->cntv_cval, now - cpu->cntvoff); return 0;
     case R(3, 3, 14, 3, 2): *v = cpu->cntv_cval; return 0;
 
-    /* PMU cycle counter: Windows 11 24H2 ntoskrnl calibrates against PMCCNTR_EL0 at boot. */
-    case R(3, 3, 9, 13, 0): *v = now * 128ull; return 0;                 /* ~3.072 GHz from 24 MHz counter */
+        // PMU cycle counter, Windows 11 24H2 ntoskrnl calibrates against PMCCNTR_EL0 at boot.
+    case R(3, 3, 9, 13, 0): *v = now * 128ull; return 0;                 // ~3.072 GHz from 24 MHz counter
     }
-    /* GIC CPU interface (ICC_*_EL1): CRn 12, CRm 8..12, and ICC_PMR_EL1. */
+        // GIC CPU interface (ICC_*_EL1), CRn 12, CRm 8..12, and ICC_PMR_EL1.
     if (reg == R(3, 0, 4, 6, 0) || ((reg >> 14) == 3 && ((reg >> 11) & 7) == 0 && ((reg >> 7) & 15) == 12 && ((reg >> 3) & 15) >= 8)) {
-        *v = m->icc_read ? m->icc_read(m, cpu, reg) : 0; /* the GIC locks itself */
+        *v = m->icc_read ? m->icc_read(m, cpu, reg) : 0; // the GIC locks itself
         return 0;
     }
-    /* The rest of the ID space reads as zero; so do debug, PMU (CRn 9 and CRn 14 CRm 8..15), LOR, and RAS registers. */
+        // The rest of the ID space reads as zero, so do debug, PMU (CRn 9 and CRn 14 CRm 8..15), LOR, and RAS registers.
     if ((reg >> 14) == 3 && ((reg >> 11) & 7) == 0 && ((reg >> 7) & 15) == 0 && ((reg >> 3) & 15) >= 1) {
         *v = 0;
         return 0;
@@ -206,9 +204,7 @@ static int read_reg(HvCpu *cpu, uint32_t reg, uint64_t *v) {
         *v = 0;
         return 0;
     }
-    /* Apple implementation-defined registers (op0 3, CRn 15). The vmapple
-       kernel reads error-status registers there (S3_6_C15_C0_0, S3_3_C15_C8_0..)
-       when it reports a machine error; zero means no error recorded. */
+        // Implementation-defined registers (op0 3, CRn 15, e.g. Cortex CPUECTLR): read as zero.
     if ((reg >> 14) == 3 && ((reg >> 7) & 15) == 15) {
         if (m->log) fprintf(stderr, "hengevm: read of implementation-defined S3_%u_C15_C%u_%u = 0\n", (reg >> 11) & 7,
                             (reg >> 3) & 15, reg & 7);
@@ -231,23 +227,23 @@ static int write_reg(HvCpu *cpu, uint32_t reg, uint64_t v) {
     case R(3, 3, 4, 4, 0): v &= 0x07ff9f00; __asm__ volatile("msr fpcr, %0" ::"r"(v)); return 0;
     case R(3, 3, 4, 4, 1): v &= 0xf800009f; __asm__ volatile("msr fpsr, %0" ::"r"(v)); return 0;
     case R(3, 0, 4, 1, 0):
-        if (!cpu->spsel) return -1; /* SP_EL0 is not accessible as a sysreg while it is the SP */
+        if (!cpu->spsel) return -1; // SP_EL0 is not accessible as a sysreg while it is the SP
         cpu->sp_el0 = v;
         return 0;
     case R(3, 0, 4, 0, 0): cpu->spsr_el1 = v; return 0;
     case R(3, 0, 4, 0, 1): cpu->elr_el1 = v; return 0;
-    case R(3, 0, 1, 0, 0): { /* SCTLR: xnu flips the PAC enables (EnIA/IB/DA/DB) on every process switch */
+    case R(3, 0, 1, 0, 0): { // SCTLR
         uint64_t changed = cpu->sctlr_el1 ^ v;
         cpu->sctlr_el1 = v;
-        if (changed & (1u | 1u << 19 | 1u << 24 | 1u << 25)) { /* M, WXN, E0E, EE: what translations depend on */
+        if (changed & (1u | 1u << 19 | 1u << 24 | 1u << 25)) { // M, WXN, E0E, EE, what translations depend on
             hv_tlb_flush(cpu);
-            __atomic_store_n(&cpu->exit_req, 1, __ATOMIC_RELAXED); /* the block's chained exit must not follow the old mapping */
+            __atomic_store_n(&cpu->exit_req, 1, __ATOMIC_RELAXED); // the block's chained exit must not follow the old mapping
         }
         return 0;
     }
     case R(3, 0, 1, 0, 1): cpu->actlr_el1 = v; return 0;
     case R(3, 0, 1, 0, 2): cpu->cpacr_el1 = v; return 0;
-    case R(3, 0, 2, 0, 0): { /* a process switch */
+    case R(3, 0, 2, 0, 0): { // a process switch
         uint64_t old = cpu->ttbr0_el1, old_ukey = hv_mmu_ukey(cpu);
         cpu->ttbr0_el1 = v;
         uint64_t new_ukey = hv_mmu_ukey(cpu);
@@ -256,7 +252,7 @@ static int write_reg(HvCpu *cpu, uint32_t reg, uint64_t v) {
         if (old != v) hv_ijc_switch(cpu);
         return 0;
     }
-    case R(3, 0, 2, 0, 1): { /* TTBR1: Windows switches TTBR1 per process (with TCR.A1 == 1) and on KVA shadow transitions */
+    case R(3, 0, 2, 0, 1): { // TTBR1, Windows switches TTBR1 per process (with TCR.A1 == 1) and on KVA shadow transitions
         uint64_t old = cpu->ttbr1_el1, old_ukey = hv_mmu_ukey(cpu);
         cpu->ttbr1_el1 = v;
         if (old != v) {
@@ -305,12 +301,12 @@ static int write_reg(HvCpu *cpu, uint32_t reg, uint64_t v) {
     case R(3, 3, 14, 3, 2): cpu->cntv_cval = v; break;
     default: goto other;
     }
-    /* Timer outputs follow their registers at once, as in hardware: a masked
-       timer must drop its line before the handler's EOI. */
+        // Timer outputs follow their registers at once, as in hardware, a masked
+    // timer must drop its line before the handler's EOI.
     if (m->tick) m->tick(m, cpu);
     return 0;
 other:
-    /* PAuth key registers (CRn 2, CRm 1..3): kept, never used, since signing is a no-op. */
+        // PAuth key registers (CRn 2, CRm 1..3), kept, never used, since signing is a no-op.
     if ((reg >> 14) == 3 && ((reg >> 11) & 7) == 0 && ((reg >> 7) & 15) == 2 && ((reg >> 3) & 15) >= 1 &&
         ((reg >> 3) & 15) <= 3)
         return 0;
@@ -319,7 +315,7 @@ other:
         if (m->icc_write) m->icc_write(m, cpu, reg, v);
         return 0;
     }
-    /* Debug, PMU (CRn 9 and CRn 14 CRm 8..15 including PMCCFILTR_EL0), LOR, and RAS registers: ignored. */
+        // Debug, PMU (CRn 9 and CRn 14 CRm 8..15 including PMCCFILTR_EL0), LOR, and RAS registers, ignored.
     if ((reg >> 14) == 2 ||
         ((reg >> 14) == 3 && ((reg >> 7) & 15) == 9) ||
         ((reg >> 14) == 3 && ((reg >> 11) & 7) == 3 && ((reg >> 7) & 15) == 14 && ((reg >> 3) & 15) >= 8) ||
@@ -327,7 +323,7 @@ other:
         ((reg >> 14) == 3 && ((reg >> 11) & 7) == 0 && ((reg >> 7) & 15) == 5 && ((reg >> 3) & 15) == 3) ||
         reg == R(3, 0, 12, 1, 1))
         return 0;
-    /* Apple implementation-defined registers (op0 3, CRn 15): ignored, see read_reg. */
+        // Implementation-defined registers (op0 3, CRn 15): writes ignored.
     if ((reg >> 14) == 3 && ((reg >> 7) & 15) == 15) {
         if (m->log) fprintf(stderr, "hengevm: write to implementation-defined S3_%u_C15_C%u_%u ignored\n", (reg >> 11) & 7,
                             (reg >> 3) & 15, reg & 7);
@@ -336,7 +332,7 @@ other:
     return -1;
 }
 
-/* PAuth keys read back as zero. */
+// PAuth keys read back as zero.
 static int is_pauth_key(uint32_t reg) {
     return (reg >> 14) == 3 && ((reg >> 11) & 7) == 0 && ((reg >> 7) & 15) == 2 && ((reg >> 3) & 15) >= 1 &&
            ((reg >> 3) & 15) <= 3;
@@ -356,9 +352,9 @@ int hv_sysreg_mrs(HvCpu *cpu, uint32_t insn, uint64_t pc) {
     return 0;
 }
 
-/* Blocks carry on after most MSRs (see the translator), so an interrupt this
-   write let through (unmasking, or a GIC register raising a line) must make
-   the block leave at its next exit for the dispatcher to take it. */
+// Blocks carry on after most MSRs (see the translator), so an interrupt this
+// write let through (unmasking, or a GIC register raising a line) must make
+// the block leave at its next exit for the dispatcher to take it.
 static void irq_check(HvCpu *cpu) {
     HvMachine *m = cpu->m;
     HvPerCpu *p = cpu->pc_state;
@@ -370,19 +366,23 @@ static void irq_check(HvCpu *cpu) {
 }
 
 int hv_sysreg_msr(HvCpu *cpu, uint32_t insn, uint64_t pc) {
-    if (((insn >> 19) & 3) == 0) { /* MSR (immediate) to a PSTATE field */
+    if (insn == 0xd500401fu) { // CFINV, FEAT_FlagM
+        cpu->nzcv ^= 1u << 29;
+        return 0;
+    }
+    if (((insn >> 19) & 3) == 0) { // MSR (immediate) to a PSTATE field
         uint32_t op1 = (insn >> 16) & 7, op2 = (insn >> 5) & 7, imm = (insn >> 8) & 0xf;
         uint32_t field = op1 << 3 | op2;
         if (cpu->el == 0 && field != 036 && field != 037 && field != 031 && field != 032) return undefined(cpu, pc);
         if (cpu->el == 0 && (field == 036 || field == 037) && !((cpu->sctlr_el1 >> 9) & 1)) return undefined(cpu, pc);
         switch (field) {
-        case 005: hv_sp_switch(cpu, cpu->el, imm & 1); break;                       /* SPSel */
-        case 036: cpu->daif |= (uint64_t)imm << 6; break;                           /* DAIFSet */
-        case 037: cpu->daif &= ~((uint64_t)imm << 6); break;                        /* DAIFClr */
-        case 004: write_reg(cpu, R(3, 0, 4, 2, 3), (uint64_t)(imm & 1) << 22); break; /* PAN */
-        case 003: write_reg(cpu, R(3, 0, 4, 2, 4), (uint64_t)(imm & 1) << 23); break; /* UAO */
-        case 032: write_reg(cpu, R(3, 3, 4, 2, 5), (uint64_t)(imm & 1) << 24); break; /* DIT */
-        case 031: write_reg(cpu, R(3, 3, 4, 2, 6), (uint64_t)(imm & 1) << 12); break; /* SSBS */
+        case 005: hv_sp_switch(cpu, cpu->el, imm & 1); break;                       // SPSel
+        case 036: cpu->daif |= (uint64_t)imm << 6; break;                           // DAIFSet
+        case 037: cpu->daif &= ~((uint64_t)imm << 6); break;                        // DAIFClr
+        case 004: write_reg(cpu, R(3, 0, 4, 2, 3), (uint64_t)(imm & 1) << 22); break; // PAN
+        case 003: write_reg(cpu, R(3, 0, 4, 2, 4), (uint64_t)(imm & 1) << 23); break; // UAO
+        case 032: write_reg(cpu, R(3, 3, 4, 2, 5), (uint64_t)(imm & 1) << 24); break; // DIT
+        case 031: write_reg(cpu, R(3, 3, 4, 2, 6), (uint64_t)(imm & 1) << 12); break; // SSBS
         default: return undefined(cpu, pc);
         }
         irq_check(cpu);
@@ -405,28 +405,28 @@ static inline int tlbi_asid(const HvCpu *cpu, uint64_t xt) {
     return (int)((xt >> 48) & mask);
 }
 
-/* One TLBI, applied to one CPU's TLB and indirect-branch cache. */
+// One TLBI, applied to one CPU's TLB and indirect-branch cache.
 void hv_tlbi_apply(HvCpu *cpu, uint32_t op1, uint32_t crn, uint32_t crm, uint32_t op2, uint64_t xt) {
     uint64_t pc = cpu->pc;
     int tasid = tlbi_asid(cpu, xt);
-    /* VAE1, VAAE1, VALE1, VAALE1 (and their IS/OS forms) name one page:
-       Xt[43:0] is VA[55:12]. Everything else (all, by ASID, ranges) drops it all. */
+        // VAE1, VAAE1, VALE1, VAALE1 (and their IS/OS forms) name one page,
+    // Xt[43,0] is VA[55,12]. Everything else (all, by ASID, ranges) drops it all.
     int by_va = crn == 8 && op1 == 0 && (crm == 1 || crm == 3 || crm == 7) && (op2 & 1);
-    int by_asid = crn == 8 && op1 == 0 && (crm == 1 || crm == 3 || crm == 7) && op2 == 2; /* ASIDE1: non-global (user) entries */
-    /* RVAE1, RVAAE1, RVALE1, RVAALE1 (IS/OS/local): xnu uses these for every
-       multi-page unmap. Xt: ASID[63:48], TG[47:46], SCALE[45:44], NUM[43:39],
-       BaseADDR[36:0] in granule units; (NUM+1) << (5*SCALE+1) granules. */
+    int by_asid = crn == 8 && op1 == 0 && (crm == 1 || crm == 3 || crm == 7) && op2 == 2; // ASIDE1, non-global (user) entries
+        // RVAE1, RVAAE1, RVALE1, RVAALE1 (IS/OS/local), guests use these for
+    // multi-page unmap. Xt, ASID[63,48], TG[47,46], SCALE[45,44], NUM[43,39],
+    // BaseADDR[36,0] in granule units, (NUM+1) << (5*SCALE+1) granules.
     int by_range = crn == 8 && op1 == 0 && (crm == 2 || crm == 5 || crm == 6) && (op2 & 1);
     if (by_range) {
         uint32_t tg = (xt >> 46) & 3;
         int shift = tg == 1 ? 12 : tg == 2 ? 14 : tg == 3 ? 16 : 0;
         uint64_t pages = (((xt >> 39) & 31) + 1) << (5 * ((xt >> 44) & 3) + 1);
         int all_asids = op2 == 3 || op2 == 7;
-        /* BaseADDR is VA[36+shift:shift], sign-extended so TTBR1 ranges come out as kernel VAs. */
+                // BaseADDR is VA[36+shift,shift], sign-extended so TTBR1 ranges come out as kernel VAs.
         uint64_t va = shift ? (uint64_t)((int64_t)((xt & 0x1fffffffffull) << (64 - 37)) >> (64 - 37 - shift)) : 0;
         uint64_t len = shift ? pages << shift : 0;
         if (!shift || len > (256ull << HV_TLB_PAGE_BITS)) {
-            /* Reserved granule: everything. A big range: what of that half lies in it. */
+                        // Reserved granule, everything. A big range, what of that half lies in it.
             if (!shift) hv_tlb_flush(cpu);
             else if ((va >> 55) & 1) hv_tlb_flush_kernel_range(cpu, va, len);
             else {
@@ -444,7 +444,7 @@ void hv_tlbi_apply(HvCpu *cpu, uint32_t op1, uint32_t crn, uint32_t crm, uint32_
     }
     if (by_va) {
         uint64_t va = (uint64_t)((int64_t)((xt & 0xfffffffffffull) << 20) >> 8);
-        int all_asids = op2 == 3 || op2 == 7; /* VAAE1, VAALE1 */
+        int all_asids = op2 == 3 || op2 == 7; // VAAE1, VAALE1
         hv_tlb_flush_va_asid(cpu, va, all_asids ? -1 : tasid);
     } else if (by_asid) {
         hv_tlb_flush_user(cpu);
@@ -460,10 +460,10 @@ void hv_tlbi_apply(HvCpu *cpu, uint32_t op1, uint32_t crn, uint32_t crm, uint32_
     }
 }
 
-/* Translations are never out of date: CPU writes to code pages and device DMA drop them as
-   they happen. So IC IVAU has nothing to do, though xnu issues it for pages nobody wrote, and
-   dropping them there meant translating them all again and every CPU's branch cache starting
-   over. HV_IC_IVAU: as before. */
+// Translations are never out of date, CPU writes to code pages and device DMA drop them as
+// they happen. So IC IVAU has nothing to do, though guests issue it for pages nobody wrote, and
+// dropping them there meant translating them all again and every CPU's branch cache starting
+// over. HV_IC_IVAU, as before.
 int hv_ic_ivau_drops(void) {
     static int v = -1;
     if (v < 0) v = getenv("HV_IC_IVAU") != NULL;
@@ -474,29 +474,29 @@ int hv_sysreg_sys(HvCpu *cpu, uint32_t insn, uint64_t pc) {
     uint32_t op1 = (insn >> 16) & 7, crn = (insn >> 12) & 0xf, crm = (insn >> 8) & 0xf, op2 = (insn >> 5) & 7;
     int rt = insn & 0x1f;
     uint64_t xt = rt == 31 ? 0 : cpu->x[rt];
-    if (crn == 7 && op1 == 3 && crm == 4 && op2 == 1) { /* DC ZVA */
+    if (crn == 7 && op1 == 3 && crm == 4 && op2 == 1) { // DC ZVA
         if (cpu->el == 0 && !((cpu->sctlr_el1 >> 14) & 1)) return undefined(cpu, pc);
         static const uint8_t zero[64];
         return hv_vmem_xfer(cpu, xt & ~63ull, (void *)zero, 64, 1, cpu->el, pc);
     }
-    if (crn == 7 && op1 == 3 && crm == 5 && op2 == 1) { /* IC IVAU: just the page holding the address */
+    if (crn == 7 && op1 == 3 && crm == 5 && op2 == 1) { // IC IVAU, just the page holding the address
         if (!hv_ic_ivau_drops()) return 0;
         HvWalk w;
         hv_mmu_walk(cpu, xt, HV_ACC_READ, cpu->el, &w);
         if (!w.fsc) hv_invalidate_code(cpu->m, w.pa);
         return 0;
     }
-    if (crn == 7 && (crm == 1 || crm == 5)) { /* IC IALLUIS, IALLU */
-        /* Translations are never out of date: CPU writes to code pages and device
-           DMA drop them as they happen. Dropping them all here cost a full round of
-           translating everything again, many times a boot. HV_IC_FLUSH: as before. */
+    if (crn == 7 && (crm == 1 || crm == 5)) { // IC IALLUIS, IALLU
+                // Translations are never out of date, CPU writes to code pages and device
+        // DMA drop them as they happen. Dropping them all here cost a full round of
+        // translating everything again, many times a boot. HV_IC_FLUSH, as before.
         static int flush = -1;
         if (flush < 0) flush = getenv("HV_IC_FLUSH") != NULL;
         cpu->m->stats.flush_ic++;
         if (flush) cpu->m->flush_pending = 1;
         return 0;
     }
-    if (crn == 7 && crm == 8 && op1 == 0 && op2 <= 3) { /* AT S1E1R, S1E1W, S1E0R, S1E0W */
+    if (crn == 7 && crm == 8 && op1 == 0 && op2 <= 3) { // AT S1E1R, S1E1W, S1E0R, S1E0W
         if (cpu->el == 0) return undefined(cpu, pc);
         HvWalk w;
         hv_mmu_walk(cpu, xt, (op2 & 1) ? HV_ACC_WRITE : HV_ACC_READ, op2 >= 2 ? 0 : 1, &w);
@@ -504,24 +504,24 @@ int hv_sysreg_sys(HvCpu *cpu, uint32_t insn, uint64_t pc) {
         else cpu->par_el1 = (w.pa & 0x0000fffffffff000ull) | (uint64_t)w.attr << 56 | 3u << 7;
         return 0;
     }
-    if (crn == 8 || crn == 9) { /* TLBI */
+    if (crn == 8 || crn == 9) { // TLBI
         if (cpu->el == 0) return undefined(cpu, pc);
-        /* The shareable forms (IS, OS: CRm 1, 2, 3, 5) reach every CPU: each does
-           it to its own TLB, and this one waits until they have (a TLBI has
-           finished for everyone once the DSB after it completes). */
+                // The shareable forms (IS, OS, CRm 1, 2, 3, 5) reach every CPU, each does
+        // it to its own TLB, and this one waits until they have (a TLBI has
+        // finished for everyone once the DSB after it completes).
         HvMachine *m = cpu->m;
         hv_tlbi_apply(cpu, op1, crn, crm, op2, xt);
         int broadcast = (crm == 1 || crm == 2 || crm == 3 || crm == 5) && m && m->ncpus > 1;
         if (broadcast) {
-            /* One page or a small range (the common cases): the others' TLB
-               entries, stashed entries and cached branch targets for it go from
-               here (hv_tlbi_drop_remote_va), with nobody waited for unless a page
-               walk or cache fill of theirs raced; one that may be running code
-               from the page is made to leave its block. */
+                        // One page or a small range (the common cases), the others' TLB
+            // entries, stashed entries and cached branch targets for it go from
+            // here (hv_tlbi_drop_remote_va), with nobody waited for unless a page
+            // walk or cache fill of theirs raced, one that may be running code
+            // from the page is made to leave its block.
             int by_va = crn == 8 && op1 == 0 && (crm == 1 || crm == 3) && (op2 & 1);
             uint64_t va = (uint64_t)((int64_t)((xt & 0xfffffffffffull) << 20) >> 8);
             int asid = op2 == 3 || op2 == 7 ? -1 : tlbi_asid(cpu, xt);
-            /* A small range (RVAE1IS and kin): page by page, the same way. */
+                        // A small range (RVAE1IS and kin), page by page, the same way.
             uint64_t npages = 0;
             int by_range = crn == 8 && op1 == 0 && (crm == 2 || crm == 5) && (op2 & 1);
             uint32_t tg = (xt >> 46) & 3;
@@ -538,9 +538,9 @@ int hv_sysreg_sys(HvCpu *cpu, uint32_t insn, uint64_t pc) {
             for (int i = 0; i < m->ncpus; i++) {
                 HvCpu *c = m->cpus[i];
                 if (!c || c == cpu) continue;
-                /* Done from here entirely if it can be; else c does it, and we wait.
-                   A drop that raced a page walk or cache fill of c's (they are
-                   short) is tried again a few times first. */
+                                // Done from here entirely if it can be, else c does it, and we wait.
+                // A drop that raced a page walk or cache fill of c's (they are
+                // short) is tried again a few times first.
                 int done = npages > 0, why = !npages ? (by_range ? 1 : 2) : 0;
                 for (uint64_t p = 0; done && p < npages; p++) {
                     uint64_t pva = va + (p << HV_TLB_PAGE_BITS);
@@ -559,6 +559,6 @@ int hv_sysreg_sys(HvCpu *cpu, uint32_t insn, uint64_t pc) {
         }
         return 0;
     }
-    if (crn == 7) return 0; /* other cache maintenance: caches are coherent here */
+    if (crn == 7) return 0; // other cache maintenance, caches are coherent here
     return undefined(cpu, pc);
 }

@@ -17,8 +17,6 @@ public class Config {
     public static final int FILEMAN_RETURN_CODE = 1002;
 
     // Defining UEFI BIOS naming
-    public static final String UEFI_X86_CODE = "QUBE_x86_EFI.fd";
-    public static final String UEFI_X86_VARS = "QUBE_x86_VARS.fd";
     public static final String UEFI_ARM_CODE = "QUBE_ARM_EFI.fd";
     public static final String UEFI_ARM_VARS = "QUBE_ARM_VARS.fd";
 
@@ -51,8 +49,6 @@ public class Config {
 
     // GUI Options
     public static final int MAX_CPU_NUM = 8;
-    public static final int TCG_BUFFER_STEP = 64;
-    public static final int TCG_BUFFER_MAX = 2048;
     public static final int RAM_STEP_MB = 256;
     public static final int RAM_MAX_MB = 12288;
     public static final int VIDEO_MEMORY_STEP = 16;
@@ -97,7 +93,6 @@ public class Config {
 
     // Debug
     public static final boolean debug = false;
-    public static final boolean debugQmp = false;
     public static final boolean debugStrictMode = false;
     // Show debug variants for vmvga cards
     public static final boolean VMVGA_DEBUG = false;
@@ -115,18 +110,12 @@ public class Config {
     public static boolean syncFilesOnClose = true;
 
     public enum Arch {
-        x86, x86_64, arm, aarch64, aarch64_windows, ppc, ppc64, sparc, m68k
+        aarch64_windows
     }
 
-    //Enable if you build with KVM support, needes android-21 platform
-    public static boolean enableKVM = false;
     public static String storagedir = null;
-    //Some OSes don't like emulated multi cores for QEMU 2.9.1 you can disable here
-    // thought there is also the Disable TSC feature so you don't have to do it here
-    public static boolean enableSMPOnlyOnKVM = false;
     //set to true if you need to debug native library loading
     public static boolean loadNativeLibsEarly = false;
-    //XXX: QEMU 3.1.0+ needs the libraries to be loaded from the main thread
     public static boolean loadNativeLibsMainThread = true;
     public static String wakeLockTag = "qube:wakelock";
     public static String wifiLockTag = "qube:wifilock";
@@ -139,7 +128,7 @@ public class Config {
     public static String notificationChannelName = "qube";
     public static boolean showToast = false;
     public static boolean closeFileDescriptors = true;
-    //XXX: qemu vvfat was buggy but we fixed it later
+    // vvfat shared folders
     public static boolean enableSharedFolder = true;
 
     public static String machineFolder = "machines/";
@@ -149,15 +138,7 @@ public class Config {
     // Screenshot output directory relative to storage, for example Pictures or DCIM
     public static String screenshotDir = "Pictures";
 
-    //QMP
-    public static String QMPServer = "127.0.0.1";
-    public static int QMPPort = 4444;
 
-    // VNC Defaults
-    public static String defaultVNCHost = "127.0.0.1";
-    //It seems that new versions of qemu expect a relative number
-    // so we stop using absolute port numbers
-    public static final int defaultVNCPort = 1;
 
     //Keyboard Layout
     public static String defaultKeyboardLayout = "en-us";
@@ -166,9 +147,6 @@ public class Config {
     public static boolean collapseSections = true;
 
     public static boolean enableToggleKeyboard = false;
-
-    //override this at the app level it dependes on the host arch
-    public static boolean enableMTTCG = true;
 
     //Change to true in prod if you want to be notified by default for new versions
     public static boolean defaultCheckNewVersion = true;

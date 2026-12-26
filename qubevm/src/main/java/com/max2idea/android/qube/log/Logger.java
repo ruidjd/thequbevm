@@ -318,7 +318,7 @@ public class Logger {
                         break;
                     }
                 }
-                if (binaryName.startsWith("qemu") && errorMessage != null) {
+                if (binaryName.startsWith("libwinvm") && errorMessage != null) {
                     return binaryName + ": " + errorMessage;
                 }
             }

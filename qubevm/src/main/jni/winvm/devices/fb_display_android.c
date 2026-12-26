@@ -1,22 +1,21 @@
-// Android/QGE framebuffer bridge replacing devices/fb_metal.m
+// Android framebuffer hooks, the Java side copies the ramfb or VirtIO GPU scanout itself
 #include "fb_display.h"
 
 #include <stdint.h>
-#include <stdio.h>
 
-void hv_fb_metal_set_layer(HvFbDisplay *fb, void *native_window) {
+void hv_fb_set_surface(HvFbDisplay *fb, void *surface) {
     if (!fb) return;
     pthread_mutex_lock(&fb->mu);
-    fb->metal = native_window;
+    fb->surface = surface;
     pthread_mutex_unlock(&fb->mu);
 }
 
-uint64_t hv_fb_metal_frames(HvFbDisplay *fb) {
+uint64_t hv_fb_frames(HvFbDisplay *fb) {
     if (!fb) return 0;
     pthread_mutex_lock(&fb->mu);
-    uint64_t active = fb->active ? 1 : 0;
+    uint64_t frames = fb->scanout_width ? fb->scanout_generation : (fb->active ? 1 : 0);
     pthread_mutex_unlock(&fb->mu);
-    return active;
+    return frames;
 }
 
 int hv_fb_save_png(HvFbDisplay *fb, const char *path) {

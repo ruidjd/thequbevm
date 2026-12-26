@@ -19,7 +19,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.qube.emu.lib.R;
 import com.max2idea.android.qube.files.FileUtils;
 import com.max2idea.android.qube.machine.MachineAction;
-import com.max2idea.android.qube.network.NetworkUtils;
 
 import java.io.IOException;
 
@@ -46,20 +45,6 @@ public final class QubeActivityCommon {
                 .setPositiveButton(R.string.Yes,
                         (dialog, which) -> viewListener.onAction(MachineAction.RESET_VM, null))
                 .setNegativeButton(R.string.No, null)
-                .show());
-    }
-
-    public static void promptVNCServer(final Context context, final String msg,
-                                       final ViewListener viewListener) {
-        new Handler(Looper.getMainLooper()).post(() -> new MaterialAlertDialogBuilder(context)
-                .setTitle(context.getString(R.string.vncServer))
-                .setIcon(R.drawable.cast_24px)
-                .setMessage(context.getString(R.string.vncServer) + ": "
-                        + NetworkUtils.getVNCAddress(context) + ":" + Config.defaultVNCPort
-                        + "\n\n" + (msg == null ? "" : msg))
-                .setPositiveButton(android.R.string.ok,
-                        (dialog, which) -> viewListener.onAction(MachineAction.START_VM, null))
-                .setNegativeButton(R.string.Cancel, null)
                 .show());
     }
 

@@ -164,7 +164,7 @@ static uint16_t handle_identify(HvNvme *nv, const NvmeCmd *cmd) {
         uint16_t vid = 0x1b36;
         memcpy(buf + 0, &vid, 2);     /* VID */
         memcpy(buf + 2, &vid, 2);     /* SSVID */
-        pad_ascii(buf + 4, 20, nv->serial[0] ? nv->serial : "WIN11IOS01");
+        pad_ascii(buf + 4, 20, nv->serial[0] ? nv->serial : "QUBEVM0001");
         pad_ascii(buf + 24, 40, "QEMU NVMe Ctrl");
         pad_ascii(buf + 64, 8, "1.4");
         buf[72] = 6;                  /* RAB */
@@ -200,7 +200,7 @@ static uint16_t handle_identify(HvNvme *nv, const NvmeCmd *cmd) {
         buf[525] = 1;                 /* VWC: Volatile Write Cache present */
         {
             char nqn[96];
-            snprintf(nqn, sizeof nqn, "nqn.2026-11.ios.windows:nvme:%s", nv->serial[0] ? nv->serial : "win11ios01");
+            snprintf(nqn, sizeof nqn, "nqn.2026-11.com.qubevm:nvme:%s", nv->serial[0] ? nv->serial : "qubevm0001");
             pad_ascii(buf + 768, 64, nqn);
         }
         /* Power State 0 descriptor at byte 2048: MP = 2500 (25W) */

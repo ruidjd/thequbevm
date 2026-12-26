@@ -9,7 +9,7 @@
 /* GICv3 with one security state (DS=1), no LPIs or ITS: the distributor, one
    redistributor per CPU, and each CPU's ICC_* system registers. INTIDs 0-15
    are SGIs, 16-31 PPIs (both banked per CPU), 32 and up SPIs. */
-#define HV_GIC_NUM_IRQS (256 + 32) /* vmapple / virt: 256 SPIs */
+#define HV_GIC_NUM_IRQS (256 + 32) /* virt: 256 SPIs */
 #define HV_GIC_LPI_BASE 8192
 #define HV_GIC_MAX_LPIS 4096
 

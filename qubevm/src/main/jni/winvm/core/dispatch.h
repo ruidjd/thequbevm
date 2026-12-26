@@ -20,4 +20,13 @@ void hv_fp_leave(HvCpu *cpu);
 
 void hv_debug_el0_in_kernel(HvCpu *cpu, const char *what);
 
+// Recent helper calls per CPU, kept for the synchronous-exception dump
+typedef struct HvTrace {
+    uint64_t pc, x16, x17, x7, x15, x30, s0, s1, s2;
+    uint32_t insn, op;
+} HvTrace;
+#define HV_TRACE_N 32
+extern HvTrace hv_htrace[2][HV_TRACE_N];
+extern uint32_t hv_htrace_n[2];
+
 #endif

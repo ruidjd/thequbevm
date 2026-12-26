@@ -67,7 +67,6 @@
 
                 <include layout="@layout/bios_layout" />
 
-                <include layout="@layout/boot_layout" />
 
                 <include layout="@layout/graphics_layout" />
 
@@ -75,7 +74,6 @@
 
                 <include layout="@layout/network_layout" />
 
-                <include layout="@layout/serial_layout" />
 
                 <include layout="@layout/advanced_layout" />
             </LinearLayout>

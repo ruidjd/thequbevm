@@ -86,30 +86,6 @@
             android:title="@string/AlwaysToolbar" />
     </PreferenceCategory>
 
-    <PreferenceCategory android:title="@string/pref_category_qmp">
-        <SwitchPreference
-            android:defaultValue="true"
-            android:key="enableQMP"
-            android:summary="@string/EnableQMPServerSummary"
-            android:title="@string/EnableQMPServer" />
-
-        <SwitchPreference
-            android:defaultValue="false"
-            android:dependency="enableQMP"
-            android:key="enableExternalQMP"
-            android:summary="@string/AllowExternalQMPConnectionsSummary"
-            android:title="@string/AllowExternalQMPConnections" />
-    </PreferenceCategory>
-
-    <PreferenceCategory android:title="@string/pref_category_vnc">
-        <SwitchPreference
-            android:defaultValue="false"
-            android:dependency="enableQMP"
-            android:key="enableExternalVNC"
-            android:summary="@string/AllowExternalVNCSummary"
-            android:title="@string/AllowExternalVNCConnections" />
-    </PreferenceCategory>
-
     <PreferenceCategory android:title="@string/pref_category_virtual_keys">
         <Preference
             android:key="customizeVirtualKeys"

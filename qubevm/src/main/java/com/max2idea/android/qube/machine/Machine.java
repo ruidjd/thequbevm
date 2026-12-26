@@ -6,7 +6,6 @@ package com.max2idea.android.qube.machine;
 
 import com.max2idea.android.qube.main.Config;
 import com.max2idea.android.qube.main.QubeApplication;
-import com.max2idea.android.qube.serial.SerialPortConfig;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -18,7 +17,7 @@ import java.util.Set;
  */
 public class Machine {
     private static String TAG = "Machine";
-    public static final Config.Arch DefaultArchType = Config.Arch.x86_64;
+    public static final Config.Arch DefaultArchType = Config.Arch.aarch64_windows;
     private final Set<ChangeListener> changeListeners = new HashSet<>();
 
     private String name;
@@ -28,39 +27,17 @@ public class Machine {
     private String cpu = Config.DEFAULT;
     private int cpuNum = 1;
     private int memory = 64;
-    private int tcgBuffer = 0; // qemu decides value if 0
-    private int enableMTTCG;
-    private int enableKVM;
     private int prio;
-    private int disableACPI = 0;
-    private int disableHPET = 0;
     private int disableFdBootChk = 0;
-    private int disableTSC = 0; //TSC left enabled by default (not recommended to disable on modern guests)
     // Input
-    private String keyboard = Config.defaultKeyboardLayout;
     private String mouse = "ps2";
     // Storage
     private String defaultDiskCache = "default";
     private String defaultInterfaceType = "ide";
     private String storageDevicesJson;
-    // Serial
-    private String defaultSerialLabel = "Serial";
-    private String defaultSerialType = SerialPortConfig.TYPE_SERIAL;
-    private String defaultSerialBackend = SerialPortConfig.BACKEND_TERMINAL;
-    private int defaultSerialTcpPort = 4444;
-    private String serialPortsJson;
     // Default Settings
-    private String bootDevice = Config.DEFAULT;
-    private int bootMenu;
-    private String bios;
-    private String vkDriver;
-    private String biosType = Config.DEFAULT;
     private String biosCode;
     private String biosVars;
-    private String kernel;
-    private String initRd;
-    private String dtb;
-    private String append;
     // net
     private String network = null;
     private String networkCard = "e1000";
@@ -68,16 +45,10 @@ public class Machine {
     private String guestFwd;
     private String hostFwd;
     //display
-    private int enableVNC;
-    private int renderer;
     private String vga = "std";
-    private int videoMemory = 0; // qemu decides value if 0
-    private int enableVenus = 0;
-    private int venusHostMem = Config.VENUS_HOST_MEMORY_STEP; // venus host memory can't be 0, we select 32mb as default
     //sound
     private String soundCard = null;
-    //extra qemu params
-    private String extraParams;
+    //extra params
 
     public Machine(String name, boolean loadDefaults) {
         this.name = name;
@@ -92,27 +63,6 @@ public class Machine {
 
     void setName(String name) {
         this.name = name;
-    }
-
-    public int getEnableVNC() {
-        return enableVNC;
-    }
-
-    void setEnableVNC(int enableVNC) {
-        if (this.enableVNC != enableVNC) {
-            this.enableVNC = enableVNC;
-        }
-    }
-
-    public int getRenderer() {
-        return renderer;
-    }
-
-    void setRenderer(int renderer) {
-        if (this.renderer != renderer) {
-            this.renderer = renderer;
-            notifyChanged(MachineProperty.UI, renderer);
-        }
     }
 
     public String getArch() {
@@ -174,39 +124,6 @@ public class Machine {
         }
     }
 
-    public int getTcgBuffer() {
-        return tcgBuffer;
-    }
-
-    void setTcgBuffer(int tcgBuffer) {
-        if (this.tcgBuffer != tcgBuffer) {
-            this.tcgBuffer = tcgBuffer;
-            notifyChanged(MachineProperty.TCG_BUFFER, tcgBuffer);
-        }
-    }
-
-    public int getEnableMTTCG() {
-        return enableMTTCG;
-    }
-
-    void setEnableMTTCG(int enableMTTCG) {
-        if (this.enableMTTCG != enableMTTCG) {
-            this.enableMTTCG = enableMTTCG;
-            notifyChanged(MachineProperty.ENABLE_MTTCG, enableMTTCG);
-        }
-    }
-
-    public int getEnableKVM() {
-        return enableKVM;
-    }
-
-    void setEnableKVM(int enableKVM) {
-        if (this.enableKVM != enableKVM) {
-            this.enableKVM = enableKVM;
-            notifyChanged(MachineProperty.ENABLE_KVM, enableKVM);
-        }
-    }
-
     public int getPrio() {
         return prio;
     }
@@ -216,29 +133,6 @@ public class Machine {
             this.prio = prio;
             notifyChanged(MachineProperty.PRIO, prio);
         }
-    }
-
-    public int getBootMenu() {
-        return bootMenu;
-    }
-
-    void setBootMenu(int bootMenu) {
-        if (this.bootMenu != bootMenu) {
-            this.bootMenu = bootMenu;
-            notifyChanged(MachineProperty.BOOT_MENU, bootMenu);
-        }
-    }
-
-    public int getDisableACPI() {
-        return disableACPI;
-    }
-
-    void setDisableACPI(int disableACPI) {
-        if (this.disableACPI != disableACPI) {
-            this.disableACPI = disableACPI;
-            notifyChanged(MachineProperty.DISABLE_ACPI, disableACPI);
-        }
-
     }
 
     public int getDisableFdBootChk() {
@@ -253,68 +147,12 @@ public class Machine {
 
     }
 
-    public int getDisableTSC() {
-        return disableTSC;
-    }
-
-    void setDisableTSC(int disableTSC) {
-        if (this.disableTSC != disableTSC) {
-            this.disableTSC = disableTSC;
-            notifyChanged(MachineProperty.DISABLE_TSC, disableTSC);
-        }
-
-    }
-
     public String getDefaultInterfaceType() {
         return defaultInterfaceType;
     }
 
     void setDefaultInterfaceType(String defaultInterfaceType) {
         this.defaultInterfaceType = defaultInterfaceType;
-    }
-
-    public String getBootDevice() {
-        return bootDevice;
-    }
-
-    void setBootDevice(String bootDevice) {
-        if (this.bootDevice == null || !this.bootDevice.equals(bootDevice)) {
-            this.bootDevice = bootDevice;
-            notifyChanged(MachineProperty.BOOT_CONFIG, bootDevice);
-        }
-    }
-
-    public String getBios() {
-        return bios;
-    }
-
-    void setBios(String bios) {
-        if (this.bios == null || !this.bios.equals(bios)) {
-            this.bios = bios;
-            notifyChanged(MachineProperty.BIOS, bios);
-        }
-    }
-
-    public String getVkDriver() {
-        return vkDriver;
-    }
-
-    void setVkDriver(String vkDriver) {
-        if (this.vkDriver == null || !this.vkDriver.equals(vkDriver)) {
-            this.vkDriver = vkDriver;
-            notifyChanged(MachineProperty.VK_DRIVER, vkDriver);
-        }
-    }
-
-    public String getBiosType() {
-        return biosType;
-    }
-
-    void setBiosType(String biosType) {
-        if (this.biosType == null || !this.biosType.equals(biosType)) {
-            this.biosType = biosType;
-            notifyChanged(MachineProperty.BIOS_TYPE, biosType);
-        }
     }
 
     public String getBiosCode() {
@@ -337,54 +175,6 @@ public class Machine {
             this.biosVars = biosVars;
             notifyChanged(MachineProperty.BIOS_VARS, biosVars);
         }
-    }
-
-    public String getKernel() {
-        return kernel;
-    }
-
-    void setKernel(String kernel) {
-        if (this.kernel == null || !this.kernel.equals(kernel)) {
-            this.kernel = kernel;
-            notifyChanged(MachineProperty.KERNEL, kernel);
-        }
-
-    }
-
-    public String getInitRd() {
-        return initRd;
-    }
-
-    void setInitRd(String initRd) {
-        if (this.initRd == null || !this.initRd.equals(initRd)) {
-            this.initRd = initRd;
-            notifyChanged(MachineProperty.INITRD, initRd);
-        }
-
-    }
-
-    public String getDtb() {
-        return dtb;
-    }
-
-    void setDtb(String dtb) {
-        if (this.dtb == null || !this.dtb.equals(dtb)) {
-            this.dtb = dtb;
-            notifyChanged(MachineProperty.DTB, dtb);
-        }
-
-    }
-
-    public String getAppend() {
-        return append;
-    }
-
-    void setAppend(String append) {
-        if (this.append == null || !this.append.equals(append)) {
-            this.append = append;
-            notifyChanged(MachineProperty.APPEND, append);
-        }
-
     }
 
     public String getNetwork() {
@@ -447,47 +237,8 @@ public class Machine {
 
     }
 
-    public int getVideoMemory() {
-        return videoMemory;
-    }
-
-    void setVideoMemory(int videoMemory) {
-        if (this.videoMemory != videoMemory) {
-            this.videoMemory = videoMemory;
-            notifyChanged(MachineProperty.VIDEO_MEMORY, videoMemory);
-        }
-    }
-
-    public String getExtraParams() {
-        return extraParams;
-    }
-
-    void setExtraParams(String extraParams) {
-        if (this.extraParams == null || !this.extraParams.equals(extraParams)) {
-            this.extraParams = extraParams;
-            notifyChanged(MachineProperty.EXTRA_PARAMS, extraParams);
-        }
-
-    }
-
     public String getDefaultDiskCache() {
         return defaultDiskCache;
-    }
-
-    public String getDefaultSerialLabel() {
-        return defaultSerialLabel;
-    }
-
-    public String getDefaultSerialType() {
-        return defaultSerialType;
-    }
-
-    public String getDefaultSerialBackend() {
-        return defaultSerialBackend;
-    }
-
-    public int getDefaultSerialTcpPort() {
-        return defaultSerialTcpPort;
     }
 
     public String getStorageDevicesJson() {
@@ -510,26 +261,6 @@ public class Machine {
         setStorageDevicesJson(StorageDeviceConfig.toJsonList(devices));
     }
 
-    public String getSerialPortsJson() {
-        return serialPortsJson;
-    }
-
-    public void setSerialPortsJson(String serialPortsJson) {
-        if ((this.serialPortsJson == null && serialPortsJson != null)
-                || (this.serialPortsJson != null && !this.serialPortsJson.equals(serialPortsJson))) {
-            this.serialPortsJson = serialPortsJson;
-            notifyChanged(MachineProperty.SERIAL_PORTS, serialPortsJson);
-        }
-    }
-
-    public ArrayList<SerialPortConfig> getSerialPorts() {
-        return SerialPortConfig.fromJsonList(serialPortsJson);
-    }
-
-    public void setSerialPorts(List<SerialPortConfig> ports) {
-        setSerialPortsJson(SerialPortConfig.toJsonList(ports));
-    }
-
     public boolean hasRemovableDevices() {
         for (StorageDeviceConfig dev : getStorageDevices()) {
             if (dev.isRemovable()) {
@@ -539,10 +270,9 @@ public class Machine {
         return false;
     }
 
-    // nographic means headless, so no display, no QGE and no VNC
-    // m68k ignores the vga option so we ignore it
+    // nographic means headless, so no display, no QGE
     public static boolean isNoGraphic(String vga) {
-        return "nographic".equals(vga) && QubeApplication.arch != Config.Arch.m68k;
+        return "nographic".equals(vga);
     }
 
     // the default arch may not be compiled into this build, so fall back to one that is
@@ -563,45 +293,12 @@ public class Machine {
 
     public void resetBoardDefaultsForArchChange() {
         setArch(QubeApplication.arch);
-        String machineType = Config.DEFAULT;
-        String cpu = Config.DEFAULT;
-        String interfaceType;
-        String vga;
-        String biosType = Config.DEFAULT;
-        String mouse;
-        if (QubeApplication.arch == Config.Arch.x86_64) {
-            interfaceType = "ide";
-            vga = "std";
-            mouse = "ps2";
-        } else if (QubeApplication.arch == Config.Arch.aarch64) {
-            machineType = "virt";
-            interfaceType = "virtio";
-            vga = "ramfb";
-            biosType = "UEFI";
-            mouse = "usb-mouse";
-        } else if (QubeApplication.arch == Config.Arch.ppc64) {
-            interfaceType = "ide";
-            vga = "std";
-            mouse = "ps2";
-        } else if (QubeApplication.arch == Config.Arch.sparc) {
-            interfaceType = "esp";
-            vga = "tcx";
-            mouse = null;
-        } else if (QubeApplication.arch == Config.Arch.m68k) {
-            interfaceType = "esp";
-            vga = "macfb";
-            mouse = null;
-
-        } else {
-            throw new IllegalStateException("Unsupported guest architecture: " + QubeApplication.arch);
-        }
-        setMachineType(machineType);
-        setCpu(cpu);
-        setBiosType(biosType);
-        setVga(vga);
-        setMouse(mouse);
+        setMachineType("virt");
+        setCpu("cortex-a76");
+        setVga("ramfb");
+        setMouse("usb-tablet");
         // Overriding interfaces because we change that in setDefaults
-        setDefaultInterfaceType(interfaceType);
+        setDefaultInterfaceType("virtio");
     }
 
     public String getSoundCard() {
@@ -615,23 +312,12 @@ public class Machine {
         }
     }
 
-    public String getKeyboard() {
-        return keyboard;
-    }
-
-    void setKeyboard(String keyboard) {
-        if (this.keyboard == null || !this.keyboard.equals(keyboard)) {
-            this.keyboard = keyboard;
-            notifyChanged(MachineProperty.KEYBOARD, keyboard);
-        }
-    }
-
     public String getMouse() {
         return mouse;
     }
 
     void setMouse(String mouse) {
-        if (this.keyboard == null || this.mouse != mouse) {
+        if (this.mouse == null || !this.mouse.equals(mouse)) {
             this.mouse = mouse;
             notifyChanged(MachineProperty.MOUSE, mouse);
         }
@@ -645,44 +331,6 @@ public class Machine {
         if (this.dns == null || !this.dns.equals(dns)) {
             this.dns = dns;
             notifyChanged(MachineProperty.DNS, dns);
-        }
-    }
-
-    public int getDisableAcpi() {
-        return disableACPI;
-    }
-
-    public int getDisableHPET() {
-        return disableHPET;
-    }
-
-    void setDisableHPET(int disableHPET) {
-        if (this.disableHPET != disableHPET) {
-            this.disableHPET = disableHPET;
-            notifyChanged(MachineProperty.DISABLE_HPET, disableHPET);
-        }
-
-    }
-
-    public int getEnableVenus() {
-        return enableVenus;
-    }
-
-    void setEnableVenus(int enableVenus) {
-        if (this.enableVenus != enableVenus) {
-            this.enableVenus = enableVenus;
-            notifyChanged(MachineProperty.ENABLE_VENUS, enableVenus);
-        }
-    }
-
-    public int getVenusHostMem() {
-        return venusHostMem;
-    }
-
-    void setVenusHostMem(int venusHostMem) {
-        if (this.venusHostMem != venusHostMem) {
-            this.venusHostMem = venusHostMem;
-            notifyChanged(MachineProperty.VENUS_HOST_MEM, venusHostMem);
         }
     }
 
@@ -707,7 +355,7 @@ public class Machine {
     public enum FileType {
         CDROM, FDA, FDB, USB,
         HDA, HDB, HDC, HDD, SHARED_DIR,
-        KERNEL, INITRD, DTB, BIOS, BIOS_CODE, BIOS_VARS, VK_DRIVER,
+        BIOS, BIOS_CODE, BIOS_VARS, VK_DRIVER,
         IMAGE_DIR, LOG_DIR
     }
 

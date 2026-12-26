@@ -195,25 +195,11 @@ public class QubeSettingsManager extends AppCompatActivity {
         edit.apply();
     }
 
-    // VNC
-    public static boolean getEnableExternalVNC(Context context) {
-        return getPrefBoolean(context, "enableExternalVNC", false);
-    }
-
-    // QMP
-    public static boolean getEnableQmp(Context context) {
-        return getPrefBoolean(context, "enableQMP", true);
-    }
-
-    public static boolean getEnableExternalQMP(Context context) {
-        return getPrefBoolean(context, "enableExternalQMP", false);
-    }
-
     public static int getMouseButtonDelay(Context context) {
         return Integer.parseInt(getPrefString(context, "mouseButtonDelay", "100"));
     }
 
-    // Refresh Rate (Hz), drives both qemu's frame pump (QubeGfx.nativeSetRefreshRate)
+    // Refresh Rate (Hz), sets the display refresh rate
     public static int getRefreshRate(Context context) {
         return Integer.parseInt(getPrefString(context, "refreshRatePref", "60"));
     }

@@ -29,11 +29,6 @@
     <string name="screenshot_saved">Скриншот сохранён: </string>
     <string name="screenshot_failed">Не удалось сделать скриншот</string>
     <string name="display">Дисплей</string>
-    <string name="displayInfoTitle">Дисплей</string>
-    <string name="displayInfoMessage"><![CDATA[
-        <b>QGE (Qube Graphics Engine)</b> это оптимизированная встроенная обёртка дисплея, которая принимает и отображает кадры нативно, без задержек.<br/><br/>
-        <b>VNC (Virtual Network Computing)</b> сбалансированный выбор для тех, кто хочет запускать приложение как хост. Он запускает VNC-сервер QEMU, не открывая средство просмотра внутри приложения, поэтому вы можете подключаться к ВМ из любого внешнего VNC-клиента.
-    ]]></string>
     <string name="CopySummary">Копировать</string>
     <string name="absolutePointerInstructions">Убедитесь, что гостевая ОС поддерживает сенсорные устройства!\n\n \
         Выберите Мышь = «usb-tablet» в Qube перед загрузкой машины.</string>
@@ -42,33 +37,27 @@
     <string name="magnifier">Лупа</string>
     <string name="magnifier_on">Масштабирование щипком, прокрутка перетаскиванием двумя пальцами</string>
     <string name="magnifier_off">Лупа выключена</string>
-    <string name="welcomeText">Добро пожаловать в Qube Emulator, порт QEMU для устройств Android. Qube может эмулировать различные операционные системы. Ссылки на загрузки, руководства и образы виртуальных дисков вы найдёте в Qube Вики. Загружайте программы и образы только с надёжных сайтов!</string>
+    <string name="welcomeText">Добро пожаловать в Qube Emulator: запуск Windows ARM64 на устройствах Android. Загружайте программы и образы только с проверенных сайтов!</string>
     <string name="checkForUpdates">Проверять обновления при запуске</string>
     <string name="sdcardNotMounted">Ошибка: SD-карта не подключена</string>
     <string name="vmNotRunning">ВМ не запущена</string>
     <string name="Running">Работает</string>
     <string name="Stopped">Остановлена</string>
     <string name="orientation">Ориентация</string>
-    <string name="keyboard">Клавиатура</string>
     <string name="mouse">Мышь</string>
     <string name="desktopMode">Режим рабочего стола</string>
     <string name="highPriorityWarning">Внимание! Высокий приоритет может увеличить скорость эмуляции, но замедлит работу вашего телефона!</string>
     <string name="advancedTools">Дополнительные инструменты</string>
     <string name="faq">FAQ</string>
     <string name="open">Открыть</string>
-    <string name="enableMTTCG">MTTCG</string>
-    <string name="enableMTTCGWarning">Для включения MTTCG требуется телефон с многоядерным процессором.\nЕсли вы не знаете, что это такое, нажмите Отмена.\n\nЕсли приложение зависает или вылетает, отключите эту опцию. Продолжить?</string>
-    <string name="tcgBufferLabel">Буфер TCG</string>
     <string name="failToCreateMachineDirError">Не удалось создать внутренний каталог машины</string>
     <string name="chooseDirToCreateImage">Выберите каталог для создания образа</string>
     <string name="ImageCreated">Образ создан</string>
-    <string name="vncServer">VNC-сервер</string>
     <string name="DeleteVM">Удалить ВМ</string>
     <string name="deleteVMWarning">Удалить ВМ? Будет удалена только конфигурация машины, файлы образов дисков удалены не будут</string>
     <string name="NoMachineSelected">Машина не выбрана</string>
     <string name="multipleVCPU">Несколько vCPU</string>
-    <string name="multipleVCPUWarning">Внимание! Настройка нескольких виртуальных процессоров НЕ приведёт к повышению производительности, если вы не используете KVM или MTTCG. Ваше устройство может замедлиться, либо гостевая ОС может зависнуть, поэтому рекомендуется использовать 1 CPU. \n\n</string>
-    <string name="disableTSCInstructions">Если ваша гостевая ОС не может загрузиться, включите опцию «Отключить TSC» и перезапустите ВМ.</string>
+    <string name="multipleVCPUWarning">Внимание! Настройка нескольких виртуальных процессоров может замедлить устройство или зависнуть гостевую ОС, поэтому рекомендуется 1 CPU. \n\n</string>
     <string name="DoYouWantToContinue">Хотите продолжить?</string>
     <string name="Auto">Авто</string>
     <string name="Landscape">Альбомная</string>
@@ -100,7 +89,7 @@
     <string name="License">Лицензия</string>
     <string name="About">О приложении</string>
     <string name="app_version_format">Версия %1$s</string>
-    <string name="about_engine">Основано на QEMU %1$s</string>
+    <string name="about_engine">Движок: %1$s</string>
     <string name="about_independent">QubeVM это поддерживаемый сообществом форк эмулятора Limbo PC Emulator</string>
     <string name="about_community">Сообщество</string>
     <string name="about_github">GitHub</string>
@@ -110,12 +99,6 @@
     <string name="Exit">Выход</string>
     <string name="SomethingWentWrong">Проблема в последнем запуске</string>
     <string name="UnknownErrorCause">ВМ неожиданно остановилась, точную причину определить не удалось.</string>
-    <string name="AllowExternalVNCConnections">Разрешить внешние VNC-подключения</string>
-    <string name="AllowExternalVNCSummary">Разрешить внешним VNC-клиентам подключение. Требуется перезапуск приложения. VNC-подключения не шифруются, используйте только в частной сети, которой доверяете!</string>
-    <string name="EnableQMPServerSummary">Запустить QMP-сервер. Это необходимо для смены съёмных дисков.</string>
-    <string name="EnableQMPServer">Включить QMP-сервер</string>
-    <string name="AllowExternalQMPConnectionsSummary">Разрешить внешним QMP-клиентам подключение. Требуется перезапуск приложения. Подключения не шифруются, используйте только в частной сети, которой доверяете!</string>
-    <string name="AllowExternalQMPConnections">Разрешить внешние QMP-подключения</string>
     <string name="HighPriority">Высокий приоритет</string>
     <string name="AlwaysShowToolbar">Всегда показывать панель инструментов</string>
     <string name="AlwaysToolbar">Всегда панель инструментов</string>
@@ -138,11 +121,7 @@
     <string name="ResetVMWarning">Во избежание повреждения данных убедитесь, что вы уже выключили операционную систему внутри ВМ. Продолжить?</string>
     <string name="VMRunning">ВМ работает</string>
     <string name="MachineDeleted">Машина удалена</string>
-    <string name="ExternalVNCEnabledWarning">Вы включили внешний VNC. Любой в той же сети может получить доступ и управлять вашей виртуальной машиной! Убедитесь, что доверяете своей сети. Продолжить?</string>
-    <string name="EnableKVMWarning">Внимание! Вам понадобится устройство Android с той же архитектурой, что и эмулируемая гостевая система. Убедитесь, что установлено ядро Android с поддержкой KVM. Если вы не знаете, что это такое, нажмите Отмена.\n\nЕсли возникают сбои, отключите эту опцию. Хотите продолжить?</string>
-    <string name="EnableKVM">KVM</string>
     <string name="server">Сервер</string>
-    <string name="ExtraParams">Доп. Параметры</string>
     <string name="CouldNotCreateBaseDir">Не удалось создать базовый каталог</string>
     <string name="CouldNotCreateMachineDir">Не удалось создать каталог машины</string>
     <string name="CouldNotCreateDirForImage">Не удалось создать каталог для образа</string>
@@ -188,7 +167,6 @@
     <string name="NicCard">Сетевая карта</string>
     <string name="DNSServer">DNS-сервер</string>
     <string name="HostForward">Проброс портов хоста</string>
-    <string name="EnableQMPForChangingDrives">Включите QMP в настройках для смены съёмных дисков</string>
     <string name="PointerSpeed">Скорость указателя</string>
     <string name="PointerSpeedSummary">Скорость движения курсора в режиме тачпада/относительном режиме</string>
     <string name="PointerSpeedDefault">1.0x (По умолчанию)</string>
@@ -227,9 +205,6 @@
     <string name="cpu_model_label">Модель CPU</string>
     <string name="cpu_cores_label">Ядра CPU</string>
     <string name="ram_memory_label">Оперативная память (МБ)</string>
-    <string name="disable_hpet_label">Отключить HPET</string>
-    <string name="disable_tsc_label">Отключить TSC</string>
-    <string name="disable_acpi_label">Отключить ACPI</string>
 
     <!-- Storage section -->
     <string name="section_disks">Диски</string>
@@ -255,30 +230,16 @@
 
     <!-- BIOS section -->
     <string name="section_bios">BIOS</string>
-    <string name="bios_type_label">Тип BIOS</string>
     <string name="bios_code_label">Code</string>
     <string name="bios_vars_label">Vars</string>
-    <string name="boot_menu_label">Меню загрузки</string>
 
     <!-- Boot section -->
-    <string name="section_boot">Загрузка</string>
-    <string name="boot_from_label">Загрузка с устройства</string>
     <string name="bios_label">BIOS</string>
     <string name="uefi_label">UEFI</string>
-    <string name="kernel_label">Ядро</string>
-    <string name="initrd_label">Initrd</string>
-    <string name="dtb_label">DTB</string>
-    <string name="append_label">Append</string>
-    <string name="append_hint">например: root=/dev/sda1</string>
 
     <!-- Graphics section -->
     <string name="section_graphics">Графика</string>
     <string name="video_display_label">Видеодисплей</string>
-    <string name="video_memory_label">Видеопамять</string>
-    <string name="vk_driver_label">Драйвер Vulkan</string>
-    <string name="vk_driver_corrupt">Драйвер повреждён, невозможно запустить ВМ</string>
-    <string name="venus_host_mem_label">Память хоста Venus</string>
-    <string name="use_venus_accelerator_label">Ускоритель Venus</string>
     <string name="virgl_requires_qge">Для 3D-ускорения используется дисплей QGE. Qube переключился на него</string>
     <string name="change_screen_resolution">Изменить разрешение экрана</string>
     <string name="resolution_dialog_title">Разрешение</string>
@@ -297,7 +258,6 @@
     <string name="no_resolutions">В BIOS не найдено разрешений</string>
     <string name="videoDisplayInfoTitle">Видеодисплей</string>
     <string name="videoDisplayInfoMessage"><![CDATA[
-        <b>std (x86, ARM, PowerPC)</b> является стандартным и стабильным вариантом, поставляемым вместе с QEMU<br/><br/>
         <b>cirrus (x86)</b> подходит для старых операционных систем 90-х годов<br/><br/>
         <b>vmvga (x86)</b> эмулирует VMware SVGA II с 3D-ускорением, рекомендуется для Windows<br/><br/>
         <b>vmvga (9.0c, 10, 11) (x86)</b> VMware SVGA II 3D с фиксированной версией Direct3D<br/><br/>
@@ -316,10 +276,6 @@
         <b>nographic</b> полностью отключает вывод VGA, использует только последовательную консоль, полезно для работы без дисплея
     ]]></string>
 
-    <string name="venusInfoTitle">Ускоритель Venus</string>
-    <string name="venusInfoMessage"><![CDATA[
-        <b>Venus</b> является новым ускорителем VirGL Vulkan. Он улучшает производительность графики, но может работать нестабильно на некоторых устройствах или гостевых ОС.
-    ]]></string>
 
     <!-- Audio section -->
     <string name="section_audio">Аудио</string>
@@ -334,8 +290,6 @@
 
     <!-- Advanced section -->
     <string name="section_advanced">Дополнительно</string>
-    <string name="extra_params_label">Доп. Параметры</string>
-    <string name="extra_params_hint">-device sb16,-cpu max,...</string>
 
     <!-- Log view -->
     <string name="clear_label">Очистить</string>
@@ -367,15 +321,7 @@
     <string name="summary_cpu">CPU</string>
     <string name="summary_cpu_plural">CPUs</string>
     <string name="summary_mb">МБ</string>
-    <string name="summary_boot_from">Загрузка с</string>
-    <string name="summary_kernel">ядро</string>
-    <string name="summary_initrd">initrd</string>
-    <string name="summary_dtb">dtb</string>
-    <string name="summary_append">append</string>
     <string name="summary_video_card">Видеокарта</string>
-    <string name="keyboard_layout">Раскладка клавиатуры</string>
-    <string name="keyboard_layout_search">Поиск раскладок</string>
-    <string name="keyboard_layout_empty">Раскладки не найдены</string>
     <string name="app_language">Язык приложения</string>
 
     <!-- Settings -->
@@ -385,8 +331,6 @@
     <string name="pref_category_updates">Обновления</string>
     <string name="pref_category_files">Файлы</string>
     <string name="pref_category_ui">Интерфейс</string>
-    <string name="pref_category_qmp">QMP</string>
-    <string name="pref_category_vnc">VNC</string>
     <string name="pref_category_virtual_keys">Виртуальные клавиши</string>
     <string name="pref_category_disk">Диск</string>
 
@@ -394,7 +338,6 @@
     <string name="hard_disk_label">Жёсткий диск</string>
     <string name="floppy_label">Дискета</string>
     <string name="confirm_delete_device">Вы действительно хотите удалить это устройство?</string>
-    <string name="confirm_delete_serial">Вы действительно хотите удалить этот последовательный порт?</string>
     <string name="add_storage_device">Добавить устройство хранения</string>
     <string name="edit_storage_device">Изменить устройство хранения</string>
     <string name="device_type">Тип устройства</string>
@@ -405,18 +348,5 @@
     <string name="read_only">Только для чтения</string>
     <string name="drive_limit_reached">Нельзя создать больше %d устройств этого типа</string>
 
-    <string name="section_serial">Последовательные порты</string>
-    <string name="add_serial_port">Добавить последовательный порт</string>
-    <string name="edit_serial_port">Изменить последовательный порт</string>
-    <string name="serial_port_label">Метка</string>
-    <string name="serial_port_type">Тип порта</string>
-    <string name="serial_port_backend">Модуль обработки</string>
-    <string name="serial_port_tcp_port">TCP-порт</string>
-    <string name="no_serial_ports_configured">Последовательные порты не настроены</string>
-    <string name="console_toggle">Переключить консоль</string>
-    <string name="no_serial_console_ports">Не настроен последовательный порт с терминальным модулем обработки.</string>
-    <string name="serial_send">Отправить</string>
-    <string name="serial_clear">Очистить</string>
-    <string name="serial_input_hint">Введите команду и нажмите «Отправить»…</string>
     <string name="more_errors">Ещё %d...</string>
 </resources>

@@ -12,9 +12,9 @@ import android.view.inputmethod.InputMethodManager;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.max2idea.android.qube.jni.QubeInput;
 import com.max2idea.android.qube.main.Config;
 import com.max2idea.android.qube.main.QubeActivity;
+import com.max2idea.android.qube.main.QubeApplication;
 import com.max2idea.android.qube.toast.ToastUtils;
 import com.qube.emu.lib.R;
 
@@ -57,11 +57,4 @@ public class KeyboardUtils {
         });
     }
 
-    // takes the BQL so it stays off the UI thread
-    public static void setRunningLayout(final Activity activity, final String layout) {
-        new Thread(() -> {
-            if (!QubeInput.nativeSetKeyboardLayout(layout))
-                activity.runOnUiThread(() -> ToastUtils.toastLong(activity, activity.getString(R.string.Error) + ": " + layout));
-        }).start();
-    }
 }

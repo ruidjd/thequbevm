@@ -27,7 +27,7 @@ public class KeySymMap {
     }
 
     // Latin-1 is its own keysym,
-    // the rest goes to the legacy keysyms the qemu keymaps use
+    // the rest goes to the legacy keysyms the keymaps use
     public static long unicodeToKeysym(int unicodeChar) {
         if (unicodeChar < 0x100)
             return unicodeChar;

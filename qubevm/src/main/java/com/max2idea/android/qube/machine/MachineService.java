@@ -125,10 +125,6 @@ public class MachineService extends Service {
                 return START_NOT_STICKY;
 
             String text = MachineController.getInstance().getMachine().getName() + ": VM Running";
-            if (MachineController.getInstance().isVNCEnabled()) {
-                text += " - " + service.getString(R.string.vncServer);
-                text += ": " + NetworkUtils.getVNCAddress(service) + ":" + Config.defaultVNCPort;
-            }
             // we need to start the service in the foreground
             setUpAsForeground(text);
 

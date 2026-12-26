@@ -37,7 +37,7 @@ static inline uint64_t hv_exec_key(uint64_t page_va, int64_t addend) {
 
 /* Guest CPU state. While a translated block runs, host x28 points here and the
    guest's x0..x17, x19..x27, x29 and x30 live in the same host registers.
-   Guest x18, x28 and SP stay in this struct: Darwin reserves host x18, and the
+   Guest x18, x28 and SP stay in this struct: host x18 is free on Android, and the
    translator owns host x28 and the host SP. */
 typedef struct HvCpu {
     /* Fixed layout: translated code and host/enter.S address these by offset. */

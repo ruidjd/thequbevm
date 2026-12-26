@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 
 /**
- * Class communicates to the qemu process via the jni bridge MachineExecutor. It is responsible for
+ * Class communicates to the WinVM engine via the jni bridge MachineExecutor. It is responsible for
  * starting, stopping, and retrieving he status of the virtual machine.
  */
 public class MachineController {
@@ -30,7 +30,7 @@ public class MachineController {
     private volatile MachineStatus remoteStatus = MachineStatus.Unknown;
 
     private MachineController() {
-        machineExecutor = MachineExecutorFactory.createMachineExecutor(this, MachineExecutorFactory.MachineExecutorType.QEMU);
+        machineExecutor = MachineExecutorFactory.createMachineExecutor(this, MachineExecutorFactory.MachineExecutorType.WINVM);
         machineDatabase = MachineOpenHelper.getInstance();
         serviceClass = MachineService.class;
     }
@@ -129,7 +129,7 @@ public class MachineController {
         return QubeApplication.getMachineDir() + machineExecutor.getMachine().getName();
     }
 
-    // Send QMP swap when VM runs, then persist updated path on matching StorageDeviceConfig
+    // Ask the engine to swap media, then persist updated path on matching StorageDeviceConfig
     public boolean changeRemovableStorageDevice(StorageDeviceConfig dev, String value) {
         if (dev == null) {
             return false;
@@ -157,12 +157,6 @@ public class MachineController {
 
     public String getMachineName() {
         return machineExecutor.getMachine().getName();
-    }
-
-    public boolean isVNCEnabled() {
-        Machine m = getMachineExecutor().getMachine();
-        // Headless never opens a VNC server, whatever the saved UI is
-        return m.getEnableVNC() == 1 && !Machine.isNoGraphic(m.getVga());
     }
 
     String start() {

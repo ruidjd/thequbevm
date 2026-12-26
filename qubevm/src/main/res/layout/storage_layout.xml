@@ -97,53 +97,6 @@
                 android:text="@string/add_storage_device"
                 app:icon="@drawable/ic_plus" />
 
-            <LinearLayout
-                android:id="@+id/hostsharefolderl"
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center_vertical"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:visibility="gone">
-
-                <ImageView
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_gravity="center_vertical"
-                    android:paddingRight="5dp"
-                    android:src="@drawable/folder_24px" />
-
-                <TextView
-                    android:id="@+id/hostsharefolderstr"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_vertical"
-                    android:text="@string/share_folder_server"
-                    android:textSize="15sp" />
-
-                <ImageView
-                    android:id="@+id/hostsharefolderInfo"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_gravity="center_vertical"
-                    android:layout_marginStart="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:contentDescription="@string/share_folder_server"
-                    android:focusable="true"
-                    android:padding="2dp"
-                    android:src="@drawable/info_24px" />
-
-                <View
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1" />
-
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/hostsharefolderval"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" />
-            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

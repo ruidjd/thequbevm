@@ -36,7 +36,8 @@ void hv_raise_undef(HvCpu *cpu, uint64_t pc);
 void hv_raise_abort(HvCpu *cpu, int insn, uint64_t va, uint32_t fsc, int wnr, int s1ptw, uint64_t pc);
 void hv_eret(HvCpu *cpu);
 
-/* SVC, HVC (PSCI), SMC, BRK, HLT at pc. Returns 1: the block always leaves. */
+/* SVC, HVC and SMC (PSCI), BRK, HLT at pc. Returns 0 to carry on after a
+   firmware call, 1 to leave the block. */
 int hv_exception_insn(HvCpu *cpu, uint32_t insn, uint64_t pc);
 
 /* Prints x0-x3 and the strings they point to (bring-up aid). */

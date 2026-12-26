@@ -41,10 +41,8 @@ public final class AboutActivity extends AppCompatActivity {
         TextView version = findViewById(R.id.about_version);
         version.setText(getString(R.string.app_version_format, readVersionName()));
 
-        String qemuVersion = QubeApplication.getQemuVersionString();
         TextView engine = findViewById(R.id.about_engine);
-        engine.setText(getString(R.string.about_engine,
-                qemuVersion == null ? getString(R.string.version_unknown) : qemuVersion.trim()));
+        engine.setText(getString(R.string.about_engine, "WinVM"));
 
         ShapeAppearanceModel shapeAppearanceModel = ShapeAppearanceModel.builder()
                 .setAllCornerSizes(ShapeAppearanceModel.PILL)

@@ -49,7 +49,7 @@ static void acpi_hdr(Buf *b, const char sig[4], uint32_t len, uint8_t rev, const
     b_u32(b, len);
     b_u8(b, rev);
     b_u8(b, 0); /* checksum filled by finalize_table and BIOS linker */
-    b_put(b, "WINIOS", 6);
+    b_put(b, "QUBEVM", 6);
     b_put(b, oem_table, 8);
     b_u32(b, 1); /* OEM revision */
     b_put(b, "WIOS", 4);
@@ -456,7 +456,7 @@ static size_t build_facp(Buf *tabs, uint32_t dsdt_off, uint32_t *out_xdsdt_ptr_o
     *out_xdsdt_ptr_off = (uint32_t)(start + 140);
 
     /* Hypervisor Vendor Identity at +268 (8 bytes) */
-    memcpy(tabs->buf + start + 268, "WINIOS\0\0", 8);
+    memcpy(tabs->buf + start + 268, "QUBEVM\0\0", 8);
 
     finalize_table(tabs, start);
     return start;
@@ -723,18 +723,18 @@ static void build_smbios(HvFwCfg *fw, int ncpus, uint64_t ram_size) {
         b_u8(&t, 3); /* Version */
         b_u8(&t, 4); /* Serial Number */
         static const uint8_t uuid[16] = {
-            0x57, 0x49, 0x4e, 0x31, 0x31, 0x49, 0x4f, 0x53,
-            0x44, 0x55, 0x4f, 0x30, 0x30, 0x30, 0x31, 0x00,
+            0x51, 0x55, 0x42, 0x45, 0x56, 0x4d, 0x00, 0x01,
+            0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
         };
         b_put(&t, uuid, 16);
         b_u8(&t, 6); /* Wake-up Type: Power Switch */
         b_u8(&t, 0); /* SKU */
         b_u8(&t, 5); /* Family */
-        b_put(&t, "Apple / WindowsiOS\0", 19);
-        b_put(&t, "iPhone Duo ARM64 PC\0", 20);
+        b_put(&t, "QubeVM\0", 7);
+        b_put(&t, "QubeVM ARM64 PC\0", 16);
         b_put(&t, "1.0\0", 4);
-        b_put(&t, "DUO-WIN11-ARM64\0", 16);
-        b_put(&t, "WindowsiOS\0", 11);
+        b_put(&t, "QUBEVM-ARM64\0", 13);
+        b_put(&t, "QubeVM\0", 7);
         b_u8(&t, 0);
     }
 
@@ -744,7 +744,7 @@ static void build_smbios(HvFwCfg *fw, int ncpus, uint64_t ram_size) {
         b_u8(&t, 21);
         b_u16(&t, 0x0300U);
         b_u8(&t, 1);    /* Manufacturer */
-        b_u8(&t, 0x1e); /* Tablet / Foldable */
+        b_u8(&t, 0x1e); /* Tablet */
         b_u8(&t, 2);    /* Version */
         b_u8(&t, 0);
         b_u8(&t, 0);
@@ -757,8 +757,8 @@ static void build_smbios(HvFwCfg *fw, int ncpus, uint64_t ram_size) {
         b_u8(&t, 0);
         b_u8(&t, 0);
         b_u8(&t, 0);
-        b_put(&t, "Apple\0", 6);
-        b_put(&t, "iPhone19,4\0", 11);
+        b_put(&t, "QubeVM\0", 7);
+        b_put(&t, "1.0\0", 4);
         b_u8(&t, 0);
     }
 
@@ -791,8 +791,8 @@ static void build_smbios(HvFwCfg *fw, int ncpus, uint64_t ram_size) {
         b_u16(&t, 0x0004U);
         b_u16(&t, 0x0101U);
         b_put(&t, "SOC0\0", 5);
-        b_put(&t, "Apple / ARM\0", 12);
-        b_put(&t, "Apple A20 Pro (WindowsiOS JIT)\0", 31);
+        b_put(&t, "ARM\0", 4);
+        b_put(&t, "QubeVM Virtual CPU\0", 19);
         b_u8(&t, 0);
     }
 
@@ -840,7 +840,7 @@ static void build_smbios(HvFwCfg *fw, int ncpus, uint64_t ram_size) {
         b_u16(&t, 1100U);
         b_u16(&t, 1100U);
         b_put(&t, "LPDDR5X\0", 8);
-        b_put(&t, "Apple\0", 6);
+        b_put(&t, "QubeVM\0", 7);
         b_u8(&t, 0);
     }
 
@@ -955,7 +955,7 @@ void hv_acpi_build_and_register(HvFwCfg *fw, int ncpus, uint64_t ram_size, int s
     /* 4. RSDP (36 bytes, ACPI 2.0+) */
     uint8_t rsdp[36] = {0};
     memcpy(rsdp + 0, "RSD PTR ", 8);
-    memcpy(rsdp + 9, "WINIOS", 6);
+    memcpy(rsdp + 9, "QUBEVM", 6);
     rsdp[15] = 2; /* Revision 2 (ACPI 2.0+) */
     uint32_t rsdp_len = 36U;
     memcpy(rsdp + 20, &rsdp_len, 4);

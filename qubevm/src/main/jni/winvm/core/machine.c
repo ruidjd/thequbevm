@@ -1,11 +1,11 @@
 #include "machine.h"
 
-#include "qae_time.h"
 #include <sched.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "hv_time.h"
 #include "mmu.h"
 #include "sysreg.h"
 
@@ -20,12 +20,6 @@ static int init_rest(HvMachine *m);
 
 int hv_knob[HV_K_COUNT];
 static const char *const hv_knob_names[HV_K_COUNT] = {"HV_NO_RAS", "HV_SUPERBLOCKS", "HV_GROUPS", "HV_WFI_SPIN", "HV_FLUSH", "HV_K1", "HV_K2", "HV_K3", "HV_TLBT", "HV_JIT_CAP", "HV_RECHECK"};
-
-static void knobs_init(void) {
-    for (int i = 0; i < HV_K_COUNT; i++)
-        hv_knob[i] = getenv(hv_knob_names[i]) ? atoi(getenv(hv_knob_names[i])) : 0;
-    if (getenv("HV_NO_RAS") && !*getenv("HV_NO_RAS")) hv_knob[HV_K_NO_RAS] = 1;
-}
 
 int hv_knob_set(HvMachine *m, const char *name, int value) {
     for (int i = 0; i < HV_K_COUNT; i++)
@@ -44,15 +38,8 @@ int hv_machine_init(HvMachine *m, size_t jit_bytes) {
     return init_rest(m);
 }
 
-int hv_machine_init_jit(HvMachine *m, void *rx, void *rw, size_t jit_bytes) {
-    knobs_init();
-    memset(m, 0, sizeof *m);
-    if (hv_jit_region_attach(&m->jit, rx, rw, jit_bytes) != 0) return -1;
-    return init_rest(m);
-}
-
 static int init_rest(HvMachine *m) {
-    /* The TLB layout (cpu.h): HV_TLBT from the environment here too, so the Mac tool and the tests can pick it. */
+    /* The TLB layout (cpu.h): HV_TLBT from the environment here too, so tests can pick it. */
     hv_knob[HV_K_TLBT] = getenv("HV_TLBT") ? atoi(getenv("HV_TLBT")) : 1; /* table-major unless asked: 9-20% faster in 5 of 6 paired rounds of the mix */
     hv_tlb_tmajor = hv_knob[HV_K_TLBT] != 0;
     /* 4 KB pages expose stack accesses in the last 15 bytes of every page (500K+/s on Windows):
@@ -98,7 +85,11 @@ static int init_rest(HvMachine *m) {
             if (!p->stash[k].slot || !p->stash[k].ent) return -1;
         }
         pthread_mutex_init(&p->wake_mu, NULL);
-        pthread_cond_init(&p->wake_cv, NULL);
+        pthread_condattr_t ca;
+        pthread_condattr_init(&ca);
+        pthread_condattr_setclock(&ca, CLOCK_MONOTONIC);
+        pthread_cond_init(&p->wake_cv, &ca);
+        pthread_condattr_destroy(&ca);
         pthread_mutex_init(&p->req_mu, NULL);
     }
     return 0;
@@ -108,11 +99,11 @@ __thread HvCpu *hv_self;
 
 void hv_dev_lock(HvMachine *m) {
     if (pthread_mutex_trylock(&m->dev_mu) == 0) return;
-    uint64_t t0 = m->stats_interval ? qae_host_ticks() : 0;
+    uint64_t t0 = m->stats_interval ? hv_ticks() : 0;
     pthread_mutex_lock(&m->dev_mu);
     if (m->stats_interval) {
         m->stats.dev_waits++;
-        m->stats.dev_wait_ticks += qae_host_ticks() - t0;
+        m->stats.dev_wait_ticks += hv_ticks() - t0;
     }
 }
 
@@ -176,7 +167,7 @@ void hv_cpu_process_requests(HvCpu *cpu) {
 void hv_cpu_sync(HvCpu *self, HvCpu *target, uint64_t seq) {
     HvPerCpu *t = target->pc_state, *s = self ? self->pc_state : NULL;
     HvMachine *mm = target->m;
-    uint64_t t0 = mm->stats_interval ? qae_host_ticks() : 0;
+    uint64_t t0 = mm->stats_interval ? hv_ticks() : 0;
     if (s) __atomic_store_n(&s->tlb_live, 0, __ATOMIC_SEQ_CST); /* others need not wait for this one meanwhile */
     for (uint32_t spins = 0;; spins++) {
         if (__atomic_load_n(&t->ack_seq, __ATOMIC_ACQUIRE) >= seq) break;
@@ -190,7 +181,7 @@ void hv_cpu_sync(HvCpu *self, HvCpu *target, uint64_t seq) {
     }
     if (mm->stats_interval) {
         mm->stats.syncs++;
-        mm->stats.sync_ticks += qae_host_ticks() - t0;
+        mm->stats.sync_ticks += hv_ticks() - t0;
     }
 }
 

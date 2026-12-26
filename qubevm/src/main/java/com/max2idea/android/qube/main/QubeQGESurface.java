@@ -22,8 +22,8 @@ import com.max2idea.android.qube.machine.MachineAction;
 import java.util.ArrayList;
 
 /**
- * Draws the guest framebuffer (see QubeGfx) and turns touch input into pointer events,
- * sent via QubeInput. Trackpad mode uses relative deltas run through PointerAcceleration
+ * Draws the guest framebuffer from WinVM and turns touch input into pointer events,
+ * sent to the USB tablet. Trackpad mode uses relative deltas run through PointerAcceleration
  * for a smooth experience.
  */
 public class QubeQGESurface extends View implements View.OnTouchListener {

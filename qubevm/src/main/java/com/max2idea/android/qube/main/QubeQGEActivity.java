@@ -65,7 +65,6 @@ import com.qube.emu.lib.R;
 import com.max2idea.android.qube.ui.TextInputs;
 import com.max2idea.android.qube.files.FileUtils;
 import com.max2idea.android.qube.keyboard.KeySymMap;
-import com.max2idea.android.qube.keyboard.KeyboardLayoutDialog;
 import com.max2idea.android.qube.keyboard.KeyboardUtils;
 import com.max2idea.android.qube.virtualkeys.VirtualKeys;
 import com.max2idea.android.qube.log.Logger;
@@ -73,8 +72,6 @@ import com.max2idea.android.qube.machine.Machine;
 import com.max2idea.android.qube.machine.MachineAction;
 import com.max2idea.android.qube.machine.MachineController;
 import com.max2idea.android.qube.machine.MachineProperty;
-import com.max2idea.android.qube.serial.SerialPortConfig;
-import com.max2idea.android.qube.serial.SerialConsoleDialog;
 import android.view.inputmethod.EditorInfo;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
@@ -84,11 +81,11 @@ import com.max2idea.android.qube.screen.ScreenUtils;
 import com.max2idea.android.qube.toast.ToastUtils;
 import com.max2idea.android.qube.server.SharedFolderServer;
 import com.max2idea.android.qube.utils.ClipboardUtils;
-import com.max2idea.android.qube.jni.QubeGfx;
-import com.max2idea.android.qube.jni.QubeAudio;
-import com.max2idea.android.qube.jni.QubeInput;
+import com.max2idea.android.qube.jni.VMExecutor;
+import com.max2idea.android.qube.keyboard.HidKeyMap;
 
 import java.io.File;
+import java.nio.ByteBuffer;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
@@ -128,7 +125,6 @@ public class QubeQGEActivity extends AppCompatActivity
     private View mGap;
     private boolean resettingLayout;
     private View mTopLayout;
-    private final SerialConsoleDialog serialConsoleDialog = new SerialConsoleDialog();
     private HorizontalScrollView mVirtualKeysContainer;
 
     QubeQGESurface mSurface;
@@ -136,18 +132,16 @@ public class QubeQGEActivity extends AppCompatActivity
     private Bitmap frameBitmap;
     private volatile int vmWidth = 0;
     private volatile int vmHeight = 0;
-    // Frame pull is straight from qemu, see startGfxLoop()
-    private int lastGfxGeneration = -1;
     private boolean gfxLoopRunning = false;
-    // nativeSetRefreshRate() becomes no-op if called before QEMU loads
-    // Handle is guaranteed set once pullGfxFrame() returns real dimensions
-    private boolean nativeRefreshRatePushed = false;
+    // Standalone WinVM (aarch64-windows) frame buffer
+    private ByteBuffer winVmFrameBuffer;
+    private final int[] winVmBufferWH = new int[2];
     private final Choreographer.FrameCallback gfxFrameCallback = new Choreographer.FrameCallback() {
         @Override
         public void doFrame(long frameTimeNanos) {
             if (!gfxLoopRunning)
                 return;
-            pullGfxFrame();
+            pullWinVmFrame();
             Choreographer.getInstance().postFrameCallback(this);
         }
     };
@@ -218,7 +212,6 @@ public class QubeQGEActivity extends AppCompatActivity
         active = false;
         quit = true;
         stopGfxLoop();
-        stopSerialConsoles();
         removeListeners();
         super.onDestroy();
     }
@@ -232,9 +225,7 @@ public class QubeQGEActivity extends AppCompatActivity
     @Override
     public boolean onOptionsItemSelected(final MenuItem item) {
         super.onOptionsItemSelected(item);
-        if (item.getItemId() == R.id.itemConsoleToggle) {
-            toggleSerialConsole();
-        } else if (item.getItemId() == R.id.itemDrives) {
+        if (item.getItemId() == R.id.itemDrives) {
             // Show up removable devices dialog
             if (MachineController.getInstance().getMachine().hasRemovableDevices()) {
                 drives = new DrivesDialogBox(QubeQGEActivity.this, MachineController.getInstance().getMachine());
@@ -261,8 +252,6 @@ public class QubeQGEActivity extends AppCompatActivity
                     toggleKeyboardFlag = KeyboardUtils.showKeyboard(QubeQGEActivity.this, toggleKeyboardFlag, mSurface);
                 }
             }, 500);
-        } else if (item.getItemId() == R.id.itemKeyboardLayout) {
-            promptKeyboardLayout();
         } else if (item.getItemId() == R.id.itemVolume) {
             promptVolume();
         } else if (item.getItemId() == R.id.itemHideToolbar) {
@@ -337,7 +326,7 @@ public class QubeQGEActivity extends AppCompatActivity
     }
 
     // Screenshot using frameBitmap
-    // because QMP screendump doesn't have native support for virtio
+    // from the surface bitmap
     private void takeScreenshot() {
         final String baseDir = Config.storagedir + "/" + Config.screenshotDir;
         final File dir = new File(baseDir);
@@ -515,13 +504,6 @@ public class QubeQGEActivity extends AppCompatActivity
         });
         toolbarAnimator = anim;
         anim.start();
-    }
-
-    private void promptKeyboardLayout() {
-        new KeyboardLayoutDialog(this, MachineController.getInstance().getMachine().getKeyboard(), layout -> {
-            notifyFieldChange(MachineProperty.KEYBOARD, layout);
-            KeyboardUtils.setRunningLayout(this, layout);
-        }).show();
     }
 
     // Magenifier to move content, see QubeQGESurfave
@@ -718,7 +700,6 @@ public class QubeQGEActivity extends AppCompatActivity
             QubeApplication.setupNativeLibs();
         }
         setupWidgets();
-        setupSerialConsole();
         setupListeners();
         setupToolBar();
         showHints();
@@ -738,76 +719,28 @@ public class QubeQGEActivity extends AppCompatActivity
         }
     }
 
-    // Start background serial clients for all Terminal-backend ports so output buffers even when dialog is closed
-    private void setupSerialConsole() {
-        Machine machine = MachineController.getInstance().getMachine();
-        serialConsoleDialog.startClients(machine);
-        // Headless nographic VMs have no display, so open the serial console dialog automatically
-        if (machine != null && Machine.isNoGraphic(machine.getVga()) && serialConsoleDialog.hasPorts()) {
-            serialConsoleDialog.show(this);
-        }
-    }
-
-    private void toggleSerialConsole() {
-        serialConsoleDialog.toggle(this);
-    }
-
-    private void stopSerialConsoles() {
-        serialConsoleDialog.stop();
-    }
-
     private void startMachineAndConnect() {
         notifyAction(MachineAction.START_VM, null);
-        onGfxReady(QubeGfx.nativeGetWidth(), QubeGfx.nativeGetHeight());
+        // the frame loop starts now and waits for the guest mode
+        machineRunning = true;
+        startGfxLoop();
     }
 
-    private void onGfxReady(final int width, final int height) {
-        Log.d(TAG, "onGfxReady: width=" + width + " height=" + height);
-        runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                if (width <= 0 || height <= 0) {
-                    Log.e(TAG, "Guest never produced a display surface");
-                    return;
-                }
-                frameBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-                // keep the vm size across activity recreation
-                vmWidth = width;
-                vmHeight = height;
-                updateLayout(getResources().getConfiguration().orientation);
-                cursorX = width / 2f;
-                cursorY = height / 2f;
-                mSurface.setFrameBitmap(frameBitmap);
-                machineRunning = true;
-                startGfxLoop();
-            }
-        });
-    }
-
-    // Starts pulling frames directly from qemu's DisplaySurface, in step with
-    // this display's vsync, via QubeGfx, see native source files
+    // Pulls WinVM frames in step with this display's vsync
     private void startGfxLoop() {
         if (gfxLoopRunning) {
             Log.d(TAG, "startGfxLoop: already running, skipped");
             return;
         }
-        nativeRefreshRatePushed = false;
         Log.d(TAG, "startGfxLoop: starting, requesting " + QubeSettingsManager.getRefreshRate(this) + "hz");
         applyRefreshRate(QubeSettingsManager.getRefreshRate(this));
-        if (Config.enableQGESound && MachineController.getInstance().getMachine().getSoundCard() != null
-                && !MachineController.getInstance().getMachine().getSoundCard().toLowerCase().equals("none")) {
-            QubeAudio.nativeStartAudio();
-        }
         gfxLoopRunning = true;
-        lastGfxGeneration = -1;
         Choreographer.getInstance().postFrameCallback(gfxFrameCallback);
     }
 
-    // Push Refresh Rate to QEMU and switch to closest matching display mode
+    // Switch to closest matching display mode
     // so Choreographer ticks at that speed
     private void applyRefreshRate(int hz) {
-        QubeGfx.nativeSetRefreshRate(hz);
-
         Window window = getWindow();
         Display display = window.getDecorView().getDisplay();
         if (display == null) {
@@ -861,29 +794,20 @@ public class QubeQGEActivity extends AppCompatActivity
 
     private void stopGfxLoop() {
         gfxLoopRunning = false;
-        QubeAudio.nativeStopAudio();
         Choreographer.getInstance().removeFrameCallback(gfxFrameCallback);
     }
 
-    // Resize if surface changed, copy from QEMU memory,
-    // and redraw SurfaceView only when generation counter advances
-    private void pullGfxFrame() {
-        int w = QubeGfx.nativeGetWidth();
-        int h = QubeGfx.nativeGetHeight();
-        if (w <= 0 || h <= 0)
+    // Pull one frame from the WinVM ramfb scanout into frameBitmap
+    private void pullWinVmFrame() {
+        int w = VMExecutor.nativeGetDisplayWidth();
+        int h = VMExecutor.nativeGetDisplayHeight();
+        if (w <= 0 || h <= 0) {
             return;
-
-        if (!nativeRefreshRatePushed) {
-            // real dimensions mean QEMU's .so is loaded now, safe to retry the push
-            // that likely became no-op earlier if it ran before the lib finished loading
-            int hz = QubeSettingsManager.getRefreshRate(this);
-            QubeGfx.nativeSetRefreshRate(hz);
-            nativeRefreshRatePushed = true;
-            Log.d(TAG, "pullGfxFrame: retried nativeSetRefreshRate(" + hz + ") now that guest is alive");
         }
 
         if (frameBitmap == null || w != frameBitmap.getWidth() || h != frameBitmap.getHeight()) {
             frameBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            winVmFrameBuffer = ByteBuffer.allocateDirect(w * h * 4);
             mSurface.setFrameBitmap(frameBitmap);
             vmWidth = w;
             vmHeight = h;
@@ -895,11 +819,45 @@ public class QubeQGEActivity extends AppCompatActivity
             });
         }
 
-        int generation = QubeGfx.nativeCopyFrame(frameBitmap);
-        if (generation == 0 || generation == lastGfxGeneration)
+        if (winVmFrameBuffer == null) {
             return;
-        lastGfxGeneration = generation;
+        }
+        winVmFrameBuffer.rewind();
+        if (VMExecutor.nativeCopyFrameRGBA(winVmFrameBuffer, winVmBufferWH) != 0) {
+            return;
+        }
+        winVmFrameBuffer.rewind();
+        frameBitmap.copyPixelsFromBuffer(winVmFrameBuffer);
         mSurface.postInvalidate();
+    }
+
+    // Send the current cursor and button state to the WinVM usb tablet
+    private void winVmPointer(int wheel) {
+        if (vmWidth <= 0 || vmHeight <= 0) {
+            return;
+        }
+        // Qube mask: bit0 left, bit1 middle, bit2 right
+        // WinVM tablet: bit0 left, bit1 right, bit2 middle
+        int buttons = 0;
+        if ((pointerButtonMask & 1) != 0) buttons |= 1;
+        if ((pointerButtonMask & 4) != 0) buttons |= 2;
+        if ((pointerButtonMask & 2) != 0) buttons |= 4;
+        VMExecutor.nativeTablet(cursorX / (float) vmWidth, cursorY / (float) vmHeight, buttons, wheel);
+    }
+
+    private void sendWinVmKeysym(long keysym, boolean down) {
+        int usage = HidKeyMap.asciiToUsage((int) keysym);
+        if (usage < 0) {
+            return;
+        }
+        boolean shift = HidKeyMap.asciiNeedsShift((int) keysym);
+        if (down) {
+            if (shift) VMExecutor.nativeKeyHid(HidKeyMap.MOD_LSHIFT, true);
+            VMExecutor.nativeKeyHid(usage, true);
+        } else {
+            VMExecutor.nativeKeyHid(usage, false);
+            if (shift) VMExecutor.nativeKeyHid(HidKeyMap.MOD_LSHIFT, false);
+        }
     }
 
     private void setupUserInterface() {
@@ -1268,9 +1226,6 @@ public class QubeQGEActivity extends AppCompatActivity
     }
 
     protected void sendMouseEvent(int button, int action, int toolType, float x, float y) {
-        //HACK: we generate an artificial delay since the qemu main event loop
-        // is probably not able to process them if the timestamps are too close together?
-        // KeyDelay has been removed, we fixed it inside qemu
         sendMouseEvent(button, action, toolType, x, y, action == MotionEvent.ACTION_UP ? Config.mouseButtonDelay : 0);
     }
 
@@ -1281,11 +1236,7 @@ public class QubeQGEActivity extends AppCompatActivity
         mouseEventsExecutor.submit(new Runnable() {
             @Override
             public void run() {
-                if (delayMs > 0 && toolType != MotionEvent.TOOL_TYPE_MOUSE)
-                    delay(delayMs);
                 sendButton(button, action == MotionEvent.ACTION_DOWN);
-                if (delayMs > 0 && toolType != MotionEvent.TOOL_TYPE_MOUSE)
-                    delay(delayMs);
             }
         });
     }
@@ -1308,42 +1259,35 @@ public class QubeQGEActivity extends AppCompatActivity
     private void sendPointerEvent() {
         if (!machineRunning)
             return;
-        if (relativePointerMode) {
-            QubeInput.nativeSendPointerEventRel(0, 0, pointerButtonMask);
-        } else {
-            QubeInput.nativeSendPointerEvent((int) cursorX, (int) cursorY, pointerButtonMask,
-                    QubeGfx.nativeGetWidth(), QubeGfx.nativeGetHeight());
-        }
+        winVmPointer(0);
     }
 
     public synchronized void sendRelativeMove(float dx, float dy) {
         if (!machineRunning)
             return;
         relativePointerMode = true;
-        int idx = Math.round(dx);
-        int idy = Math.round(dy);
-        if (idx == 0 && idy == 0)
+        if (vmWidth <= 0 || vmHeight <= 0)
             return;
-        QubeInput.nativeSendPointerEventRel(idx, idy, pointerButtonMask);
+        cursorX = clamp(cursorX + dx, 0, vmWidth - 1);
+        cursorY = clamp(cursorY + dy, 0, vmHeight - 1);
+        winVmPointer(0);
     }
 
     public synchronized void sendAbsoluteMove(float x, float y) {
         if (!machineRunning)
             return;
         relativePointerMode = false;
-        cursorX = clamp(x, 0, QubeGfx.nativeGetWidth() - 1);
-        cursorY = clamp(y, 0, QubeGfx.nativeGetHeight() - 1);
-        sendPointerEvent();
+        if (vmWidth <= 0 || vmHeight <= 0)
+            return;
+        cursorX = clamp(x, 0, vmWidth - 1);
+        cursorY = clamp(y, 0, vmHeight - 1);
+        winVmPointer(0);
     }
 
     public synchronized void sendScroll(float amount) {
         if (!machineRunning || amount == 0)
             return;
-        int wheelBit = amount > 0 ? 1 << 3 : 1 << 4;
-        pointerButtonMask |= wheelBit;
-        sendPointerEvent();
-        pointerButtonMask &= ~wheelBit;
-        sendPointerEvent();
+        winVmPointer(amount > 0 ? -1 : 1);
     }
 
     private static float clamp(float v, float min, float max) {
@@ -1355,9 +1299,9 @@ public class QubeQGEActivity extends AppCompatActivity
             @Override
             public void run() {
                 if (machineRunning) {
-                    long keysym = KeySymMap.get(event, keycode);
-                    if (keysym != 0)
-                        QubeInput.nativeSendKeyEvent(keysym, down);
+                    int usage = HidKeyMap.usageForKeyCode(keycode);
+                    if (usage >= 0)
+                        VMExecutor.nativeKeyHid(usage, down);
                 }
             }
         });
@@ -1368,8 +1312,9 @@ public class QubeQGEActivity extends AppCompatActivity
         keyEventsExecutor.submit(new Runnable() {
             @Override
             public void run() {
-                if (machineRunning)
-                    QubeInput.nativeSendKeyEvent(keysym, down);
+                if (machineRunning) {
+                    sendWinVmKeysym(keysym, down);
+                }
             }
         });
     }
