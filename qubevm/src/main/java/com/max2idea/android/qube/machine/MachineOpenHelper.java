@@ -229,6 +229,8 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
         stateValues.put(MachineProperty.NETCONFIG.name(), machine.getNetwork());
         stateValues.put(MachineProperty.NICCONFIG.name(), machine.getNetworkCard());
         stateValues.put(MachineProperty.VGA.name(), machine.getVga());
+        stateValues.put(MachineProperty.TCG_BUFFER.name(), machine.getTcgBuffer());
+        stateValues.put(MachineProperty.EXTRA_PARAMS.name(), machine.getExtraParams());
         stateValues.put(MachineProperty.DISABLE_FD_BOOT_CHK.name(), machine.getDisableFdBootChk());
         stateValues.put(MachineProperty.SOUNDCARD.name(), machine.getSoundCard());
         stateValues.put(MachineProperty.MACHINETYPE.name(), machine.getMachineType());
@@ -332,6 +334,8 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
             myMachine.setNetwork(getStringCol(cur, MachineProperty.NETCONFIG));
             myMachine.setNetworkCard(getStringCol(cur, MachineProperty.NICCONFIG));
             myMachine.setVga(getStringCol(cur, MachineProperty.VGA));
+            myMachine.setTcgBuffer(getIntCol(cur, MachineProperty.TCG_BUFFER));
+            myMachine.setExtraParams(getStringCol(cur, MachineProperty.EXTRA_PARAMS));
             myMachine.setSoundCard(getStringCol(cur, MachineProperty.SOUNDCARD));
             myMachine.setCpuNum(getIntCol(cur, MachineProperty.CPUNUM));
             myMachine.setMachineType(getStringCol(cur, MachineProperty.MACHINETYPE));

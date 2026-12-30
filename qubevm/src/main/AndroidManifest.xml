@@ -90,5 +90,11 @@
                 <action android:name="com.max2idea.android.qube.action.STARTVM" />
             </intent-filter>
         </service>
+        <activity
+            android:name="com.max2idea.android.qube.keymapper.KeyMapperEditorActivity"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize"
+            android:label="@string/KeyMapper"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/AppTheme.NoActionBar" />
     </application>
 </manifest>

@@ -92,6 +92,11 @@
             android:title="@string/pref_customize_virtual_keys"
             android:summary="@string/customizeVirtualKeysSummary" />
 
+        <Preference
+            android:key="customizeKeyMapper"
+            android:title="@string/EditKeyMapper"
+            android:summary="@string/EditKeyMapperSummary" />
+
         <ListPreference
             android:defaultValue="2"
             android:entries="@array/vkRowCountLabels"

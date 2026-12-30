@@ -35,6 +35,7 @@ set(WINVM_SOURCES
     devices/virtio_net.c
     devices/winvirt.c
     devices/xhci.c
+    host/args.c
     host/audio_android.c
     host/disk.c
     host/jit_region_android.c

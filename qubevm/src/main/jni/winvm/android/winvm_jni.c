@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "args.h"
 #include "fb_display.h"
 #include "winvm.h"
 
@@ -28,47 +29,49 @@ static void on_winvm_exit(int reason) {
     pthread_mutex_unlock(&g_exit_mu);
 }
 
-static const char *dup_jstr(JNIEnv *env, jstring s) {
-    if (!s) return NULL;
-    const char *utf = (*env)->GetStringUTFChars(env, s, NULL);
-    if (!utf) return NULL;
-    char *copy = strdup(utf);
-    (*env)->ReleaseStringUTFChars(env, s, utf);
-    return copy;
+// cfg points into these strings, so they live as long as the VM
+static char **g_argv;
+static int g_argc;
+
+static void free_args(void) {
+    for (int i = 0; i < g_argc; i++) free(g_argv[i]);
+    free(g_argv);
+    g_argv = NULL;
+    g_argc = 0;
 }
 
-JNIEXPORT jint JNICALL
+static int copy_args(JNIEnv *env, jobjectArray args) {
+    int n = (*env)->GetArrayLength(env, args);
+    g_argv = calloc(n > 0 ? n : 1, sizeof(*g_argv));
+    if (!g_argv) return -1;
+    for (g_argc = 0; g_argc < n; g_argc++) {
+        jstring s = (*env)->GetObjectArrayElement(env, args, g_argc);
+        const char *utf = s ? (*env)->GetStringUTFChars(env, s, NULL) : NULL;
+        if (!utf) return -1;
+        g_argv[g_argc] = strdup(utf);
+        (*env)->ReleaseStringUTFChars(env, s, utf);
+        (*env)->DeleteLocalRef(env, s);
+        if (!g_argv[g_argc]) return -1;
+    }
+    return 0;
+}
+
+// Returns null on success, otherwise the error message
+JNIEXPORT jstring JNICALL
 Java_com_max2idea_android_qube_jni_VMExecutor_nativeCreate(
-        JNIEnv *env, jclass clazz,
-        jstring codeFd, jstring varsFd, jstring disk0, jstring disk1,
-        jint disk0Virtio, jint disk1Virtio,
-        jint ncpus, jlong ramMb, jint jitMb, jboolean enableSound, jboolean enableVirtualDisplay,
-        jboolean log) {
+        JNIEnv *env, jclass clazz, jobjectArray args) {
     (void)clazz;
-    if (g_created) return 0;
+    if (g_created) return NULL;
 
     HvWinVmConfig cfg;
-    memset(&cfg, 0, sizeof(cfg));
-    cfg.code_fd = dup_jstr(env, codeFd);
-    cfg.vars_fd = dup_jstr(env, varsFd);
-    cfg.disk0 = dup_jstr(env, disk0);
-    cfg.disk1 = dup_jstr(env, disk1);
-    cfg.disk0_virtio = disk0Virtio ? 1 : 0;
-    cfg.disk1_virtio = disk1Virtio ? 1 : 0;
-    cfg.ncpus = ncpus > 0 ? ncpus : 4;
-    cfg.ram_mb = ramMb > 0 ? (uint64_t)ramMb : 4096;
-    cfg.jit_bytes = (jitMb > 0 ? (size_t)jitMb : 128) * 1024u * 1024u;
-    cfg.no_net = 1;
-    cfg.enable_sound = enableSound ? 1 : 0;
-    cfg.enable_virtual_display = enableVirtualDisplay ? 1 : 0;
-    cfg.log = log ? 1 : 0;
-    cfg.stats_interval = log ? 5 : 0;
-
     char err[512] = {0};
-    int rc = hv_winvm_create(&cfg, err, sizeof(err));
-    if (rc != 0) {
-        LOGE("hv_winvm_create failed: %s", err);
-        return rc;
+    free_args();
+    if (copy_args(env, args) != 0)
+        return (*env)->NewStringUTF(env, "Cannot read the VM arguments");
+    if (hv_args_parse(g_argc, g_argv, &cfg, err, sizeof(err)) != 0
+            || hv_winvm_create(&cfg, err, sizeof(err)) != 0) {
+        LOGE("create failed: %s", err);
+        return (*env)->NewStringUTF(env, err);
     }
     pthread_mutex_lock(&g_exit_mu);
     g_exited = 0;
@@ -76,7 +79,7 @@ Java_com_max2idea_android_qube_jni_VMExecutor_nativeCreate(
     g_created = 1;
     LOGI("created winvm ncpus=%d ram=%lluMB jit=%zuMB",
          cfg.ncpus, (unsigned long long)cfg.ram_mb, cfg.jit_bytes >> 20);
-    return 0;
+    return NULL;
 }
 
 JNIEXPORT void JNICALL

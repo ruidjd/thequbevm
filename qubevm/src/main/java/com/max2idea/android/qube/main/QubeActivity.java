@@ -179,6 +179,7 @@ public class QubeActivity extends AppCompatActivity
     //Widgets
     private ImageView mStatus;
     private EditText mDNS;
+    private EditText mExtraParams;
     private EditText mHOSTFWD;
     private TextView mStatusText;
     private View mStatusChip;
@@ -186,7 +187,6 @@ public class QubeActivity extends AppCompatActivity
     private View mMachinePill;
     private TextView mMachinePillName;
     private ImageView mMachinePillChevron;
-    private Spinner mArchitecture;
     private Spinner mCPU;
     private Spinner mMachineType;
     private com.google.android.material.slider.Slider mCPUNum;
@@ -205,6 +205,8 @@ public class QubeActivity extends AppCompatActivity
 
     // misc
     private com.google.android.material.slider.Slider mRamSize;
+    private com.google.android.material.slider.Slider mTcgBuffer;
+    private TextView mTcgBufferDisplay;
     private TextView mRamSizeDisplay;
     private ArrayList<String> mRamValues;
     private Spinner mNetworkCard;
@@ -284,18 +286,6 @@ public class QubeActivity extends AppCompatActivity
 
     private void setupMiscOptions() {
 
-        mArchitecture.setOnItemSelectedListener(new OnItemSelectedListener() {
-            public void onItemSelected(AdapterView<?> parentView, View selectedItemView, int position, long id) {
-                if (getMachine() == null)
-                    return;
-                String archName = (String) ((ArrayAdapter<?>) mArchitecture.getAdapter()).getItem(position);
-                onArchitectureSelected(archName);
-            }
-
-            public void onNothingSelected(AdapterView<?> parentView) {
-            }
-        });
-
         mCPU.setOnItemSelectedListener(new OnItemSelectedListener() {
             public void onItemSelected(AdapterView<?> parentView, View selectedItemView, int position, long id) {
                 if (getMachine() == null)
@@ -330,6 +320,17 @@ public class QubeActivity extends AppCompatActivity
                 final String cpuNum = cpuNumInt + "";
                 mCPUNumDisplay.setText(cpuNum);
                 notifyFieldChange(MachineProperty.CPUNUM, cpuNum);
+            }
+        });
+
+        mTcgBuffer.clearOnChangeListeners();
+        mTcgBuffer.addOnChangeListener(new com.google.android.material.slider.Slider.OnChangeListener() {
+            public void onValueChange(com.google.android.material.slider.Slider slider, float value, boolean fromUser) {
+                if (getMachine() == null || !fromUser)
+                    return;
+                vibrateTick();
+                showTcgBuffer((int) value);
+                notifyFieldChange(MachineProperty.TCG_BUFFER, (int) value);
             }
         });
 
@@ -469,6 +470,14 @@ public class QubeActivity extends AppCompatActivity
         };
 
         mDNS.setOnClickListener(resetClickListener);
+        mExtraParams.setOnClickListener(resetClickListener);
+        mExtraParams.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View view, boolean hasFocus) {
+                if (getMachine() != null && !hasFocus)
+                    notifyFieldChange(MachineProperty.EXTRA_PARAMS, mExtraParams.getText().toString());
+            }
+        });
         mHOSTFWD.setOnClickListener(resetClickListener);
         mHighPrio.setOnCheckedChangeListener(new OnCheckedChangeListener() {
             @Override
@@ -554,7 +563,6 @@ public class QubeActivity extends AppCompatActivity
 
     private void setArchOptions() {
         if (!machineLoaded) {
-            populateArchitecture(getMachine().getArch());
             refreshArchDependentSpinners();
         }
     }
@@ -572,73 +580,6 @@ public class QubeActivity extends AppCompatActivity
         SpinnerAdapter.setDiskAdapterValue(mSoundCard, getMachine().getSoundCard());
         ensureDefaultUefiFirmware();
         updateSummary();
-    }
-
-    private void populateArchitecture(String archValue) {
-        ArrayList<String> arrList = ArchDefinitions.getArchitectureValues(this);
-        ArrayAdapter<String> archAdapter = new ArrayAdapter<>(this, R.layout.custom_spinner_item, arrList);
-        archAdapter.setDropDownViewResource(R.layout.custom_spinner_dropdown_item);
-        mArchitecture.setAdapter(archAdapter);
-        mArchitecture.invalidate();
-        Config.Arch resolved = ArchDefinitions.parseStoredArch(archValue);
-        String selection = (resolved != null ? resolved : QubeApplication.arch).name();
-        int pos = archAdapter.getPosition(selection);
-        mArchitecture.setSelection(Math.max(pos, 0));
-    }
-
-    private void onArchitectureSelected(String archName) {
-        if (getMachine() == null)
-            return;
-        final Config.Arch selectedArch = ArchDefinitions.parseStoredArch(archName);
-        if (selectedArch == null || selectedArch == QubeApplication.arch)
-            return;
-        QubeApplication.arch = selectedArch;
-        QubeApplication.applyArchQuirks();
-        Thread thread = new Thread(new Runnable() {
-            public void run() {
-                ArrayList<StorageDeviceConfig> devices = getMachine().getStorageDevices();
-                boolean storageChanged = false;
-                // remove floppy devices when unavailable
-                if (!Config.enableEmulatedFloppy) {
-                    for (int i = devices.size() - 1; i >= 0; i--) {
-                        if (StorageDeviceConfig.TYPE_FLOPPY.equals(devices.get(i).getDeviceType())) {
-                            devices.remove(i);
-                            storageChanged = true;
-                        }
-                    }
-                }
-                // remove extra cdroms when the new arch has a lower limit so the list stays valid
-                int maxCdrom = StorageDeviceConfig.getMaxDevices(StorageDeviceConfig.TYPE_CDROM);
-                if (maxCdrom >= 0) {
-                    int cdromCount = 0;
-                    for (int i = 0; i < devices.size(); ) {
-                        if (StorageDeviceConfig.TYPE_CDROM.equals(devices.get(i).getDeviceType())) {
-                            cdromCount++;
-                            if (cdromCount > maxCdrom) {
-                                devices.remove(i);
-                                storageChanged = true;
-                                continue;
-                            }
-                        }
-                        i++;
-                    }
-                }
-                if (storageChanged) {
-                    getMachine().setStorageDevices(devices);
-                }
-                getMachine().resetBoardDefaultsForArchChange();
-                runOnUiThread(new Runnable() {
-                    public void run() {
-                        refreshArchDependentSpinners();
-                        // Refresh options for the selected architecture
-                        enableNonRemovableDeviceOptions(true);
-                                        updateStorageSummary(false);
-                    }
-                });
-            }
-        });
-        thread.setPriority(Thread.MIN_PRIORITY);
-        thread.start();
     }
 
     
@@ -732,6 +673,7 @@ public class QubeActivity extends AppCompatActivity
         mNetConfig.setOnItemSelectedListener(null);
         mNetworkCard.setOnItemSelectedListener(null);
         mDNS.setOnFocusChangeListener(null);
+        mExtraParams.setOnFocusChangeListener(null);
         mHOSTFWD.setOnFocusChangeListener(null);
     }
 
@@ -740,8 +682,7 @@ public class QubeActivity extends AppCompatActivity
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Config.clientClass = this.getClass();
-        // before spinners are populated, they read the arch
-        Machine.selectAvailableArch();
+        // before spinners are populated, they read these flags
         QubeApplication.applyArchQuirks();
         ThemeUtils.trackNightMode(this);
         setupAppEnvironment();
@@ -924,7 +865,9 @@ public class QubeActivity extends AppCompatActivity
             return;
         }
         View currentView = getCurrentFocus();
-        if (currentView == mDNS) {
+        if (currentView == mExtraParams) {
+            notifyFieldChange(MachineProperty.EXTRA_PARAMS, mExtraParams.getText().toString());
+        } else if (currentView == mDNS) {
             String dns = mDNS.getText().toString();
             setDNSServer(dns);
             notifyFieldChange(MachineProperty.DNS, dns);
@@ -998,11 +941,11 @@ public class QubeActivity extends AppCompatActivity
 
     private void populateAttributesUI() {
         populateMachines(null);
-        populateArchitecture(QubeApplication.arch.name());
         populateMachineType(null);
         populateCPUs(null);
         populateCPUNum();
         populateRAM();
+        populateTcgBuffer();
         populateDisks();
         populateNet();
         populateNetDevices(null);
@@ -1166,11 +1109,12 @@ public class QubeActivity extends AppCompatActivity
         mMouse.setEnabled(Config.enableMouseOption && flag);
 
         // Enable everything except removable devices
-        mArchitecture.setEnabled(flag);
         mMachineType.setEnabled(flag);
         mCPU.setEnabled(flag);
         mCPUNum.setEnabled(flag);
         mRamSize.setEnabled(flag);
+        mTcgBuffer.setEnabled(flag);
+        mExtraParams.setEnabled(flag);
 
         //drives
         if (mBtnAddStorageDevice != null) mBtnAddStorageDevice.setEnabled(flag);
@@ -1254,7 +1198,6 @@ public class QubeActivity extends AppCompatActivity
         if (getMachine() != null) {
             intent.putExtra(Config.EXTRA_MACHINE_NAME, getMachine().getName());
         }
-        intent.putExtra(Config.EXTRA_ARCH, QubeApplication.arch.name());
         qgeActivityLauncher.launch(intent);
     }
 
@@ -1681,11 +1624,12 @@ public class QubeActivity extends AppCompatActivity
 
         //cpu/board
         mCPU = findViewById(R.id.cpuval);
-        mArchitecture = findViewById(R.id.architectureval);
         mMachineType = findViewById(R.id.machinetypeval);
         mCPUNum = findViewById(R.id.cpunumval);
         mCPUNumDisplay = findViewById(R.id.cpunumValueDisplay);
         mRamSize = findViewById(R.id.rammemval);
+        mTcgBuffer = findViewById(R.id.tcgbufferval);
+        mTcgBufferDisplay = findViewById(R.id.tcgBufferValueDisplay);
         mRamSizeDisplay = findViewById(R.id.rammemValueDisplay);
 
         //bios
@@ -1718,6 +1662,7 @@ public class QubeActivity extends AppCompatActivity
         mNetConfig = findViewById(R.id.netcfgval);
         mNetworkCard = findViewById(R.id.netDevicesVal);
         mDNS = findViewById(R.id.dnsval);
+        mExtraParams = findViewById(R.id.extraparamsval);
         mHOSTFWD = findViewById(R.id.hostfwdval);
 
         // advanced
@@ -2050,7 +1995,7 @@ public class QubeActivity extends AppCompatActivity
         if (index < 0 || index >= devices.size())
             return;
         final StorageDeviceConfig dev = devices.get(index);
-        final String[] ifaces = StorageDeviceConfig.getAvailableInterfaces(QubeApplication.arch, dev.getDeviceType());
+        final String[] ifaces = StorageDeviceConfig.getAvailableInterfaces(dev.getDeviceType());
         int current = 0;
         for (int i = 0; i < ifaces.length; i++) {
             if (ifaces[i].equals(dev.getInterfaceType())) {
@@ -2077,7 +2022,7 @@ public class QubeActivity extends AppCompatActivity
 
     private void populateStorageInterfaces(String selType, String selectedIface,
             ArrayList<String> currentIfaceCodes, Spinner ifaceSpinner) {
-        String[] avail = StorageDeviceConfig.getAvailableInterfaces(QubeApplication.arch, selType);
+        String[] avail = StorageDeviceConfig.getAvailableInterfaces(selType);
         currentIfaceCodes.clear();
         int selIdx = 0;
         for (int i = 0; i < avail.length; i++) {
@@ -2331,7 +2276,7 @@ public class QubeActivity extends AppCompatActivity
                     if (StorageDeviceConfig.TYPE_DISK.equals(selType)) {
                         dev.setInterfaceType(getMachine().getDefaultInterfaceType());
                     } else {
-                        dev.setInterfaceType(StorageDeviceConfig.getDefaultInterface(QubeApplication.arch, selType));
+                        dev.setInterfaceType(StorageDeviceConfig.getDefaultInterface(selType));
                     }
                     roSwitch.setChecked(StorageDeviceConfig.TYPE_CDROM.equals(selType));
                 }
@@ -2525,12 +2470,6 @@ public class QubeActivity extends AppCompatActivity
     }
 
     private void loadMachineUI() {
-        Config.Arch loadedArch = ArchDefinitions.parseStoredArch(getMachine().getArch());
-        if (loadedArch != null) {
-            QubeApplication.arch = loadedArch;
-            QubeApplication.applyArchQuirks();
-        }
-        populateArchitecture(getMachine().getArch());
         refreshArchDependentSpinners();
         refreshStorageDevicesUI();
         updateStorageSummary(false);
@@ -2542,6 +2481,11 @@ public class QubeActivity extends AppCompatActivity
 
         int ramIndex = mRamValues.indexOf(getMachine().getMemory() + "");
         if (ramIndex < 0) ramIndex = 0;
+        mExtraParams.setText(getMachine().getExtraParams() == null ? "" : getMachine().getExtraParams());
+        int tcgBuffer = Math.max(0, Math.min(getMachine().getTcgBuffer(), Config.TCG_BUFFER_MAX));
+        tcgBuffer = (tcgBuffer / Config.TCG_BUFFER_STEP) * Config.TCG_BUFFER_STEP;
+        mTcgBuffer.setValue(tcgBuffer);
+        showTcgBuffer(tcgBuffer);
         mRamSize.setValue(ramIndex);
         mRamSizeDisplay.setText(mRamValues.get(ramIndex) + "M");
         ensureDefaultUefiFirmware();
@@ -2856,6 +2800,18 @@ public class QubeActivity extends AppCompatActivity
         }
         setViewListener(null);
         super.onDestroy();
+    }
+
+    private void populateTcgBuffer() {
+        mTcgBuffer.setValueFrom(0);
+        mTcgBuffer.setValueTo(Config.TCG_BUFFER_MAX);
+        mTcgBuffer.setStepSize(Config.TCG_BUFFER_STEP);
+        mTcgBuffer.setValue(0);
+        showTcgBuffer(0);
+    }
+
+    private void showTcgBuffer(int value) {
+        mTcgBufferDisplay.setText(value == 0 ? getString(R.string.default_option) : value + "M");
     }
 
     private void populateRAM() {

@@ -112,10 +112,6 @@ public class QubeApplication extends Application {
         if (intent == null) {
             return;
         }
-        String archName = intent.getStringExtra(Config.EXTRA_ARCH);
-        if (archName != null) {
-            arch = Config.Arch.valueOf(archName);
-        }
         applyArchQuirks();
         if (!Config.loadNativeLibsEarly && Config.loadNativeLibsMainThread) {
             setupNativeLibs();

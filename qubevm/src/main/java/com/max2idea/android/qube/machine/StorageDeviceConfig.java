@@ -200,7 +200,7 @@ public class StorageDeviceConfig {
         return count >= max;
     }
 
-    public static String[] getAvailableInterfaces(Config.Arch arch, String deviceType) {
+    public static String[] getAvailableInterfaces(String deviceType) {
         if (!hasInterface(deviceType)) {
             return new String[0];
         }
@@ -214,7 +214,7 @@ public class StorageDeviceConfig {
         return new String[]{IFACE_VIRTIO, IFACE_NVME};
     }
 
-    public static String getDefaultInterface(Config.Arch arch, String deviceType) {
+    public static String getDefaultInterface(String deviceType) {
         if (!hasInterface(deviceType)) {
             return "";
         }

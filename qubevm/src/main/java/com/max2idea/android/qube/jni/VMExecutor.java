@@ -39,6 +39,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 
 /**
@@ -58,19 +60,8 @@ public class VMExecutor extends MachineExecutor {
         return true;
     }
 
-    public static native int nativeCreate(
-            String codeFd,
-            String varsFd,
-            String disk0,
-            String disk1,
-            int disk0Virtio,
-            int disk1Virtio,
-            int ncpus,
-            long ramMb,
-            int jitMb,
-            boolean enableSound,
-            boolean enableVirtualDisplay,
-            boolean log);
+    /** Takes QEMU-style arguments, returns null on success or the error message */
+    public static native String nativeCreate(String[] args);
 
     public static native void nativeStart();
     public static native void nativeStop();
@@ -148,105 +139,121 @@ public class VMExecutor extends MachineExecutor {
         if (machine != null) {
             i.putExtra(Config.EXTRA_MACHINE_NAME, machine.getName());
         }
-        i.putExtra(Config.EXTRA_ARCH, QubeApplication.arch.name());
         Log.d(TAG, "Starting VM service");
         QubeApplication.getInstance().startService(i);
     }
 
-    private String startWinVm() {
+    // QEMU separates options with commas, so a literal comma is doubled
+    private static String escape(String path) {
+        return path.replace(",", ",,");
+    }
+
+    private String[] prepareParams() {
         Machine m = getMachine();
-        // UEFI code (64MB pflash) and vars (64MB NVRAM). Default uses the bundled ARM firmware.
+        ArrayList<String> params = new ArrayList<>();
+        addFirmware(params, m);
+        addCpuBoardOptions(params, m);
+        addStorageOptions(params, m);
+        addDeviceOptions(params, m);
+        addExtraOptions(params, m); // last, so they override the options above
+        return params.toArray(new String[0]);
+    }
+
+    // UEFI code and NVRAM, the order of the two pflash drives matters
+    private void addFirmware(ArrayList<String> params, Machine m) {
         String code = resolveUefiFirmware(m.getBiosCode(), false);
-        String vars = resolveUefiFirmware(m.getBiosVars(), true);
-        if (code == null || !new File(code).isFile()) {
+        if (code == null) {
             throw new IllegalStateException("WinVM needs UEFI code firmware (QUBE_ARM_EFI.fd)");
         }
-        if (vars == null || !new File(vars).isFile()) {
+        String vars = resolveUefiFirmware(m.getBiosVars(), true);
+        if (vars == null) {
             throw new IllegalStateException("WinVM needs UEFI vars firmware (QUBE_ARM_VARS.fd)");
         }
-        String disk0 = null;
-        String disk1 = null;
-        int disk0Virtio = 0;
-        int disk1Virtio = 0;
-        java.util.ArrayList<StorageDeviceConfig> devs = m.getStorageDevices();
+        params.add("-drive");
+        params.add("if=pflash,readonly=on,file=" + escape(code));
+        params.add("-drive");
+        params.add("if=pflash,file=" + escape(vars));
+    }
+
+    private void addCpuBoardOptions(ArrayList<String> params, Machine m) {
+        params.add("-smp");
+        params.add(String.valueOf(Math.max(m.getCpuNum(), 1)));
+        params.add("-m");
+        params.add(String.valueOf(m.getMemory() > 0 ? m.getMemory() : 4096));
+        if (m.getTcgBuffer() > 0) {
+            params.add("-accel");
+            params.add("tcg,tb-size=" + m.getTcgBuffer());
+        }
+    }
+
+    // The board has two disk slots, each virtio-blk or NVMe
+    private void addStorageOptions(ArrayList<String> params, Machine m) {
+        ArrayList<StorageDeviceConfig> devs = m.getStorageDevices();
+        int disks = 0;
         if (devs != null) {
             for (StorageDeviceConfig dev : devs) {
-                if (dev == null) {
-                    continue;
-                }
-                String path = dev.getPath();
-                if (path == null || path.trim().isEmpty()) {
-                    continue;
-                }
-                // The WinVM board has two disk slots, each virtio-blk or NVMe
+                if (disks == 2) break;
+                if (dev == null || dev.getPath() == null || dev.getPath().trim().isEmpty()) continue;
                 String iface = dev.getInterfaceType();
                 boolean virtio = StorageDeviceConfig.IFACE_VIRTIO.equals(iface);
-                boolean nvme = StorageDeviceConfig.IFACE_NVME.equals(iface);
-                String devType = dev.getDeviceType();
-                boolean isDiskType = StorageDeviceConfig.TYPE_DISK.equals(devType);
-                if (!virtio && !nvme) {
-                    if (isDiskType) {
-                        Log.w(TAG, "disk has unsupported iface for WinVM, treating as nvme: " + iface);
-                        nvme = true;
-                    } else {
-                        Log.d(TAG, "skip storage device, iface not supported by WinVM: " + iface + " type=" + devType);
-                        continue;
-                    }
+                if (!virtio && !StorageDeviceConfig.IFACE_NVME.equals(iface)
+                        && !StorageDeviceConfig.TYPE_DISK.equals(dev.getDeviceType())) {
+                    Log.d(TAG, "skip storage device, iface not supported by WinVM: " + iface);
+                    continue;
                 }
-                String resolved = getDriveFilePath(path);
-                if (resolved == null || resolved.trim().isEmpty()) {
-                    resolved = path;
-                }
-                File f = new File(resolved);
-                Log.d(TAG, "WinVM disk candidate iface=" + iface + " type=" + devType + " path=" + path + " resolved=" + resolved + " exists=" + f.exists() + " isFile=" + f.isFile());
-                if (!f.canRead() || !f.canWrite()) {
-                    throw new IllegalStateException("Cannot open disk image: " + resolved
+                String path = getDriveFilePath(dev.getPath());
+                if (path == null || path.trim().isEmpty()) path = dev.getPath();
+                File f = new File(path);
+                boolean readOnly = dev.isReadOnly()
+                        || StorageDeviceConfig.TYPE_CDROM.equals(dev.getDeviceType());
+                if (!f.canRead() || (!readOnly && !f.canWrite())) {
+                    throw new IllegalStateException("Cannot open disk image: " + path
                             + ". Check that the file exists and QubeVM has All files access.");
                 }
-                if (disk0 == null) {
-                    disk0 = resolved;
-                    disk0Virtio = virtio ? 1 : 0;
-                } else if (disk1 == null) {
-                    disk1 = resolved;
-                    disk1Virtio = virtio ? 1 : 0;
-                    break;
-                }
+                String id = "hd" + disks;
+                params.add("-drive");
+                params.add("if=none,id=" + id + (readOnly ? ",readonly=on" : "") + ",file=" + escape(path));
+                params.add("-device");
+                params.add((virtio ? "virtio-blk-pci" : "nvme") + ",drive=" + id);
+                disks++;
             }
         }
-        boolean soundOn = m.getSoundCard() != null && !m.getSoundCard().equalsIgnoreCase(Config.NONE);
-        if (disk0 == null) {
+        if (disks == 0) {
             Log.w(TAG, "No disk image configured for WinVM, booting without a disk");
         }
-        String[] params = new String[] {
-            "code=" + code,
-            "vars=" + vars,
-            "disk0=" + disk0 + (disk0Virtio != 0 ? " (virtio)" : " (nvme)"),
-            "disk1=" + disk1 + (disk1Virtio != 0 ? " (virtio)" : " (nvme)"),
-            "cpus=" + m.getCpuNum(),
-            "ramMb=" + m.getMemory(),
-            "sound=" + soundOn
-        };
+    }
+
+    private void addDeviceOptions(ArrayList<String> params, Machine m) {
+        if (m.getSoundCard() != null && !m.getSoundCard().equalsIgnoreCase(Config.NONE)) {
+            params.add("-device");
+            params.add("intel-hda");
+        }
+        String vga = m.getVga();
+        if (vga != null && !vga.equalsIgnoreCase(Config.NONE)) {
+            params.add("-device");
+            params.add(vga);
+        }
+        params.add("-nic");
+        params.add("none");
+    }
+
+    // Split on spaces, single or double quotes keep a path with spaces together
+    private void addExtraOptions(ArrayList<String> params, Machine m) {
+        String extra = m.getExtraParams();
+        if (extra == null) return;
+        Matcher matcher = Pattern.compile("(?:[^\\s\"']|\"[^\"]*\"|'[^']*')+").matcher(extra);
+        while (matcher.find()) {
+            params.add(matcher.group().replace("\"", "").replace("'", ""));
+        }
+    }
+
+    private String startWinVm() {
+        String[] params = prepareParams();
         printParams(params);
-        Log.d(TAG, "startWinVm code=" + code + " vars=" + vars
-                + " disk0=" + disk0 + (disk0Virtio != 0 ? " (virtio)" : " (nvme)")
-                + " disk1=" + disk1 + (disk1Virtio != 0 ? " (virtio)" : " (nvme)")
-                + " cpus=" + m.getCpuNum() + " ramMb=" + m.getMemory());
         load();
-        int rc = nativeCreate(
-                code,
-                vars,
-                disk0,
-                disk1,
-                disk0Virtio,
-                disk1Virtio,
-                Math.max(m.getCpuNum(), 1),
-                m.getMemory(),
-                128,
-                soundOn,
-                true,
-                true);
-        if (rc != 0) {
-            throw new IllegalStateException("WinVM create failed (rc=" + rc + ")");
+        String error = nativeCreate(params);
+        if (error != null) {
+            throw new IllegalStateException("WinVM create failed: " + error);
         }
         // Blocks until the guest stops or stopvm() is called
         nativeStart();

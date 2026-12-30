@@ -36,6 +36,7 @@ public class ArchDefinitions {
     public static ArrayList<String> getVGAValues(Context context) {
         ArrayList<String> values = new ArrayList<>();
         values.add("ramfb");
+        values.add("virtio-gpu-pci");
         return values;
     }
 
@@ -43,30 +44,6 @@ public class ArchDefinitions {
         ArrayList<String> values = new ArrayList<>();
         values.add("usb-tablet");
         return values;
-    }
-
-    public static Config.Arch parseStoredArch(String stored) {
-        if (stored == null) {
-            return null;
-        }
-        if ("aarch64-windows".equals(stored)) {
-            return Config.Arch.aarch64_windows;
-        }
-        try {
-            return Config.Arch.valueOf(stored);
-        } catch (IllegalArgumentException ex) {
-            return null;
-        }
-    }
-
-    public static ArrayList<String> getArchitectureValues(Context context) {
-        ArrayList<String> arrList = new ArrayList<>();
-        dalvik.system.BaseDexClassLoader loader = (dalvik.system.BaseDexClassLoader) context.getClassLoader();
-
-        if (loader.findLibrary("winvm") != null) {
-            arrList.add("aarch64-windows");
-        }
-        return arrList;
     }
 
     public static ArrayList<String> getMachineValues(Context context) {

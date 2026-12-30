@@ -23,6 +23,8 @@ public class Machine {
     private String name;
     // System / Board
     private String arch;
+    private String extraParams;
+    private int tcgBuffer = 0; // JIT buffer in MB, 0 uses the engine default
     private String machineType;
     private String cpu = Config.DEFAULT;
     private int cpuNum = 1;
@@ -63,6 +65,28 @@ public class Machine {
 
     void setName(String name) {
         this.name = name;
+    }
+
+    public String getExtraParams() {
+        return extraParams;
+    }
+
+    void setExtraParams(String extraParams) {
+        if (this.extraParams == null || !this.extraParams.equals(extraParams)) {
+            this.extraParams = extraParams;
+            notifyChanged(MachineProperty.EXTRA_PARAMS, extraParams);
+        }
+    }
+
+    public int getTcgBuffer() {
+        return tcgBuffer;
+    }
+
+    void setTcgBuffer(int tcgBuffer) {
+        if (this.tcgBuffer != tcgBuffer) {
+            this.tcgBuffer = tcgBuffer;
+            notifyChanged(MachineProperty.TCG_BUFFER, tcgBuffer);
+        }
     }
 
     public String getArch() {
@@ -275,19 +299,7 @@ public class Machine {
         return "nographic".equals(vga);
     }
 
-    // the default arch may not be compiled into this build, so fall back to one that is
-    public static void selectAvailableArch() {
-        ArrayList<String> available = ArchDefinitions.getArchitectureValues(QubeApplication.getInstance());
-        if (!available.isEmpty() && !available.contains(QubeApplication.arch.name())) {
-            Config.Arch first = ArchDefinitions.parseStoredArch(available.get(0));
-            if (first != null) {
-                QubeApplication.arch = first;
-            }
-        }
-    }
-
     void setDefaults() {
-        selectAvailableArch();
         resetBoardDefaultsForArchChange();
     }
 

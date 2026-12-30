@@ -34,8 +34,11 @@ public final class Dispatcher implements ViewListener {
             case SOUNDCARD:
                 machine.setSoundCard(convertString(property, value));
                 break;
-            case ARCH:
-                machine.setArch(convertString(property, value));
+            case TCG_BUFFER:
+                machine.setTcgBuffer(convertInt(property, value));
+                break;
+            case EXTRA_PARAMS:
+                machine.setExtraParams(convertString(property, value));
                 break;
             case CPU:
                 machine.setCpu(convertString(property, value));

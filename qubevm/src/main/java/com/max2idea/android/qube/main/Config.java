@@ -44,7 +44,6 @@ public class Config {
     public static final String ACTION_VM_STOPPED = "com.max2idea.android.qube.action.VM_STOPPED";
     public static final String ACTION_QUERY_STATUS = "com.max2idea.android.qube.action.QUERY_STATUS";
     public static final String EXTRA_MACHINE_NAME = "com.max2idea.android.qube.extra.MACHINE_NAME";
-    public static final String EXTRA_ARCH = "com.max2idea.android.qube.extra.ARCH";
     public static final String EXTRA_EXIT_CODE = "com.max2idea.android.qube.extra.EXIT_CODE";
 
     // GUI Options
@@ -108,6 +107,9 @@ public class Config {
 
     //TODO: add in settings
     public static boolean syncFilesOnClose = true;
+
+    public static final int TCG_BUFFER_STEP = 64;
+    public static final int TCG_BUFFER_MAX = 2048;
 
     public enum Arch {
         aarch64_windows

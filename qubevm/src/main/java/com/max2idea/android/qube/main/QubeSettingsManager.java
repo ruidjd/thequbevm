@@ -4,6 +4,7 @@ Copyright (C) Rhn 2026
  */
 package com.max2idea.android.qube.main;
 
+import com.max2idea.android.qube.keymapper.KeyMapperEditorActivity;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
@@ -301,6 +302,15 @@ public class QubeSettingsManager extends AppCompatActivity {
                 return true;
             });
         }
+
+        // Key Mapper Customize layout
+        Preference customizeKeyMapper = settingsFragment.findPreference("customizeKeyMapper");
+        if (customizeKeyMapper != null) {
+            customizeKeyMapper.setOnPreferenceClickListener(preference -> {
+                startActivity(new Intent(QubeSettingsManager.this, KeyMapperEditorActivity.class));
+                return true;
+            });
+        }
     }
 
     public static class SettingsFragment extends PreferenceFragmentCompat {
@@ -373,6 +383,45 @@ public class QubeSettingsManager extends AppCompatActivity {
                 .show();
     }
 
+    // Key Mapper
+    public static String getKeyMapperProfilesJson(Context context) {
+        return getPrefString(context, "keyMapperProfilesJson", "");
+    }
+
+    public static void setKeyMapperProfilesJson(Context context, String json) {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        SharedPreferences.Editor edit = prefs.edit();
+        edit.putString("keyMapperProfilesJson", json != null ? json : "");
+        edit.apply();
+    }
+
+    public static String getKeyMapperActiveProfile(Context context) {
+        return getPrefString(context, "keyMapperActiveProfile", "");
+    }
+
+    public static void setKeyMapperActiveProfile(Context context, String name) {
+        String value = "";
+        if (name != null) {
+            value = name;
+        }
+        // the vm process must write to the main process since reads come from there
+        if (QubeApplication.isVmProcess()) {
+            Bundle extras = new Bundle();
+            extras.putString("keyMapperActiveProfile", value);
+            try {
+                context.getContentResolver().call(SettingsProvider.getUri(context),
+                        SettingsProvider.METHOD_PUT_STRINGS, null, extras);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            return;
+        }
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        SharedPreferences.Editor edit = prefs.edit();
+        edit.putString("keyMapperActiveProfile", value);
+        edit.apply();
+    }
+
     // Virtual Keys
     public static boolean getVkShowAll(Context context) {
         return getPrefBoolean(context, "vkShowAll", false);
@@ -410,6 +459,7 @@ public class QubeSettingsManager extends AppCompatActivity {
     // so runtime settings changes apply without restarting the VM
     public static class SettingsProvider extends ContentProvider {
         public static final String METHOD_GET_ALL = "getAll";
+        public static final String METHOD_PUT_STRINGS = "putStrings";
 
         public static Uri getUri(Context context) {
             return Uri.parse("content://" + context.getPackageName() + ".settings");
@@ -423,10 +473,21 @@ public class QubeSettingsManager extends AppCompatActivity {
         @Nullable
         @Override
         public Bundle call(@NonNull String method, @Nullable String arg, @Nullable Bundle extras) {
-            if (!METHOD_GET_ALL.equals(method) || getContext() == null) {
+            if (getContext() == null) {
                 return null;
             }
             SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(getContext());
+            if (METHOD_PUT_STRINGS.equals(method) && extras != null) {
+                SharedPreferences.Editor edit = prefs.edit();
+                for (String key : extras.keySet()) {
+                    edit.putString(key, extras.getString(key));
+                }
+                edit.apply();
+                return null;
+            }
+            if (!METHOD_GET_ALL.equals(method)) {
+                return null;
+            }
             Bundle out = new Bundle();
             for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
                 String key = entry.getKey();
