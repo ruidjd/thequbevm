@@ -10,7 +10,7 @@
 typedef struct HvWinVmConfig {
     const char *code_fd;      // 64 MB EDK2 UEFI firmware (read-only)
     const char *vars_fd;      // 64 MB UEFI NVRAM (read/write persistent)
-    const char *disk0;        // Primary NVMe disk image (raw or qcow2)
+    const char *disk0;        // Primary NVMe disk image (raw)
     const char *disk1;        // Optional secondary/installer disk image (read-only)
     int disk0_virtio;         // Primary disk on virtio-blk instead of NVMe
     int disk1_virtio;         // Secondary disk on virtio-blk instead of NVMe

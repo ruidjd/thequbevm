@@ -1,4 +1,3 @@
-#include "stall.h"
 #include "dispatch.h"
 
 #include <sched.h>
@@ -176,7 +175,6 @@ static HvBlock *lookup(HvCpu *cpu, uint64_t va, uint64_t pa, uint32_t flags, con
         pthread_mutex_lock(&m->tr_mu);
         return request_cache_reset(m, 0);
     }
-    hv_status_probe(cpu, va, code, nb.ninsns);
     if (m->stats_interval) {
         m->stats.translate_ticks += hv_ticks() - t0;
         m->stats.translated_insns += nb.ninsns;
@@ -375,29 +373,10 @@ uint32_t hv_helper(HvCpu *cpu, const HvHelperInfo *info_in) {
     return r;
 }
 
-HvTrace hv_htrace[2][HV_TRACE_N];
-uint32_t hv_htrace_n[2];
-
 static uint32_t helper(HvCpu *cpu, const HvHelperInfo *info_in) {
     HvHelperInfo info_copy = *info_in;
     info_copy.op &= 0xff; // the rest, hv_helper_thunk's refill flags
     const HvHelperInfo *info = &info_copy;
-    {
-        uint32_t ci = (uint32_t)cpu->index & 1u;
-        uint32_t k = hv_htrace_n[ci]++ & (HV_TRACE_N - 1);
-        HvTrace *t = &hv_htrace[ci][k];
-        t->pc = info->pc;
-        t->insn = info->insn;
-        t->op = info->op;
-        t->x16 = cpu->x[16];
-        t->x17 = cpu->x[17];
-        t->x7 = cpu->x[7];
-        t->x15 = cpu->x[15];
-        t->x30 = cpu->x[30];
-        t->s0 = cpu->spill[0];
-        t->s1 = cpu->spill[1];
-        t->s2 = cpu->spill[2];
-    }
     if (info->op < 12 && cpu->m->stats_interval) cpu->m->stats.helper[info->op]++;
     if (cpu->m->stats_interval && (info->op == HV_OP_MRS || info->op == HV_OP_MSR || info->op == HV_OP_SYS))
         reg_hist[(info->insn >> 5) & 0xffff] += info->op == HV_OP_MRS ? 1 : 1ull << 32;
@@ -981,7 +960,6 @@ static int run_loop(HvCpu *cpu, int one) {
             next_due = m->tick(m, cpu);
             cpu->timer_due = next_due;
         }
-        if (kicked && m->stats_interval && cpu->index == 0) hv_stall_check(cpu);
         int why = pending_chain ? 0 : kicked ? 1 : last_reason != HV_EXIT_BRANCH ? 2 : 5;
         if (hv_check_interrupts(cpu)) {
             pending_chain = NULL;

@@ -8,7 +8,6 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O2 -Wall -Wno-unused-function -Wno-unused-p
 set(WINVM_SOURCES
     core/classify.c
     core/dispatch.c
-    core/stall.c
     core/exception.c
     core/machine.c
     core/memop.c
@@ -38,7 +37,6 @@ set(WINVM_SOURCES
     devices/xhci.c
     host/audio_android.c
     host/disk.c
-    host/qcow2.c
     host/jit_region_android.c
     host/net_slirp_stub.c
     host/winvm.c

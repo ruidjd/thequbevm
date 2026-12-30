@@ -1,19 +1,14 @@
 #ifndef HENGEVM_DISK_H
 #define HENGEVM_DISK_H
 
-#include <pthread.h>
 #include <stdint.h>
 
-// A disk image file, raw, or qcow2 (v2/v3), optionally starting `offset` bytes in.
-typedef struct HvQcow2 HvQcow2;
-
+// A raw disk image file, optionally starting `offset` bytes in.
 typedef struct HvDisk {
     int fd;
     uint64_t offset;
     uint64_t size;   // bytes visible to the guest
     int readonly;
-    HvQcow2 *qcow2;  // set when the file is a qcow2 image
-    pthread_mutex_t mu;
 } HvDisk;
 
 int hv_disk_open(HvDisk *d, const char *path, uint64_t offset, int readonly);
