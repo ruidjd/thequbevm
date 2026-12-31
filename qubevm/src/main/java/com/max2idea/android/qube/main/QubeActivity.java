@@ -1542,7 +1542,14 @@ public class QubeActivity extends AppCompatActivity
                     if (mUSB != null) {
                         mUSB.setSelection(0);
                     }
+                } else if (mUSB != null && mUSB.getAdapter() != null && mUSB.getSelectedItemPosition() >= 0) {
+                    String selected = (String) ((ArrayAdapter<?>) mUSB.getAdapter()).getItem(mUSB.getSelectedItemPosition());
+                    String stored = SpinnerAdapter.getStoredValue(mUSB, selected);
+                    if (!Config.EMPTY.equals(stored) && !Config.OPEN.equals(stored)) {
+                        notifyFieldChange(MachineProperty.USB, stored);
+                    }
                 }
+                updateRemovableStorageSummary(false);
             });
         }
         if (mUSB != null) {
@@ -1557,8 +1564,10 @@ public class QubeActivity extends AppCompatActivity
                         FileUtils.browse(QubeActivity.this, FileType.USB, Config.OPEN_IMAGE_FILE_REQUEST_CODE);
                     } else if (Config.EMPTY.equals(stored)) {
                         notifyFieldChange(MachineProperty.USB, null);
+                        updateRemovableStorageSummary(false);
                     } else {
                         notifyFieldChange(MachineProperty.USB, stored);
+                        updateRemovableStorageSummary(false);
                     }
                 }
 
