@@ -9,6 +9,7 @@ env:
   NDK_VERSION: "30.0.16248370"
   GLIB_VERSION: "2.90.3"
   LIBSLIRP_VERSION: "4.9.9"
+  ANDROID_API: "30"
 
 jobs:
   build-vm:
@@ -38,6 +39,12 @@ jobs:
           restore-keys: |
             gradle-vm-
 
+      - name: Install Meson & Ninja
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pkg-config python3-pip
+          pip3 install --break-system-packages 'meson>=1.4.0' ninja
+
       - name: Fetch glib
         working-directory: qubevm/src/main/jni
         run: |
@@ -55,11 +62,88 @@ jobs:
         working-directory: qubevm/src/main/jni/libslirp
         run: patch -p1 < ../patches/libslirp-${{ env.LIBSLIRP_VERSION }}.patch
 
+      - name: Cross-build glib and libslirp (arm64-v8a)
+        run: |
+          set -e
+          TOOLCHAIN="$ANDROID_HOME/ndk/${{ env.NDK_VERSION }}/toolchains/llvm/prebuilt/linux-x86_64"
+          SYSROOT="$TOOLCHAIN/sysroot"
+          CC="$TOOLCHAIN/bin/aarch64-linux-android${{ env.ANDROID_API }}-clang"
+          CXX="$TOOLCHAIN/bin/aarch64-linux-android${{ env.ANDROID_API }}-clang++"
+          AR="$TOOLCHAIN/bin/llvm-ar"
+          STRIP="$TOOLCHAIN/bin/llvm-strip"
+          DEPS_DIR="$PWD/qubevm/src/main/jni/deps-arm64"
+          GLIB_PREFIX="$DEPS_DIR/glib"
+          SLIRP_PREFIX="$DEPS_DIR/libslirp"
+          CROSS_FILE="$DEPS_DIR/android-arm64.ini"
+
+          mkdir -p "$DEPS_DIR"
+          cat > "$CROSS_FILE" << EOF_CROSS
+          [binaries]
+          c = '$CC'
+          cpp = '$CXX'
+          ar = '$AR'
+          strip = '$STRIP'
+          pkg-config = 'pkg-config'
+
+          [built-in options]
+          c_args = ['-fPIC', '-DANDROID', '-D__ANDROID_API__=${{ env.ANDROID_API }}']
+          cpp_args = ['-fPIC', '-DANDROID', '-D__ANDROID_API__=${{ env.ANDROID_API }}']
+
+          [host_machine]
+          system = 'android'
+          cpu_family = 'aarch64'
+          cpu = 'aarch64'
+          endian = 'little'
+
+          [properties]
+          sys_root = '$SYSROOT'
+          pkg_config_libdir = '$GLIB_PREFIX/lib/pkgconfig:$SYSROOT/usr/lib/aarch64-linux-android/pkgconfig'
+          EOF_CROSS
+
+          meson setup "$DEPS_DIR/build-glib" qubevm/src/main/jni/glib \
+            --cross-file "$CROSS_FILE" \
+            --prefix="$GLIB_PREFIX" \
+            --default-library=static \
+            --buildtype=release \
+            -Dforce_fallback_for=pcre2,proxy-libintl \
+            -Dtests=false \
+            -Dinstalled_tests=false \
+            -Dlibmount=disabled \
+            -Dselinux=disabled \
+            -Dxattr=false \
+            -Dman-pages=disabled \
+            -Ddocumentation=false \
+            -Dgtk_doc=false \
+            -Dintrospection=disabled \
+            -Dnls=disabled \
+            -Dlibelf=disabled \
+            -Dsysprof=disabled \
+            -Dglib_assert=false \
+            -Dglib_checks=false \
+            -Dforce_posix_threads=true
+          ninja -C "$DEPS_DIR/build-glib"
+          meson install -C "$DEPS_DIR/build-glib"
+
+          PKG_CONFIG_LIBDIR="$GLIB_PREFIX/lib/pkgconfig" \
+          meson setup "$DEPS_DIR/build-slirp" qubevm/src/main/jni/libslirp \
+            --cross-file "$CROSS_FILE" \
+            --prefix="$SLIRP_PREFIX" \
+            --default-library=static \
+            --buildtype=release
+          ninja -C "$DEPS_DIR/build-slirp"
+          meson install -C "$DEPS_DIR/build-slirp"
+
+          ls -la "$GLIB_PREFIX/lib/libglib-2.0.a" "$SLIRP_PREFIX/lib/libslirp.a"
+
       - name: Make Gradle executable
         run: chmod +x ./gradlew
 
-      - name: Build VM release APK (libvm.so only)
-        run: ./gradlew :qubevm:assembleRelease --no-daemon --stacktrace -PuseVenus=false
+      - name: Build VM release APK
+        run: |
+          ./gradlew :qubevm:assembleRelease --no-daemon --stacktrace \
+            -PuseVenus=false \
+            -PglibDir="$PWD/qubevm/src/main/jni/deps-arm64/glib" \
+            -PlibslirpDir="$PWD/qubevm/src/main/jni/deps-arm64/libslirp"
 
       - name: Sign release APK
         run: |

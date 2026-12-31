@@ -38,12 +38,9 @@ public class MachineFilePaths {
                 }
                 addIfNotEmpty(inUse, m.getBiosCode());
                 addIfNotEmpty(inUse, m.getBiosVars());
-                ArrayList<StorageDeviceConfig> drives = m.getStorageDevices();
-                if (drives != null) {
-                    for (StorageDeviceConfig drive : drives) {
-                        addIfNotEmpty(inUse, drive.getPath());
-                    }
-                }
+                addIfNotEmpty(inUse, m.getHdaImagePath());
+                addIfNotEmpty(inUse, m.getHdbImagePath());
+                addIfNotEmpty(inUse, m.getUsbImagePath());
             }
         }
         return FavOpenHelper.getInstance().deleteUnusedFavs(inUse);

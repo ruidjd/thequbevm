@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="app_name">QubeVM</string>
-    <string name="app_short_name">Qube</string>
+    <string name="app_name">QubeVM Native</string>
+    <string name="app_short_name">Qube Native</string>
 
     <string name="button_send_text">Send Text</string>
     <string name="center_mouse">Mouse</string>
@@ -221,8 +221,6 @@
     </string-array>
 
     <!-- Removable Storage section -->
-    <string name="floppy_a_label">Floppy A</string>
-    <string name="floppy_b_label">Floppy B</string>
     <string name="usb_label">USB Drive</string>
     <string name="empty">Empty</string>
 
@@ -241,24 +239,9 @@
     <string name="virgl_requires_qge">3D acceleration uses QGE display. Qube switched to it</string>
     <string name="videoDisplayInfoTitle">Video Display</string>
     <string name="videoDisplayInfoMessage"><![CDATA[
-        <b>cirrus (x86)</b> is suitable for older operating systems from the 90s<br/><br/>
-        <b>vmvga (x86)</b> emulates VMware SVGA II with 3D acceleration, recommended for Windows<br/><br/>
-        <b>vmvga (9.0c, 10, 11) (x86)</b> VMware SVGA II 3D with a fixed Direct3D version<br/><br/>
-        <b>ati-vga (x86, PowerPC)</b> emulates ATI Rage 128 Pro, recommended for older Mac OS<br/><br/>
-        <b>bochs-display (x86, PowerPC)</b> is a simple Bochs VBE display without legacy VGA<br/><br/>
-        <b>isa-cirrus-vga (x86)</b> is Cirrus VGA on the ISA bus, for very old systems<br/><br/>
-        <b>virtio (x86)</b> is the paravirtualized GPU without 3D acceleration<br/><br/>
-        <b>virtio-gpu-pci (x86, ARM, PowerPC)</b> same as virtio but with PCI emulation<br/><br/>
-        <b>virtio-gpu-gl-pci (x86, ARM, PowerPC)</b> enables 3D acceleration via VirGL but with PCI emulation, may not work well with unsupported OSes, but helps reduce screen tearing<br/><br/>
-        <b>virtio-vga (x86, PowerPC)</b> is the paravirtualized VGA-compatible GPU<br/><br/>
-        <b>virtio-vga-gl (x86, PowerPC)</b> enables 3D acceleration via VirGL, may not work well with unsupported OSes, but helps reduce screen tearing<br/><br/>
-        <b>ramfb (ARM)</b> is a simple RAM framebuffer display<br/><br/>
-        <b>virtio-gpu-gl-device (Arm)</b> enables 3D acceleration via VirGL, pretty optimized for Arm guests, may not work well with unsupported OSes, but helps reduce screen tearing<br/><br/>
-        <b>cirrus-vga (PowerPC)</b> is Cirrus VGA for PowerPC guests<br/><br/>
-        <b>tcx, cg3 (SPARC)</b> are the built-in SPARC framebuffers<br/><br/>
-        <b>nographic</b> disables display output entirely, uses serial console only, useful for headless runs
+        <b>ramfb</b> is a simple RAM framebuffer display (default for UEFI)<br/><br/>
+        <b>virtio-gpu-pci</b> is the paravirtualized PCI display with EDID mode selection
     ]]></string>
-
 
     <!-- Audio section -->
     <string name="section_audio">Audio</string>
@@ -317,18 +300,14 @@
     <string name="pref_category_virtual_keys">Virtual Keys</string>
     <string name="pref_category_disk">Disk</string>
 
-
     <!-- Storage and Serial Management -->
     <string name="hard_disk_label">Hard Disk</string>
     <string name="floppy_label">Floppy</string>
     <string name="confirm_delete_device">Are you sure you want to remove this drive?</string>
-    <string name="add_storage_device">Add Drives</string>
-    <string name="edit_storage_device">Edit Drive</string>
     <string name="device_type">Drive Type</string>
     <string name="storage_interface">Interface</string>
     <string name="browse_file">Browse File</string>
     <string name="create_new_disk">Create New Disk</string>
-    <string name="no_storage_devices">No drives attached</string>
     <string name="read_only">Read-only</string>
     <string name="drive_limit_reached">You can\'t create more than %d for this drive type</string>
 
@@ -400,4 +379,11 @@
     <string name="jitBufferLabel">JIT Buffer</string>
     <string name="extra_params_label">Extra Params</string>
     <string name="extra_params_hint">-m 6G -smp 4</string>
+    <string name="hard_disk_a_label">Hard Disk A</string>
+    <string name="hard_disk_b_label">Hard Disk B</string>
+    <string name="section_removable">Removable</string>
+    <string name="summary_hda">HDA</string>
+    <string name="summary_hdb">HDB</string>
+    <string name="summary_usb">USB</string>
+    <string name="drive_interface_label">Drive Interface</string>
 </resources>

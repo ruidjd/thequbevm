@@ -138,7 +138,10 @@ int vm_args_parse(int argc, char **argv, VmVmConfig *cfg, char *err, size_t errl
         } else if (!strcmp(name, "-nic")) {
             if (!strcmp(val, "none")) cfg->no_net = 1;
             else if (!strcmp(val, "user")) cfg->no_net = 0;
-            else FAIL("Unsupported -nic option: %s (use none or user)", val);
+            else if (!strncmp(val, "user,", 5)) {
+                cfg->no_net = 0;
+                cfg->hostfwd = val + 5;
+            } else FAIL("Unsupported -nic option: %s (use none or user)", val);
         } else {
             Opt o;
             if (split(val, &o)) FAIL("Cannot parse the value of %s", name);

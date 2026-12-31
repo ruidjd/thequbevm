@@ -12,3 +12,11 @@ int vm_net_attach(VmMachine *m, VmVirtioNet *n) {
 
 void vm_net_poll(void) {
 }
+
+void vm_net_set_base_dir(const char *dir) {
+    (void)dir;
+}
+
+void vm_net_set_hostfwd(const char *rules) {
+    (void)rules;
+}

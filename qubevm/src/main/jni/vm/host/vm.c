@@ -172,6 +172,7 @@ int vm_vm_create(const VmVmConfig *c, char *err, size_t errlen) {
     vm_virt_reset_cpu(&board);
 
     if (board.net && !c->no_net) {
+        vm_net_set_hostfwd(c->hostfwd);
         if (vm_net_attach(&m, board.net) == 0) net_on = 1;
         else fprintf(stderr, "vm: user-mode SLIRP networking unavailable\n");
     }

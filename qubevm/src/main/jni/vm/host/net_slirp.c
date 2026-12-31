@@ -1,4 +1,6 @@
 // User-mode NAT backend for virtio-net via libslirp
+#define _POSIX_C_SOURCE 200809L
+
 #include "net_slirp.h"
 
 #include <arpa/inet.h>
@@ -14,7 +16,104 @@
 #define MAX_TIMERS 8
 
 // Android's libslirp patch reads <qube_base_dir>/etc/resolv.conf
-const char *qube_base_dir = "/data/local/tmp";
+static char g_base_dir[512] = "/data/local/tmp";
+const char *qube_base_dir = g_base_dir;
+
+void vm_net_set_base_dir(const char *dir) {
+    if (!dir || !dir[0]) return;
+    size_t len = strlen(dir);
+    while (len > 1 && dir[len - 1] == '/') len--;
+    if (len >= sizeof(g_base_dir)) len = sizeof(g_base_dir) - 1;
+    memcpy(g_base_dir, dir, len);
+    g_base_dir[len] = '\0';
+}
+
+static char g_hostfwd[1024] = {0};
+
+void vm_net_set_hostfwd(const char *rules) {
+    g_hostfwd[0] = '\0';
+    if (!rules || !rules[0]) return;
+    size_t len = strlen(rules);
+    if (len >= sizeof(g_hostfwd)) len = sizeof(g_hostfwd) - 1;
+    memcpy(g_hostfwd, rules, len);
+    g_hostfwd[len] = '\0';
+}
+
+static int parse_addr_port(const char *spec, struct in_addr *addr,
+                           const char *default_ip, int *port_out) {
+    const char *colon = strrchr(spec, ':');
+    if (!colon) return -1;
+    size_t ip_len = (size_t)(colon - spec);
+    if (ip_len == 0) {
+        inet_pton(AF_INET, default_ip, addr);
+    } else {
+        char ip[64];
+        if (ip_len >= sizeof(ip)) return -1;
+        memcpy(ip, spec, ip_len);
+        ip[ip_len] = '\0';
+        if (inet_pton(AF_INET, ip, addr) != 1) return -1;
+    }
+    char *end = NULL;
+    long port = strtol(colon + 1, &end, 10);
+    if (end == colon + 1 || *end != '\0' || port < 1 || port > 65535) return -1;
+    *port_out = (int)port;
+    return 0;
+}
+
+static void apply_hostfwd_rules(Slirp *slirp, const char *rules) {
+    if (!rules || !rules[0]) return;
+    char buf[1024];
+    size_t len = strlen(rules);
+    if (len >= sizeof(buf)) len = sizeof(buf) - 1;
+    memcpy(buf, rules, len);
+    buf[len] = '\0';
+
+    char *p = buf;
+    while (*p) {
+        while (*p == ',' || *p == ';' || *p == ' ' || *p == '\t') p++;
+        if (!*p) break;
+        char *start = p;
+        while (*p && *p != ',' && *p != ';' && *p != ' ' && *p != '\t') p++;
+        if (*p) *p++ = '\0';
+
+        if (!strncmp(start, "hostfwd=", 8)) start += 8;
+        int is_udp = 0;
+        if (!strncmp(start, "tcp:", 4)) {
+            is_udp = 0;
+            start += 4;
+        } else if (!strncmp(start, "udp:", 4)) {
+            is_udp = 1;
+            start += 4;
+        } else {
+            fprintf(stderr, "vm-net: ignoring hostfwd rule without tcp:/udp: prefix: %s\n", start);
+            continue;
+        }
+
+        char *dash = strchr(start, '-');
+        if (!dash) {
+            fprintf(stderr, "vm-net: invalid hostfwd rule (missing '-'): %s\n", start);
+            continue;
+        }
+        *dash = '\0';
+        const char *host_spec = start;
+        const char *guest_spec = dash + 1;
+
+        struct in_addr host_addr, guest_addr;
+        int host_port = 0, guest_port = 0;
+        if (parse_addr_port(host_spec, &host_addr, "0.0.0.0", &host_port) != 0
+                || parse_addr_port(guest_spec, &guest_addr, "10.0.2.15", &guest_port) != 0) {
+            fprintf(stderr, "vm-net: invalid hostfwd address/port: %s-%s\n", host_spec, guest_spec);
+            continue;
+        }
+        if (slirp_add_hostfwd(slirp, is_udp, host_addr, host_port, guest_addr, guest_port) != 0) {
+            fprintf(stderr, "vm-net: slirp_add_hostfwd failed for %s:%d -> %d\n",
+                    is_udp ? "udp" : "tcp", host_port, guest_port);
+        } else {
+            fprintf(stderr, "vm-net: hostfwd %s:%d -> guest:%d\n",
+                    is_udp ? "udp" : "tcp", host_port, guest_port);
+        }
+    }
+}
 
 uint64_t vm_net_tx_frames = 0;
 uint64_t vm_net_rx_frames = 0;
@@ -182,6 +281,7 @@ int vm_net_attach(VmMachine *m, VmVirtioNet *n) {
         g_net = NULL;
         return -1;
     }
+    apply_hostfwd_rules(g_slirp, g_hostfwd);
     n->opaque = NULL;
     n->transmit = on_guest_tx;
     return 0;

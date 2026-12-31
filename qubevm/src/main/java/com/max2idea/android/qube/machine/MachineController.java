@@ -129,24 +129,17 @@ public class MachineController {
         return QubeApplication.getMachineDir() + machineExecutor.getMachine().getName();
     }
 
-    // Ask the engine to swap media, then persist updated path on matching StorageDeviceConfig
-    public boolean changeRemovableStorageDevice(StorageDeviceConfig dev, String value) {
-        if (dev == null) {
+    // Ask the engine to swap media, then persist the updated path on the fixed slot
+    public boolean changeRemovableDevice(MachineProperty drive, String value) {
+        if (drive == null) {
             return false;
         }
         boolean res = true;
         if (isRunning()) {
-            res = getMachineExecutor().changeRemovableStorageDevice(dev, value);
+            res = getMachineExecutor().changeRemovableDevice(drive, value);
         }
-        if (res) {
-            ArrayList<StorageDeviceConfig> list = getMachine().getStorageDevices();
-            for (int i = 0; i < list.size(); i++) {
-                if (dev.getId().equals(list.get(i).getId())) {
-                    list.get(i).setPath(value);
-                    break;
-                }
-            }
-            getMachine().setStorageDevices(list);
+        if (res && drive == MachineProperty.USB) {
+            getMachine().setUsbImagePath(value);
         }
         return res;
     }

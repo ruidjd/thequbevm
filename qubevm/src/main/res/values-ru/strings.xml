@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="app_name">QubeVM</string>
-    <string name="app_short_name">Qube</string>
+    <string name="app_name">QubeVM Native</string>
+    <string name="app_short_name">Qube Native</string>
     <string name="button_send_text">Отправить текст</string>
     <string name="center_mouse">Мышь</string>
     <string name="close">Закрыть</string>
@@ -220,8 +220,6 @@
     </string-array>
 
     <!-- Removable Storage section -->
-    <string name="floppy_a_label">Дискета A</string>
-    <string name="floppy_b_label">Дискета B</string>
     <string name="usb_label">USB-накопитель</string>
     <string name="empty">Пусто</string>
 
@@ -240,24 +238,9 @@
     <string name="virgl_requires_qge">Для 3D-ускорения используется дисплей QGE. Qube переключился на него</string>
     <string name="videoDisplayInfoTitle">Видеодисплей</string>
     <string name="videoDisplayInfoMessage"><![CDATA[
-        <b>cirrus (x86)</b> подходит для старых операционных систем 90-х годов<br/><br/>
-        <b>vmvga (x86)</b> эмулирует VMware SVGA II с 3D-ускорением, рекомендуется для Windows<br/><br/>
-        <b>vmvga (9.0c, 10, 11) (x86)</b> VMware SVGA II 3D с фиксированной версией Direct3D<br/><br/>
-        <b>ati-vga (x86, PowerPC)</b> эмулирует ATI Rage 128 Pro, рекомендуется для старых Mac OS<br/><br/>
-        <b>bochs-display (x86, PowerPC)</b> простой дисплей Bochs VBE без совместимости со старым VGA<br/><br/>
-        <b>isa-cirrus-vga (x86)</b> Cirrus VGA на шине ISA, для очень старых систем<br/><br/>
-        <b>virtio (x86)</b> является паравиртуализированным GPU без 3D-ускорения<br/><br/>
-        <b>virtio-gpu-pci (x86, ARM, PowerPC)</b> аналогичен virtio, но с эмуляцией PCI<br/><br/>
-        <b>virtio-gpu-gl-pci (x86, ARM, PowerPC)</b> включает 3D-ускорение через VirGL, но с эмуляцией PCI, может плохо работать с неподдерживаемыми ОС, но помогает уменьшить разрывы изображения<br/><br/>
-        <b>virtio-vga (x86, PowerPC)</b> паравиртуализированный GPU с совместимостью VGA<br/><br/>
-        <b>virtio-vga-gl (x86, PowerPC)</b> включает 3D-ускорение через VirGL, может плохо работать с неподдерживаемыми ОС, но помогает уменьшить разрывы изображения<br/><br/>
-        <b>ramfb (ARM)</b> простой RAM-фреймбуфер<br/><br/>
-        <b>virtio-gpu-gl-device (Arm)</b> включает 3D-ускорение через VirGL, оптимизирован для Arm-гостей, может плохо работать с неподдерживаемыми ОС, но помогает уменьшить разрывы изображения<br/><br/>
-        <b>cirrus-vga (PowerPC)</b> Cirrus VGA для PowerPC-гостей<br/><br/>
-        <b>tcx, cg3 (SPARC)</b> встроенные фреймбуферы SPARC<br/><br/>
-        <b>nographic</b> полностью отключает вывод VGA, использует только последовательную консоль, полезно для работы без дисплея
+        <b>ramfb</b> простой RAM-фреймбуфер (по умолчанию для UEFI)<br/><br/>
+        <b>virtio-gpu-pci</b> паравиртуализированный PCI-дисплей с поддержкой EDID
     ]]></string>
-
 
     <!-- Audio section -->
     <string name="section_audio">Аудио</string>
@@ -319,13 +302,10 @@
     <string name="hard_disk_label">Жёсткий диск</string>
     <string name="floppy_label">Дискета</string>
     <string name="confirm_delete_device">Вы действительно хотите удалить это устройство?</string>
-    <string name="add_storage_device">Добавить устройство хранения</string>
-    <string name="edit_storage_device">Изменить устройство хранения</string>
     <string name="device_type">Тип устройства</string>
     <string name="storage_interface">Интерфейс</string>
     <string name="browse_file">Выбрать файл</string>
     <string name="create_new_disk">Создать новый диск</string>
-    <string name="no_storage_devices">Нет подключённых устройств хранения</string>
     <string name="read_only">Только для чтения</string>
     <string name="drive_limit_reached">Нельзя создать больше %d устройств этого типа</string>
 
@@ -397,4 +377,11 @@
     <string name="jitBufferLabel">Буфер JIT</string>
     <string name="extra_params_label">Доп. Параметры</string>
     <string name="extra_params_hint">-m 6G -smp 4</string>
+    <string name="hard_disk_a_label">Жёсткий диск A</string>
+    <string name="hard_disk_b_label">Жёсткий диск B</string>
+    <string name="section_removable">Съёмные носители</string>
+    <string name="summary_hda">HDA</string>
+    <string name="summary_hdb">HDB</string>
+    <string name="summary_usb">USB</string>
+    <string name="drive_interface_label">Интерфейс диска</string>
 </resources>

@@ -19,6 +19,7 @@ typedef struct VmVmConfig {
     size_t jit_bytes;
     void *prealloc_ram;       // Optional pre-allocated guest RAM
     int no_net;
+    const char *hostfwd;      // optional user-mode hostfwd rules
     int enable_sound;
     int enable_virtual_display; // Attach VirtIO GPU, ramfb still stays for UEFI
     int log;

@@ -82,8 +82,20 @@ public final class Dispatcher implements ViewListener {
             case MACHINETYPE:
                 machine.setMachineType(convertString(property, value));
                 break;
-            case STORAGE_DEVICES:
-                machine.setStorageDevicesJson(convertString(property, value));
+            case HDA:
+                machine.setHdaImagePath(convertStringOrNull(property, value));
+                break;
+            case HDB:
+                machine.setHdbImagePath(convertStringOrNull(property, value));
+                break;
+            case HDA_INTERFACE:
+                machine.setHdaInterface(convertStringOrNull(property, value));
+                break;
+            case HDB_INTERFACE:
+                machine.setHdbInterface(convertStringOrNull(property, value));
+                break;
+            case USB:
+                machine.setUsbImagePath(convertStringOrNull(property, value));
                 break;
             default:
                 throw new RuntimeException("Unmapped UI field: " + property);
@@ -155,6 +167,13 @@ public final class Dispatcher implements ViewListener {
 
     private Machine getMachine() {
         return MachineController.getInstance().getMachine();
+    }
+
+    private String convertStringOrNull(MachineProperty property, Object value) {
+        if (value == null || value instanceof String) {
+            return (String) value;
+        }
+        throw new RuntimeException("Unknown property value: " + value + " for: " + property);
     }
 
     private String convertString(MachineProperty property, Object value) {

@@ -94,7 +94,6 @@ public class Config {
     public static final boolean debug = false;
     public static final boolean debugStrictMode = false;
     // Show debug variants for vmvga cards
-    public static final boolean VMVGA_DEBUG = false;
 
     public static final int EXIT_SUCCESS = 1;
     public static final int EXIT_UNKNOWN = 2;
@@ -110,10 +109,6 @@ public class Config {
 
     public static final int JIT_BUFFER_STEP = 64;
     public static final int JIT_BUFFER_MAX = 2048;
-
-    public enum Arch {
-        aarch64_windows
-    }
 
     public static String storagedir = null;
     //set to true if you need to debug native library loading
@@ -169,7 +164,7 @@ public class Config {
     public static final String LOG_DEBUG = "#B1FFD7";
     // Summary log configs
     public static final String LOG_TAG = "qube_logutils.h";
-    public static final String[] LOG_IGNORE = {"VMVGA-", "warning:"};
+    public static final String[] LOG_IGNORE = {"warning:"};
 
     // Internal names for code calls
     public static final String DEFAULT = "Default";

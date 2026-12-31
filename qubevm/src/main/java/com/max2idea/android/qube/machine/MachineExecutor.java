@@ -27,6 +27,6 @@ public abstract class MachineExecutor {
 
     abstract protected void stopvm(final int restart);
 
-    public abstract boolean changeRemovableStorageDevice(StorageDeviceConfig dev, String diskValue);
+    public abstract boolean changeRemovableDevice(MachineProperty drive, String diskValue);
 
 }

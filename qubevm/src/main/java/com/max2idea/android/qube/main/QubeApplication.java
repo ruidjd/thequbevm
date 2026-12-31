@@ -24,7 +24,6 @@ import java.io.File;
 
 public class QubeApplication extends Application {
     private static final String TAG = "QubeApplication";
-    public static Config.Arch arch = Machine.DefaultArchType;
     private static Context instance;
     private static String qubeVersionString;
     private static int qubeVersion;
@@ -112,7 +111,7 @@ public class QubeApplication extends Application {
         if (intent == null) {
             return;
         }
-        applyArchQuirks();
+        applyDefaults();
         if (!Config.loadNativeLibsEarly && Config.loadNativeLibsMainThread) {
             setupNativeLibs();
         }
@@ -133,7 +132,7 @@ public class QubeApplication extends Application {
         libLoaded = true;
     }
 
-    public static void applyArchQuirks() {
+    public static void applyDefaults() {
         Config.enableQGESound = true;
         Config.enableEmulatedFloppy = false;
     }

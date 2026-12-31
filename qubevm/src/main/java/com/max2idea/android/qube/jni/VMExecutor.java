@@ -19,14 +19,14 @@ import android.view.Gravity;
 import com.qube.emu.lib.BuildConfig;
 import com.qube.emu.lib.R;
 import com.max2idea.android.qube.files.FileUtils;
-import com.max2idea.android.qube.machine.GraphicsCapabilities;
 import com.max2idea.android.qube.machine.Machine;
 import com.max2idea.android.qube.machine.MachineController;
 import com.max2idea.android.qube.machine.MachineService;
 import com.max2idea.android.qube.machine.MachineExecutor;
-import com.max2idea.android.qube.machine.StorageDeviceConfig;
+import com.max2idea.android.qube.machine.MachineProperty;
 import com.max2idea.android.qube.main.Config;
 import com.max2idea.android.qube.main.QubeApplication;
+import com.max2idea.android.qube.toast.ToastUtils;
 import com.max2idea.android.qube.main.QubeSettingsManager;
 
 
@@ -60,6 +60,7 @@ public class VMExecutor extends MachineExecutor {
     }
 
     /** Takes QEMU-style arguments, returns null on success or the error message */
+    public static native void nativeSetBaseDir(String path);
     public static native String nativeCreate(String[] args);
 
     public static native void nativeStart();
@@ -190,38 +191,53 @@ public class VMExecutor extends MachineExecutor {
         }
     }
 
-    // the engine decides what each type and interface means
+    // fixed slots match the vm engine limits: two pci disks plus removable usb
     private void addStorageOptions(ArrayList<String> params, Machine m) {
-        ArrayList<StorageDeviceConfig> devs = m.getStorageDevices();
         int disks = 0;
-        if (devs != null) {
-            for (StorageDeviceConfig dev : devs) {
-                if (dev == null || dev.getPath() == null || dev.getPath().trim().isEmpty()) continue;
-                String path = getDriveFilePath(dev.getPath());
-                if (path == null || path.trim().isEmpty()) path = dev.getPath();
-                String id = "hd" + disks;
-                params.add("-drive");
-                String media = dev.getDeviceType();
-                boolean readOnly = dev.isReadOnly();
-                // mount .iso images on usb as optical media so uefi and installers can boot them
-                if (StorageDeviceConfig.TYPE_USB.equals(media) && path.toLowerCase().endsWith(".iso")) {
-                    media = "cdrom";
-                    readOnly = true;
-                }
-                params.add("if=none,id=" + id + ",media=" + media + ",readonly=" + readOnly + ",file=" + escape(path));
-                String iface = dev.getInterfaceType();
-                // usb drives keep an empty interfaceType in the UI, pass usb explicitly
-                if (StorageDeviceConfig.TYPE_USB.equals(dev.getDeviceType())) {
-                    iface = StorageDeviceConfig.IFACE_USB;
-                }
-                params.add("-device");
-                params.add(iface + ",drive=" + id);
-                disks++;
+        disks += addFixedDisk(params, m.getHdaImagePath(), m.getHdaInterface(), "hd" + disks);
+        disks += addFixedDisk(params, m.getHdbImagePath(), m.getHdbInterface(), "hd" + disks);
+
+        String usbPath = m.getUsbImagePath();
+        if (usbPath != null && !usbPath.trim().isEmpty()) {
+            String path = getDriveFilePath(usbPath);
+            if (path == null || path.trim().isEmpty()) {
+                path = usbPath;
             }
+            String id = "hd" + disks;
+            String media = "usb";
+            boolean readOnly = false;
+            // mount .iso images on usb as optical media so uefi and installers can boot them
+            if (path.toLowerCase().endsWith(".iso")) {
+                media = "cdrom";
+                readOnly = true;
+            }
+            params.add("-drive");
+            params.add("if=none,id=" + id + ",media=" + media + ",readonly=" + readOnly + ",file=" + escape(path));
+            params.add("-device");
+            params.add("usb,drive=" + id);
+            disks++;
         }
         if (disks == 0) {
             Log.w(TAG, "No disk image configured for VM, booting without a disk");
         }
+    }
+
+    private int addFixedDisk(ArrayList<String> params, String rawPath, String iface, String id) {
+        if (rawPath == null || rawPath.trim().isEmpty()) {
+            return 0;
+        }
+        String path = getDriveFilePath(rawPath);
+        if (path == null || path.trim().isEmpty()) {
+            path = rawPath;
+        }
+        if (iface == null || iface.trim().isEmpty()) {
+            iface = "nvme";
+        }
+        params.add("-drive");
+        params.add("if=none,id=" + id + ",media=disk,readonly=false,file=" + escape(path));
+        params.add("-device");
+        params.add(iface + ",drive=" + id);
+        return 1;
     }
 
     private void addDeviceOptions(ArrayList<String> params, Machine m) {
@@ -239,7 +255,16 @@ public class VMExecutor extends MachineExecutor {
             params.add(m.getMouse());
         }
         params.add("-nic");
-        params.add("none");
+        if (m.getNetwork() != null && !m.getNetwork().equalsIgnoreCase(Config.NONE)) {
+            String nicOpt = "user";
+            String hostFwd = m.getHostFwd();
+            if (hostFwd != null && !hostFwd.trim().isEmpty()) {
+                nicOpt += ",hostfwd=" + hostFwd.trim();
+            }
+            params.add(nicOpt);
+        } else {
+            params.add("none");
+        }
     }
 
     // Split on spaces, single or double quotes keep a path with spaces together
@@ -256,6 +281,7 @@ public class VMExecutor extends MachineExecutor {
         String[] params = prepareParams();
         printParams(params);
         load();
+        nativeSetBaseDir(QubeApplication.getBasefileDir());
         String error = nativeCreate(params);
         if (error != null) {
             throw new IllegalStateException("VM create failed: " + error);
@@ -272,6 +298,7 @@ public class VMExecutor extends MachineExecutor {
             return startVm();
         } catch (Exception ex) {
             Log.e(TAG, "VM start failed", ex);
+            ToastUtils.toastLong(QubeApplication.getInstance(), ex.getMessage());
             return null;
         } catch (Error err) {
             Log.e(TAG, "VM start crashed", err);
@@ -299,10 +326,9 @@ public class VMExecutor extends MachineExecutor {
         }).start();
     }
 
-    // Eject or swap media on a StorageDeviceConfig drive
     @Override
-    public boolean changeRemovableStorageDevice(final StorageDeviceConfig dev, final String imagePath) {
-        // Media change is not supported on the VM engine
+    public boolean changeRemovableDevice(final MachineProperty drive, final String imagePath) {
+        // Media change isn't supported on the vm engine
         return false;
     }
 

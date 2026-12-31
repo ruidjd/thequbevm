@@ -5,11 +5,8 @@ Copyright (C) Rhn 2026
 package com.max2idea.android.qube.machine;
 
 import com.max2idea.android.qube.main.Config;
-import com.max2idea.android.qube.main.QubeApplication;
 
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -17,12 +14,10 @@ import java.util.Set;
  */
 public class Machine {
     private static String TAG = "Machine";
-    public static final Config.Arch DefaultArchType = Config.Arch.aarch64_windows;
     private final Set<ChangeListener> changeListeners = new HashSet<>();
 
     private String name;
     // System / Board
-    private String arch;
     private String extraParams;
     private int jitBuffer = 0; // JIT buffer in MB, 0 uses the engine default
     private String machineType;
@@ -35,8 +30,12 @@ public class Machine {
     private String mouse = "ps2";
     // Storage
     private String defaultDiskCache = "default";
-    private String defaultInterfaceType = "ide";
-    private String storageDevicesJson;
+    private String defaultInterfaceType = "nvme";
+    private String hdaImagePath;
+    private String hdbImagePath;
+    private String hdaInterface = "nvme";
+    private String hdbInterface = "nvme";
+    private String usbImagePath;
     // Default Settings
     private String biosCode;
     private String biosVars;
@@ -87,21 +86,6 @@ public class Machine {
             this.jitBuffer = jitBuffer;
             notifyChanged(MachineProperty.JIT_BUFFER, jitBuffer);
         }
-    }
-
-    public String getArch() {
-        return arch;
-    }
-
-    public void setArch(String arch) {
-        if (this.arch == null || !this.arch.equals(arch)) {
-            this.arch = arch;
-            notifyChanged(MachineProperty.ARCH, arch);
-        }
-    }
-
-    public void setArch(Config.Arch arch) {
-        setArch(arch.name());
     }
 
     public String getMachineType() {
@@ -265,33 +249,74 @@ public class Machine {
         return defaultDiskCache;
     }
 
-    public String getStorageDevicesJson() {
-        return storageDevicesJson;
+    public String getHdaImagePath() {
+        return hdaImagePath;
     }
 
-    public void setStorageDevicesJson(String storageDevicesJson) {
-        if ((this.storageDevicesJson == null && storageDevicesJson != null)
-                || (this.storageDevicesJson != null && !this.storageDevicesJson.equals(storageDevicesJson))) {
-            this.storageDevicesJson = storageDevicesJson;
-            notifyChanged(MachineProperty.STORAGE_DEVICES, storageDevicesJson);
+    public void setHdaImagePath(String hdaImagePath) {
+        if ((this.hdaImagePath == null && hdaImagePath != null)
+                || (this.hdaImagePath != null && !this.hdaImagePath.equals(hdaImagePath))) {
+            this.hdaImagePath = hdaImagePath;
+            notifyChanged(MachineProperty.HDA, hdaImagePath);
         }
     }
 
-    public ArrayList<StorageDeviceConfig> getStorageDevices() {
-        return StorageDeviceConfig.fromJsonList(storageDevicesJson);
+    public String getHdbImagePath() {
+        return hdbImagePath;
     }
 
-    public void setStorageDevices(List<StorageDeviceConfig> devices) {
-        setStorageDevicesJson(StorageDeviceConfig.toJsonList(devices));
+    public void setHdbImagePath(String hdbImagePath) {
+        if ((this.hdbImagePath == null && hdbImagePath != null)
+                || (this.hdbImagePath != null && !this.hdbImagePath.equals(hdbImagePath))) {
+            this.hdbImagePath = hdbImagePath;
+            notifyChanged(MachineProperty.HDB, hdbImagePath);
+        }
+    }
+
+    public String getHdaInterface() {
+        if (hdaInterface == null || hdaInterface.isEmpty()) {
+            return "nvme";
+        }
+        return hdaInterface;
+    }
+
+    public void setHdaInterface(String hdaInterface) {
+        if ((this.hdaInterface == null && hdaInterface != null)
+                || (this.hdaInterface != null && !this.hdaInterface.equals(hdaInterface))) {
+            this.hdaInterface = hdaInterface;
+            notifyChanged(MachineProperty.HDA_INTERFACE, hdaInterface);
+        }
+    }
+
+    public String getHdbInterface() {
+        if (hdbInterface == null || hdbInterface.isEmpty()) {
+            return "nvme";
+        }
+        return hdbInterface;
+    }
+
+    public void setHdbInterface(String hdbInterface) {
+        if ((this.hdbInterface == null && hdbInterface != null)
+                || (this.hdbInterface != null && !this.hdbInterface.equals(hdbInterface))) {
+            this.hdbInterface = hdbInterface;
+            notifyChanged(MachineProperty.HDB_INTERFACE, hdbInterface);
+        }
+    }
+
+    public String getUsbImagePath() {
+        return usbImagePath;
+    }
+
+    public void setUsbImagePath(String usbImagePath) {
+        if ((this.usbImagePath == null && usbImagePath != null)
+                || (this.usbImagePath != null && !this.usbImagePath.equals(usbImagePath))) {
+            this.usbImagePath = usbImagePath;
+            notifyChanged(MachineProperty.USB, usbImagePath);
+        }
     }
 
     public boolean hasRemovableDevices() {
-        for (StorageDeviceConfig dev : getStorageDevices()) {
-            if (dev.isRemovable()) {
-                return true;
-            }
-        }
-        return false;
+        return usbImagePath != null && !usbImagePath.isEmpty();
     }
 
     // nographic means headless, so no display, no QGE
@@ -300,17 +325,16 @@ public class Machine {
     }
 
     void setDefaults() {
-        resetBoardDefaultsForArchChange();
+        resetBoardDefaults();
     }
 
-    public void resetBoardDefaultsForArchChange() {
-        setArch(QubeApplication.arch);
+    public void resetBoardDefaults() {
         setMachineType("virt");
         setCpu("cortex-a76");
         setVga("ramfb");
         setMouse("usb-tablet");
         // Overriding interfaces because we change that in setDefaults
-        setDefaultInterfaceType(StorageDeviceConfig.IFACE_NVME);
+        setDefaultInterfaceType("nvme");
     }
 
     public String getSoundCard() {

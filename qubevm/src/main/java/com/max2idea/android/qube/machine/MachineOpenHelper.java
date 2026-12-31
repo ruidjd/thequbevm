@@ -42,7 +42,6 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
             new ColumnDef(MachineProperty.MACHINE_NAME, "TEXT"),
             new ColumnDef(MachineProperty.STATUS, "TEXT"),
             new ColumnDef(MachineProperty.LAST_UPDATED, "DATE"),
-            new ColumnDef(MachineProperty.ARCH, "TEXT"),
             new ColumnDef(MachineProperty.MACHINETYPE, "TEXT"),
             new ColumnDef(MachineProperty.CPU, "TEXT"),
             new ColumnDef(MachineProperty.CPUNUM, "INTEGER"),
@@ -70,7 +69,11 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
             new ColumnDef(MachineProperty.BIOS_VARS, "TEXT"),
             new ColumnDef(MachineProperty.VK_DRIVER, "TEXT"),
             new ColumnDef(MachineProperty.JIT_BUFFER, "INTEGER"),
-            new ColumnDef(MachineProperty.STORAGE_DEVICES, "TEXT"),
+            new ColumnDef(MachineProperty.HDA, "TEXT"),
+            new ColumnDef(MachineProperty.HDB, "TEXT"),
+            new ColumnDef(MachineProperty.HDA_INTERFACE, "TEXT"),
+            new ColumnDef(MachineProperty.HDB_INTERFACE, "TEXT"),
+            new ColumnDef(MachineProperty.USB, "TEXT"),
             new ColumnDef(MachineProperty.EXTRA_PARAMS, "TEXT")
     };
 
@@ -234,7 +237,6 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
         stateValues.put(MachineProperty.DISABLE_FD_BOOT_CHK.name(), machine.getDisableFdBootChk());
         stateValues.put(MachineProperty.SOUNDCARD.name(), machine.getSoundCard());
         stateValues.put(MachineProperty.MACHINETYPE.name(), machine.getMachineType());
-        stateValues.put(MachineProperty.ARCH.name(), machine.getArch());
         stateValues.put(MachineProperty.HOSTFWD.name(), machine.getHostFwd());
         stateValues.put(MachineProperty.GUESTFWD.name(), machine.getGuestFwd());
         stateValues.put(MachineProperty.MOUSE.name(), machine.getMouse());
@@ -242,7 +244,11 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
         stateValues.put(MachineProperty.BIOS_CODE.name(), machine.getBiosCode());
         stateValues.put(MachineProperty.BIOS_VARS.name(), machine.getBiosVars());
         stateValues.put(MachineProperty.DNS.name(), machine.getDns());
-        stateValues.put(MachineProperty.STORAGE_DEVICES.name(), machine.getStorageDevicesJson());
+        stateValues.put(MachineProperty.HDA.name(), machine.getHdaImagePath());
+        stateValues.put(MachineProperty.HDB.name(), machine.getHdbImagePath());
+        stateValues.put(MachineProperty.HDA_INTERFACE.name(), machine.getHdaInterface());
+        stateValues.put(MachineProperty.HDB_INTERFACE.name(), machine.getHdbInterface());
+        stateValues.put(MachineProperty.USB.name(), machine.getUsbImagePath());
 
         @SuppressLint("SimpleDateFormat")
         SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
@@ -340,7 +346,6 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
             myMachine.setCpuNum(getIntCol(cur, MachineProperty.CPUNUM));
             myMachine.setMachineType(getStringCol(cur, MachineProperty.MACHINETYPE));
             myMachine.setDisableFdBootChk(getIntCol(cur, MachineProperty.DISABLE_FD_BOOT_CHK));
-            myMachine.setArch(getStringCol(cur, MachineProperty.ARCH));
 
             myMachine.setHostFwd(getStringCol(cur, MachineProperty.HOSTFWD));
             myMachine.setGuestFwd(getStringCol(cur, MachineProperty.GUESTFWD));
@@ -349,7 +354,11 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
             myMachine.setBiosCode(getStringCol(cur, MachineProperty.BIOS_CODE));
             myMachine.setBiosVars(getStringCol(cur, MachineProperty.BIOS_VARS));
             myMachine.setDns(getStringCol(cur, MachineProperty.DNS));
-            myMachine.setStorageDevicesJson(getStringCol(cur, MachineProperty.STORAGE_DEVICES));
+            myMachine.setHdaImagePath(getStringCol(cur, MachineProperty.HDA));
+            myMachine.setHdbImagePath(getStringCol(cur, MachineProperty.HDB));
+            myMachine.setHdaInterface(getStringCol(cur, MachineProperty.HDA_INTERFACE));
+            myMachine.setHdbInterface(getStringCol(cur, MachineProperty.HDB_INTERFACE));
+            myMachine.setUsbImagePath(getStringCol(cur, MachineProperty.USB));
         }
         cur.close();
 

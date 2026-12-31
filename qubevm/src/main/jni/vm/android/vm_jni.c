@@ -9,6 +9,7 @@
 
 #include "args.h"
 #include "fb_display.h"
+#include "net_slirp.h"
 #include "vm.h"
 
 #undef LOGI
@@ -54,6 +55,17 @@ static int copy_args(JNIEnv *env, jobjectArray args) {
         if (!g_argv[g_argc]) return -1;
     }
     return 0;
+}
+
+JNIEXPORT void JNICALL
+Java_com_max2idea_android_qube_jni_VMExecutor_nativeSetBaseDir(
+        JNIEnv *env, jclass clazz, jstring path) {
+    (void)clazz;
+    if (!path) return;
+    const char *utf = (*env)->GetStringUTFChars(env, path, NULL);
+    if (!utf) return;
+    vm_net_set_base_dir(utf);
+    (*env)->ReleaseStringUTFChars(env, path, utf);
 }
 
 // Returns null on success, otherwise the error message

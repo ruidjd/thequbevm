@@ -1,102 +1,133 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/storagesectionl"
     android:layout_width="fill_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="4dp"
+    android:background="@drawable/border"
+    android:layout_marginBottom="6dp"
+    android:padding="15dp"
+    android:gravity="center|center_vertical"
+    android:orientation="vertical"
     tools:showIn="@layout/qube_main">
 
     <LinearLayout
+        android:id="@+id/storageheaderl"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center|center_vertical"
-        android:orientation="vertical">
-
-        <LinearLayout
-            android:id="@+id/storageheaderl"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
+        android:layout_height="match_parent"
         android:gravity="center_vertical"
         android:padding="15dp">
 
-            <ImageView
-                android:layout_width="40dp"
+        <ImageView
+            android:layout_width="40dp"
             android:layout_height="40dp"
             android:layout_gravity="center_vertical"
             android:padding="8dp"
-                android:src="@drawable/hard_drive_24px" />
+            android:src="@drawable/hard_drive_24px" />
 
-            <TextView
-                android:id="@+id/storagesectionStr"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center|center_vertical"
-                android:gravity="center|center_vertical"
-                android:padding="10dp"
-                android:text="@string/section_disks"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+        <TextView
+            android:id="@+id/storagesectionStr"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:gravity="center_horizontal"
+            android:padding="10dp"
+            android:text="@string/section_disks"
+            android:textSize="20sp"
+            android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/storagesectionsummaryStr"
-                android:layout_width="0dp"
-            android:layout_weight="1"
-            android:layout_gravity="center_vertical"
-                android:layout_height="wrap_content"
-                android:gravity="right"
-                android:maxLines="5"
-                android:minLines="2"
-                android:padding="10dp"
-                android:text=""
-                android:textSize="12sp" />
-        <ImageView
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:layout_gravity="center_vertical"
-            android:layout_marginStart="6dp"
-            android:padding="4dp"
-            android:src="@drawable/keyboard_arrow_down_24px"
-            android:tag="m3_chevron" />
-    </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/storagesectionDetails"
-            android:layout_width="fill_parent"
+        <TextView
+            android:id="@+id/storagesectionsummaryStr"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_gravity="center_vertical"
-            android:orientation="vertical"
-            android:paddingStart="25dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="25dp"
-        android:paddingBottom="25dp">
+            android:layout_weight="1"
+            android:gravity="right"
+            android:maxLines="5"
+            android:minLines="2"
+            android:padding="10dp"
+            android:text=""
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/storagesectionDetails"
+        android:layout_width="fill_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
+        android:orientation="vertical"
+        android:padding="10dp">
+
+        <LinearLayout
+            android:id="@+id/hdaimgl"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="5dp">
+
+            <ImageView
+                android:id="@+id/hdaoptions"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_gravity="center_vertical"
+                android:padding="8dp"
+                android:src="@drawable/settings_24px" />
 
             <TextView
-                android:id="@+id/storageDevicesEmptyStr"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingBottom="8dp"
-                android:text="@string/no_storage_devices"
-                android:textSize="14sp"
-                android:alpha="0.7" />
-
-            <LinearLayout
-                android:id="@+id/storageDevicesList"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnAddStorageDevice"
-                style="@style/Widget.Material3Expressive.Button.TonalButton"
+                android:id="@+id/hdaimgstr"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp"
-                android:text="@string/add_storage_device"
-                app:icon="@drawable/ic_plus" />
+                android:layout_gravity="center_vertical"
+                android:text="@string/hard_disk_a_label"
+                android:textSize="15sp" />
 
+            <Spinner
+                android:id="@+id/hdaimgval"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:layout_weight="1"
+                android:gravity="right"
+                android:singleLine="true"
+                android:text=""
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/hdbimgl"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingTop="5dp">
+
+            <ImageView
+                android:id="@+id/hdboptions"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_gravity="center_vertical"
+                android:padding="8dp"
+                android:src="@drawable/settings_24px" />
+
+            <TextView
+                android:id="@+id/hdbimgstr"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:text="@string/hard_disk_b_label"
+                android:textSize="15sp" />
+
+            <Spinner
+                android:id="@+id/hdbimgval"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:layout_weight="1"
+                android:gravity="right"
+                android:singleLine="true"
+                android:text=""
+                android:textSize="15sp" />
         </LinearLayout>
     </LinearLayout>
-</FrameLayout>
+</LinearLayout>

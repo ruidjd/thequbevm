@@ -65,6 +65,8 @@
 
                 <include layout="@layout/storage_layout" />
 
+                <include layout="@layout/removable_storage_layout" />
+
                 <include layout="@layout/bios_layout" />
 
 

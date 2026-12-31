@@ -140,8 +140,8 @@ public class QubeQGEActivity extends AppCompatActivity
     private volatile int vmHeight = 0;
     private boolean gfxLoopRunning = false;
     // Standalone VM (aarch64-windows) frame buffer
-    private ByteBuffer winVmFrameBuffer;
-    private final int[] winVmBufferWH = new int[2];
+    private ByteBuffer vmFrameBuffer;
+    private final int[] vmBufferWH = new int[2];
     private final Choreographer.FrameCallback gfxFrameCallback = new Choreographer.FrameCallback() {
         @Override
         public void doFrame(long frameTimeNanos) {
@@ -821,7 +821,7 @@ public class QubeQGEActivity extends AppCompatActivity
 
         if (frameBitmap == null || w != frameBitmap.getWidth() || h != frameBitmap.getHeight()) {
             frameBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            winVmFrameBuffer = ByteBuffer.allocateDirect(w * h * 4);
+            vmFrameBuffer = ByteBuffer.allocateDirect(w * h * 4);
             mSurface.setFrameBitmap(frameBitmap);
             vmWidth = w;
             vmHeight = h;
@@ -833,20 +833,20 @@ public class QubeQGEActivity extends AppCompatActivity
             });
         }
 
-        if (winVmFrameBuffer == null) {
+        if (vmFrameBuffer == null) {
             return;
         }
-        winVmFrameBuffer.rewind();
-        if (VMExecutor.nativeCopyFrameRGBA(winVmFrameBuffer, winVmBufferWH) != 0) {
+        vmFrameBuffer.rewind();
+        if (VMExecutor.nativeCopyFrameRGBA(vmFrameBuffer, vmBufferWH) != 0) {
             return;
         }
-        winVmFrameBuffer.rewind();
-        frameBitmap.copyPixelsFromBuffer(winVmFrameBuffer);
+        vmFrameBuffer.rewind();
+        frameBitmap.copyPixelsFromBuffer(vmFrameBuffer);
         mSurface.postInvalidate();
     }
 
     // Send the current cursor and button state to the VM usb tablet
-    private void winVmPointer(int wheel) {
+    private void vmPointer(int wheel) {
         if (vmWidth <= 0 || vmHeight <= 0) {
             return;
         }
@@ -1323,7 +1323,7 @@ public class QubeQGEActivity extends AppCompatActivity
     private void sendPointerEvent() {
         if (!machineRunning)
             return;
-        winVmPointer(0);
+        vmPointer(0);
     }
 
     public synchronized void sendRelativeMove(float dx, float dy) {
@@ -1339,7 +1339,7 @@ public class QubeQGEActivity extends AppCompatActivity
             cursorX = clamp(cursorX + dx, 0, vmWidth - 1);
             cursorY = clamp(cursorY + dy, 0, vmHeight - 1);
         }
-        winVmPointer(0);
+        vmPointer(0);
     }
 
     public synchronized void sendAbsoluteMove(float x, float y) {
@@ -1350,13 +1350,13 @@ public class QubeQGEActivity extends AppCompatActivity
             return;
         cursorX = clamp(x, 0, vmWidth - 1);
         cursorY = clamp(y, 0, vmHeight - 1);
-        winVmPointer(0);
+        vmPointer(0);
     }
 
     public synchronized void sendScroll(float amount) {
         if (!machineRunning || amount == 0)
             return;
-        winVmPointer(amount > 0 ? -1 : 1);
+        vmPointer(amount > 0 ? -1 : 1);
     }
 
     private static float clamp(float v, float min, float max) {
