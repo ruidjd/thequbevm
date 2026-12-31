@@ -65,11 +65,11 @@
 
             <ImageView
                 android:id="@+id/hdaoptions"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_gravity="center_vertical"
-                android:padding="8dp"
-                android:src="@drawable/settings_24px" />
+                android:paddingRight="5dp"
+                android:src="@drawable/hard_drive_24px" />
 
             <TextView
                 android:id="@+id/hdaimgstr"
@@ -101,11 +101,11 @@
 
             <ImageView
                 android:id="@+id/hdboptions"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_gravity="center_vertical"
-                android:padding="8dp"
-                android:src="@drawable/settings_24px" />
+                android:paddingRight="5dp"
+                android:src="@drawable/hard_drive_24px" />
 
             <TextView
                 android:id="@+id/hdbimgstr"
