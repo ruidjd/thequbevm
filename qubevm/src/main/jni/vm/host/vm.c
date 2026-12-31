@@ -238,7 +238,7 @@ int vm_vm_run_cpu0(void) {
         vm_vm_flush_disks();
                 // PSCI SYSTEM_RESET sets halted == 2, perform warm reboot without tearing down RAM/JIT!
         if (cpus[0].halted == 2 && !atomic_load(&stop_requested)) {
-            fprintf(stderr, "vm: guest requested PSCI SYSTEM_RESET — rebooting...\n");
+            fprintf(stderr, "vm: guest requested PSCI SYSTEM_RESET, rebooting...\n");
             join_secondaries();
                         // Reset GIC, ITS, PCIe, and pflash state for warm reboot
             if (board.gic) {
