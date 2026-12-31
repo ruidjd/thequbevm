@@ -517,7 +517,6 @@ public class QubeActivity extends AppCompatActivity
                 } else if (position == 1) {
                     browseFileType = fileType;
                     FileUtils.browse(QubeActivity.this, browseFileType, Config.OPEN_IMAGE_FILE_REQUEST_CODE);
-                    spinner.setSelection(0);
                 } else {
                     notifyFieldChange(property, value);
                 }
@@ -1507,10 +1506,8 @@ public class QubeActivity extends AppCompatActivity
                     if (Config.OPEN.equals(stored)) {
                         browseFileType = fileType;
                         FileUtils.browse(QubeActivity.this, browseFileType, Config.OPEN_IMAGE_FILE_REQUEST_CODE);
-                        spinner.setSelection(0);
                     } else if (Config.NEW.equals(stored)) {
                         promptImageName(QubeActivity.this, fileType);
-                        spinner.setSelection(0);
                     } else if (Config.EMPTY.equals(stored)) {
                         notifyFieldChange(pathProp, null);
                         updateStorageSummary(false);
@@ -1568,7 +1565,6 @@ public class QubeActivity extends AppCompatActivity
                     if (Config.OPEN.equals(stored)) {
                         browseFileType = FileType.USB;
                         FileUtils.browse(QubeActivity.this, browseFileType, Config.OPEN_IMAGE_FILE_REQUEST_CODE);
-                        mUSB.setSelection(0);
                     } else if (Config.EMPTY.equals(stored)) {
                         notifyFieldChange(MachineProperty.USB, null);
                         updateRemovableStorageSummary(false);
@@ -2056,6 +2052,8 @@ public class QubeActivity extends AppCompatActivity
             }
             notifyAction(MachineAction.INSERT_FAV, new Object[]{diskValue, fileType});
             seMachineDriveValue(fileType, diskValue);
+            updateStorageSummary(false);
+            updateRemovableStorageSummary(false);
         }
         int res = spinner.getSelectedItemPosition();
         if (res == 1) {
@@ -2237,7 +2235,7 @@ public class QubeActivity extends AppCompatActivity
                 ArrayList<String> oldHDs = MachineFilePaths.getRecentFilePaths(fileType);
                 final ArrayList<String> arraySpinner = new ArrayList<>();
                 final boolean uefiFirmware = fileType == FileType.BIOS_CODE || fileType == FileType.BIOS_VARS;
-                arraySpinner.add(uefiFirmware ? getString(R.string.default_option) : getString(R.string.none));
+                arraySpinner.add(uefiFirmware ? getString(R.string.default_option) : getString(R.string.empty));
                 if (createOption)
                     arraySpinner.add(Config.NEW);
                 arraySpinner.add(getString(R.string.open));
