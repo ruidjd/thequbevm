@@ -19,7 +19,7 @@ static VmMachine m;
 static VmCpu cpus[VM_MAX_CPUS];
 static pthread_t sec_threads[VM_MAX_CPUS];
 static int ncpus = 1;
-static VmWinVirt board;
+static VmVirt board;
 static VmDisk disks[VM_MAX_DRIVES];
 static int ndisks;
 static int net_on;
@@ -33,7 +33,7 @@ static _Atomic(VmFbDisplay *) display_fb;
 static void (*exit_cb)(int reason);
 
 VmMachine *vm_vm_machine(void) { return &m; }
-VmWinVirt *vm_vm_board(void) { return &board; }
+VmVirt *vm_vm_board(void) { return &board; }
 
 const char *vm_vm_reason_name(int r) {
     switch (r) {
@@ -162,10 +162,10 @@ int vm_vm_create(const VmVmConfig *c, char *err, size_t errlen) {
 
     uint64_t ram_bytes = (c->ram_mb ? c->ram_mb : 4096ULL) << 20;
     static const uint8_t mac[6] = {0x02, 0x57, 0x49, 0x4e, 0x00, 0x01};
-    if (vm_winvirt_create(&board, &m, cpus, ncpus, ram_bytes, c->prealloc_ram, c->code_fd, c->vars_fd, disks, c->drives, c->ndrives, c->boot_order, mac, c->enable_sound, c->enable_virtual_display, c->pc_name) != 0) {
+    if (vm_virt_create(&board, &m, cpus, ncpus, ram_bytes, c->prealloc_ram, c->code_fd, c->vars_fd, disks, c->drives, c->ndrives, c->boot_order, mac, c->enable_sound, c->enable_virtual_display, c->pc_name) != 0) {
         return fail(err, errlen, "Cannot create virtual ARM64 Windows board (insufficient RAM or missing firmware).");
     }
-    vm_winvirt_reset_cpu(&board);
+    vm_virt_reset_cpu(&board);
 
     if (board.net && !c->no_net) {
         if (vm_net_attach(&m, board.net) == 0) net_on = 1;
@@ -271,7 +271,7 @@ int vm_vm_run_cpu0(void) {
                 board.fb->active = 0;
                 pthread_mutex_unlock(&board.fb->mu);
             }
-            vm_winvirt_reset_cpu(&board);
+            vm_virt_reset_cpu(&board);
             m.flush_pending = 1;
             spawn_secondaries();
             continue;
@@ -317,7 +317,7 @@ void vm_vm_stop(void) {
 }
 
 void vm_vm_power_button(void) {
-    vm_winvirt_power_button(&board);
+    vm_virt_power_button(&board);
 }
 
 void vm_vm_key_hid(uint8_t usage, int down) {

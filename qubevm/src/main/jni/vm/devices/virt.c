@@ -1,5 +1,5 @@
 // SPDX-License-Identifier, GPL-2.0-or-later
-#include "winvirt.h"
+#include "virt.h"
 #include "virtio_gpu.h"
 
 #include <errno.h>
@@ -19,7 +19,7 @@
 // ACPI0013 Generic Event Device (GED) at 0x09080000, read clears latched event bits.
 static uint64_t ged_read(void *opaque, uint64_t off, unsigned size) {
     (void)size;
-    VmWinVirt *b = opaque;
+    VmVirt *b = opaque;
     if (off == 0) {
         uint32_t ev = __atomic_exchange_n(&b->ged_events, 0, __ATOMIC_ACQ_REL);
         return ev;
@@ -35,7 +35,7 @@ static void ged_write(void *opaque, uint64_t off, uint64_t v, unsigned size) {
 }
 
 static uint64_t tick_locked(VmMachine *m, VmCpu *cpu) {
-    VmWinVirt *b = m->tick_opaque;
+    VmVirt *b = m->tick_opaque;
     uint64_t deadline = vm_timer_update(b->gic, cpu);
     if (cpu->index != 0) return deadline;
     vm_pl031_tick(b->rtc);
@@ -48,7 +48,7 @@ static uint64_t tick_locked(VmMachine *m, VmCpu *cpu) {
 }
 
 static uint64_t tick(VmMachine *m, VmCpu *cpu) {
-    if (cpu->index != 0) return vm_timer_update(((VmWinVirt *)m->tick_opaque)->gic, cpu);
+    if (cpu->index != 0) return vm_timer_update(((VmVirt *)m->tick_opaque)->gic, cpu);
     vm_dev_lock(m);
     uint64_t deadline = tick_locked(m, cpu);
     vm_dev_unlock(m);
@@ -86,7 +86,7 @@ static void uart_logcat_cb(void *opaque, uint8_t c) {
 
 // UEFI reads this list the same way as under QEMU. Every drive is listed,
 // because the firmware drops PCI boot options missing from it
-static void add_boot_order(VmWinVirt *b, const VmDriveConfig *drives, char path[][80], int n, const char *boot_order) {
+static void add_boot_order(VmVirt *b, const VmDriveConfig *drives, char path[][80], int n, const char *boot_order) {
     if (!boot_order || !*boot_order) {
         int i = 0;
         while (i < n && drives[i].bootindex < 0) i++;
@@ -117,7 +117,7 @@ static void add_boot_order(VmWinVirt *b, const VmDriveConfig *drives, char path[
     if (len) vm_fw_cfg_add_file(b->fw_cfg, "bootorder", list, (uint32_t)len + 1);
 }
 
-int vm_winvirt_create(VmWinVirt *b, VmMachine *m, VmCpu *cpu, int ncpus, uint64_t ram_size, void *prealloc_ram, const char *code_fd_path, const char *vars_fd_path, VmDisk *disks, const VmDriveConfig *drives, int ndrives, const char *boot_order, const uint8_t mac[6], int enable_sound, int enable_virtual_display, const char *pc_name) {
+int vm_virt_create(VmVirt *b, VmMachine *m, VmCpu *cpu, int ncpus, uint64_t ram_size, void *prealloc_ram, const char *code_fd_path, const char *vars_fd_path, VmDisk *disks, const VmDriveConfig *drives, int ndrives, const char *boot_order, const uint8_t mac[6], int enable_sound, int enable_virtual_display, const char *pc_name) {
     memset(b, 0, sizeof *b);
     b->m = m;
     b->cpu = cpu;
@@ -130,36 +130,36 @@ int vm_winvirt_create(VmWinVirt *b, VmMachine *m, VmCpu *cpu, int ncpus, uint64_
         b->ram = mmap(NULL, ram_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
 
         // 2. Build Flattened Device Tree (placed at 0x40000000 on every reset)
-    b->dtb = vm_fdt_build_virt(b->ncpus, WINVIRT_RAM_PA, ram_size, &b->dtb_size);
+    b->dtb = vm_fdt_build_virt(b->ncpus, VIRT_RAM_PA, ram_size, &b->dtb_size);
     if (!b->dtb || b->dtb_size > ram_size) return -1;
 
         // 3. Flash banks, pflash0 (64 MB read-only UEFI code VmRam) & pflash1 (64 MB persistent CFI01 NVRAM)
-    b->flash0 = vm_pflash_create(m, WINVIRT_FLASH0_PA, code_fd_path, 1);
+    b->flash0 = vm_pflash_create(m, VIRT_FLASH0_PA, code_fd_path, 1);
     if (!b->flash0) {
         fprintf(stderr, "vm: failed to load UEFI firmware %s\n", code_fd_path ? code_fd_path : "(null)");
         return -1;
     }
-    b->flash1 = vm_pflash_create(m, WINVIRT_FLASH1_PA, vars_fd_path, 0);
+    b->flash1 = vm_pflash_create(m, VIRT_FLASH1_PA, vars_fd_path, 0);
     if (!b->flash1) {
         fprintf(stderr, "vm: failed to open UEFI NVRAM %s\n", vars_fd_path ? vars_fd_path : "(null)");
         return -1;
     }
 
         // 4. Register Guest RAM at 0x40000000
-    vm_machine_add_ram(m, WINVIRT_RAM_PA, ram_size, b->ram, 0);
+    vm_machine_add_ram(m, VIRT_RAM_PA, ram_size, b->ram, 0);
 
         // 5. Interrupt controller, GICv3 + GICv3 ITS (LPI MSI-X for NVMe, xHCI, VirtIO)
-    b->gic = vm_gicv3_create(m, WINVIRT_GIC_DIST_PA, WINVIRT_GIC_REDIST_PA);
-    b->its = vm_gicv3_its_create(m, b->gic, WINVIRT_GIC_ITS_PA);
+    b->gic = vm_gicv3_create(m, VIRT_GIC_DIST_PA, VIRT_GIC_REDIST_PA);
+    b->its = vm_gicv3_its_create(m, b->gic, VIRT_GIC_ITS_PA);
 
         // 6. Platform MMIO peripherals, PL011 UART, PL031 RTC, PL061 GPIO, ACPI GED, fw_cfg + ramfb + ACPI
-    b->uart = vm_pl011_create(m, b->gic, WINVIRT_UART_PA, WINVIRT_INTID_UART);
+    b->uart = vm_pl011_create(m, b->gic, VIRT_UART_PA, VIRT_INTID_UART);
     b->uart->output = uart_logcat_cb;
-    b->rtc = vm_pl031_create(m, b->gic, WINVIRT_RTC_PA, WINVIRT_INTID_RTC);
-    b->gpio = vm_pl061_create(m, b->gic, WINVIRT_GPIO_PA, WINVIRT_INTID_GPIO);
-    vm_machine_add_mmio(m, WINVIRT_GED_PA, 0x1000, b, ged_read, ged_write, "acpi-ged");
+    b->rtc = vm_pl031_create(m, b->gic, VIRT_RTC_PA, VIRT_INTID_RTC);
+    b->gpio = vm_pl061_create(m, b->gic, VIRT_GPIO_PA, VIRT_INTID_GPIO);
+    vm_machine_add_mmio(m, VIRT_GED_PA, 0x1000, b, ged_read, ged_write, "acpi-ged");
 
-    b->fw_cfg = vm_fw_cfg_create(m, WINVIRT_FW_CFG_PA, (uint16_t)ncpus);
+    b->fw_cfg = vm_fw_cfg_create(m, VIRT_FW_CFG_PA, (uint16_t)ncpus);
     b->fb = vm_fb_display_create(m, b->fw_cfg);
     vm_acpi_build_and_register(b->fw_cfg, b->ncpus, ram_size, 0, 0, pc_name);
 
@@ -169,11 +169,11 @@ int vm_winvirt_create(VmWinVirt *b, VmMachine *m, VmCpu *cpu, int ncpus, uint64_
     // Slot 2, NVMe 0      (1b36,0010, serial QUBEVM0001)
     // Slot 3, xHCI USB 3  (1b36,000d, Port 1 Keyboard + Port 2 Absolute Tablet)
     // Slot 4, NVMe 1      (optional installer/secondary image)
-    b->pcie = vm_pcie_create(m, b->gic, WINVIRT_PCIE_ECAM_PA, WINVIRT_PCIE_ECAM_SZ,
-                             WINVIRT_PCIE_MMIO_PA, WINVIRT_PCIE_MMIO_SZ, WINVIRT_INTID_PCIE);
-    vm_pcie_add_pio(b->pcie, WINVIRT_PCIE_PIO_PA, WINVIRT_PCIE_PIO_SZ);
-    vm_pcie_add_high_mmio(b->pcie, WINVIRT_PCIE_HIGH_PA, WINVIRT_PCIE_HIGH_SZ);
-    vm_pcie_set_its(b->pcie, b->its, WINVIRT_GIC_TRANSLATER);
+    b->pcie = vm_pcie_create(m, b->gic, VIRT_PCIE_ECAM_PA, VIRT_PCIE_ECAM_SZ,
+                             VIRT_PCIE_MMIO_PA, VIRT_PCIE_MMIO_SZ, VIRT_INTID_PCIE);
+    vm_pcie_add_pio(b->pcie, VIRT_PCIE_PIO_PA, VIRT_PCIE_PIO_SZ);
+    vm_pcie_add_high_mmio(b->pcie, VIRT_PCIE_HIGH_PA, VIRT_PCIE_HIGH_SZ);
+    vm_pcie_set_its(b->pcie, b->its, VIRT_GIC_TRANSLATER);
 
     static const uint8_t default_mac[6] = {0x02, 0x57, 0x49, 0x4e, 0x00, 0x01};
     b->net = vm_virtio_net_create(m, b->pcie, mac ? mac : default_mac);
@@ -184,7 +184,8 @@ int vm_winvirt_create(VmWinVirt *b, VmMachine *m, VmCpu *cpu, int ncpus, uint64_
     for (int pass = 0; pass < 2; pass++) {
         if (pass == 1) {
             b->usb = vm_xhci_create(m, b->pcie);
-            b->hda = vm_hda_create(m, b->pcie);
+            // if there's no audio output selected, don't enable audio for the guest
+            if (enable_sound) b->hda = vm_hda_create(m, b->pcie);
             if (enable_virtual_display) {
                 b->gpu = vm_virtio_gpu_create(m, b->pcie, b->fb);
                 if (!b->gpu) return -1;
@@ -217,14 +218,13 @@ int vm_winvirt_create(VmWinVirt *b, VmMachine *m, VmCpu *cpu, int ncpus, uint64_
         snprintf(path[i], sizeof path[i], "/pci@i0cf8/usb@%x/storage@%x/channel@0/disk@0,0", b->usb->pci.slot, port);
     }
     add_boot_order(b, drives, path, ndrives, boot_order);
-    (void)enable_sound;
 
     m->tick = tick;
     m->tick_opaque = b;
     return 0;
 }
 
-void vm_winvirt_reset_cpu(VmWinVirt *b) {
+void vm_virt_reset_cpu(VmVirt *b) {
         // Place fresh DTB at 0x40000000 for EDK2 ArmVirtQemu PrePi entry
     if (b->ram && b->dtb && b->dtb_size <= b->ram_size) {
         memcpy(b->ram, b->dtb, b->dtb_size);
@@ -233,15 +233,15 @@ void vm_winvirt_reset_cpu(VmWinVirt *b) {
         VmCpu *c = &b->cpu[i];
         vm_cpu_reset_index(c, b->m, (uint32_t)i);
         c->mpidr = 0x80000000ULL | (uint32_t)i;
-        c->pc = WINVIRT_FLASH0_PA;
-        c->x[0] = WINVIRT_RAM_PA; // DTB physical address convention
+        c->pc = VIRT_FLASH0_PA;
+        c->x[0] = VIRT_RAM_PA; // DTB physical address convention
         c->off = (i != 0);
         c->halted = 0;
     }
 }
 
-void vm_winvirt_power_button(VmWinVirt *b) {
+void vm_virt_power_button(VmVirt *b) {
     if (!b || !b->gic) return;
     __atomic_fetch_or(&b->ged_events, 0x2U, __ATOMIC_ACQ_REL);
-    vm_gicv3_pend(b->gic, WINVIRT_INTID_GED);
+    vm_gicv3_pend(b->gic, VIRT_INTID_GED);
 }

@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "winvirt.h"
+#include "virt.h"
 
 typedef struct VmVmConfig {
     const char *code_fd;      // 64 MB EDK2 UEFI firmware (read-only)
@@ -52,7 +52,7 @@ void vm_vm_engine_stats(uint64_t *jit_used_bytes, uint64_t *jit_cap_bytes,
                            uint64_t *jit_full_flushes, uint64_t *wfi_ticks);
 
 VmMachine *vm_vm_machine(void);
-VmWinVirt *vm_vm_board(void);
+VmVirt *vm_vm_board(void);
 const char *vm_vm_reason_name(int reason);
 
 #endif

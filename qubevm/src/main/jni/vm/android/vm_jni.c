@@ -135,7 +135,7 @@ JNIEXPORT jint JNICALL
 Java_com_max2idea_android_qube_jni_VMExecutor_nativeCopyFrameRGBA(
         JNIEnv *env, jclass clazz, jobject dstBuf, jintArray outWH) {
     (void)clazz;
-    VmWinVirt *b = vm_vm_board();
+    VmVirt *b = vm_vm_board();
     if (!b || !b->fb) return -1;
 
     const uint8_t *src = NULL;

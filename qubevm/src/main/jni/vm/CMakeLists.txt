@@ -34,7 +34,7 @@ set(VM_SOURCES
     devices/virtio_gpu.c
     devices/virtio_blk.c
     devices/virtio_net.c
-    devices/winvirt.c
+    devices/virt.c
     devices/xhci.c
     host/args.c
     host/audio_android.c

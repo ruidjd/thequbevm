@@ -211,7 +211,7 @@ static void aml_crs_mem32_irq(Buf *crs, uint32_t base, uint32_t len, uint32_t gs
 
 static void build_dsdt(Buf *tabs, int ncpus) {
     size_t start = tabs->len;
-    acpi_hdr(tabs, "DSDT", 0, 2, "WINVIRT ");
+    acpi_hdr(tabs, "DSDT", 0, 2, "VIRT ");
 
     Buf sb = {0};
 
@@ -438,7 +438,7 @@ static void build_dsdt(Buf *tabs, int ncpus) {
 
 static size_t build_facp(Buf *tabs, uint32_t dsdt_off, uint32_t *out_xdsdt_ptr_off) {
     size_t start = tabs->len;
-    acpi_hdr(tabs, "FACP", 276, 6, "WINVIRT ");
+    acpi_hdr(tabs, "FACP", 276, 6, "VIRT ");
     b_zero(tabs, 276 - 36);
 
     /* Flags at +112: HW_REDUCED_ACPI (bit 20) | TMR_VAL_EXT (bit 8) */
@@ -466,7 +466,7 @@ static size_t build_facp(Buf *tabs, uint32_t dsdt_off, uint32_t *out_xdsdt_ptr_o
 
 static size_t build_madt(Buf *tabs, int ncpus, int spi_msi_base, int spi_msi_count) {
     size_t start = tabs->len;
-    acpi_hdr(tabs, "APIC", 0, 4, "WINVIRT ");
+    acpi_hdr(tabs, "APIC", 0, 4, "VIRT ");
     b_u32(tabs, 0); /* Local Interrupt Controller Address */
     b_u32(tabs, 0); /* Flags */
 
@@ -528,7 +528,7 @@ static size_t build_madt(Buf *tabs, int ncpus, int spi_msi_base, int spi_msi_cou
 
 static size_t build_pptt(Buf *tabs, int ncpus) {
     size_t start = tabs->len;
-    acpi_hdr(tabs, "PPTT", 0, 2, "WINVIRT ");
+    acpi_hdr(tabs, "PPTT", 0, 2, "VIRT ");
 
     uint32_t pkg_off = 36U;
     uint32_t clu_off = 56U;
@@ -568,7 +568,7 @@ static size_t build_pptt(Buf *tabs, int ncpus) {
 
 static size_t build_gtdt(Buf *tabs) {
     size_t start = tabs->len;
-    acpi_hdr(tabs, "GTDT", 0, 3, "WINVIRT ");
+    acpi_hdr(tabs, "GTDT", 0, 3, "VIRT ");
     b_u64(tabs, ~0ULL); /* CntControlBase Physical Address (not memory-mapped) */
     b_u32(tabs, 0);     /* Reserved */
     b_u32(tabs, 29U);   /* Secure EL1 Timer GSIV (PPI 13) */
@@ -590,7 +590,7 @@ static size_t build_gtdt(Buf *tabs) {
 
 static size_t build_mcfg(Buf *tabs) {
     size_t start = tabs->len;
-    acpi_hdr(tabs, "MCFG", 0, 1, "WINVIRT ");
+    acpi_hdr(tabs, "MCFG", 0, 1, "VIRT ");
     b_u64(tabs, 0); /* Reserved */
     b_u64(tabs, 0x4010000000ULL); /* ECAM Base Address */
     b_u16(tabs, 0);    /* PCI Segment Group */
@@ -603,7 +603,7 @@ static size_t build_mcfg(Buf *tabs) {
 
 static size_t build_spcr(Buf *tabs) {
     size_t start = tabs->len;
-    acpi_hdr(tabs, "SPCR", 0, 2, "WINVIRT ");
+    acpi_hdr(tabs, "SPCR", 0, 2, "VIRT ");
     b_u8(tabs, 3);  /* Interface Type: ARM PL011 UART */
     b_u8(tabs, 0);
     b_u16(tabs, 0);
@@ -636,7 +636,7 @@ static size_t build_spcr(Buf *tabs) {
 
 static size_t build_dbg2_fixed(Buf *tabs) {
     size_t start = tabs->len;
-    acpi_hdr(tabs, "DBG2", 0, 0, "WINVIRT ");
+    acpi_hdr(tabs, "DBG2", 0, 0, "VIRT ");
     b_u32(tabs, 44U); /* OffsetDbgDeviceInfo */
     b_u32(tabs, 1U);  /* NumberDbgDeviceInfo */
     /* Debug Device Information Structure: 22B header + 12B GAS + 4B AddrSize + 5B "COM0\0" = 43B */
@@ -669,7 +669,7 @@ static size_t build_dbg2_fixed(Buf *tabs) {
 
 static size_t build_iort(Buf *tabs) {
     size_t start = tabs->len;
-    acpi_hdr(tabs, "IORT", 0, 5, "WINVIRT ");
+    acpi_hdr(tabs, "IORT", 0, 5, "VIRT ");
     b_u32(tabs, 2U);  /* Number of IORT nodes: Node 0 = ITS Group, Node 1 = PCIe Root Complex */
     b_u32(tabs, 48U); /* Offset to array of IORT nodes (0x30) */
     b_u32(tabs, 0U);  /* Reserved */
@@ -960,7 +960,7 @@ void vm_acpi_build_and_register(VmFwCfg *fw, int ncpus, uint64_t ram_size, int s
 
     /* 3. XSDT */
     size_t xsdt_off = tabs.len;
-    acpi_hdr(&tabs, "XSDT", 0, 1, "WINVIRT ");
+    acpi_hdr(&tabs, "XSDT", 0, 1, "VIRT ");
     for (int i = 0; i < 8; i++) {
         uint32_t ptr_off = (uint32_t)tabs.len;
         b_u64(&tabs, (uint64_t)tbl_offs[i]);
