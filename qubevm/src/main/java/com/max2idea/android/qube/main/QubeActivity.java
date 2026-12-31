@@ -1508,7 +1508,7 @@ public class QubeActivity extends AppCompatActivity
                         FileUtils.browse(QubeActivity.this, browseFileType, Config.OPEN_IMAGE_FILE_REQUEST_CODE);
                     } else if (Config.NEW.equals(stored)) {
                         promptImageName(QubeActivity.this, fileType);
-                    } else if (Config.EMPTY.equals(stored)) {
+                    } else if (Config.NONE.equals(stored) || Config.EMPTY.equals(stored)) {
                         notifyFieldChange(pathProp, null);
                         updateStorageSummary(false);
                     } else {
@@ -1547,7 +1547,7 @@ public class QubeActivity extends AppCompatActivity
                 } else if (mUSB != null && mUSB.getAdapter() != null && mUSB.getSelectedItemPosition() >= 0) {
                     String selected = (String) ((ArrayAdapter<?>) mUSB.getAdapter()).getItem(mUSB.getSelectedItemPosition());
                     String stored = SpinnerAdapter.getStoredValue(mUSB, selected);
-                    if (!Config.EMPTY.equals(stored) && !Config.OPEN.equals(stored)) {
+                    if (!Config.NONE.equals(stored) && !Config.EMPTY.equals(stored) && !Config.OPEN.equals(stored)) {
                         notifyFieldChange(MachineProperty.USB, stored);
                     }
                 }
@@ -1565,7 +1565,7 @@ public class QubeActivity extends AppCompatActivity
                     if (Config.OPEN.equals(stored)) {
                         browseFileType = FileType.USB;
                         FileUtils.browse(QubeActivity.this, browseFileType, Config.OPEN_IMAGE_FILE_REQUEST_CODE);
-                    } else if (Config.EMPTY.equals(stored)) {
+                    } else if (Config.NONE.equals(stored) || Config.EMPTY.equals(stored)) {
                         notifyFieldChange(MachineProperty.USB, null);
                         updateRemovableStorageSummary(false);
                     } else {
@@ -1641,6 +1641,8 @@ public class QubeActivity extends AppCompatActivity
         String usb = getMachine().getUsbImagePath();
         if (usb != null && !usb.trim().isEmpty()) {
             mRemovableSectionSummary.setText(getString(R.string.summary_usb) + ": " + FileUtils.getFilenameFromPath(usb));
+        } else if (mUSBenable != null && mUSBenable.isChecked()) {
+            mRemovableSectionSummary.setText(getString(R.string.summary_usb) + ": " + SpinnerAdapter.getDisplayValue(mMachine, Config.EMPTY));
         } else {
             mRemovableSectionSummary.setText("");
         }
@@ -2235,7 +2237,7 @@ public class QubeActivity extends AppCompatActivity
                 ArrayList<String> oldHDs = MachineFilePaths.getRecentFilePaths(fileType);
                 final ArrayList<String> arraySpinner = new ArrayList<>();
                 final boolean uefiFirmware = fileType == FileType.BIOS_CODE || fileType == FileType.BIOS_VARS;
-                arraySpinner.add(uefiFirmware ? getString(R.string.default_option) : getString(R.string.empty));
+                arraySpinner.add(uefiFirmware ? getString(R.string.default_option) : getString(R.string.none));
                 if (createOption)
                     arraySpinner.add(Config.NEW);
                 arraySpinner.add(getString(R.string.open));
