@@ -1250,7 +1250,7 @@ public class QubeActivity extends AppCompatActivity
     private void updateStatusLayout(boolean running) {
         int attr = com.google.android.material.R.attr.colorOnSurfaceVariant;
         if (running) {
-            attr = com.google.android.material.R.attr.colorPrimary;
+            attr = androidx.appcompat.R.attr.colorPrimary;
         }
         if (mStatus != null) {
             mStatus.setImageTintList(ColorStateList.valueOf(MaterialColors.getColor(mStatus, attr)));

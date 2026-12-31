@@ -178,7 +178,7 @@ public class QubeQGEActivity extends AppCompatActivity
                 file = FileUtils.getFilePathFromIntent(data);
             }
             if (drives != null && file != null)
-                drives.setDriveAttr(drives.fileType, file);
+                drives.setFileName(file);
         } else if (requestCode == Config.OPEN_LOG_FILE_DIR_REQUEST_CODE || requestCode == Config.OPEN_LOG_FILE_DIR_ASF_REQUEST_CODE) {
             String file;
             if (requestCode == Config.OPEN_LOG_FILE_DIR_ASF_REQUEST_CODE) {

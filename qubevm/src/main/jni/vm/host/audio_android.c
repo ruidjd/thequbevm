@@ -9,6 +9,7 @@
 #include <unistd.h>
 #include "qube_logutils.h"
 
+#undef TAG
 #define TAG "QubeAudio"
 // 480 frames = 10ms at 48kHz, matching qge-audio's low-latency chunk size
 #define QUBE_AUDIO_WRITE_FRAMES 480
