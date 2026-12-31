@@ -12,11 +12,13 @@
     <LinearLayout
         android:id="@+id/biosheaderl"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical">
 
         <ImageView
             android:layout_width="48dp"
             android:layout_height="48dp"
+            android:layout_gravity="center_vertical"
             android:src="@drawable/terminal_24px" />
 
         <TextView
@@ -31,7 +33,9 @@
 
         <TextView
             android:id="@+id/biossectionsummaryStr"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_gravity="center_vertical"
             android:layout_height="wrap_content"
             android:gravity="right"
             android:maxLines="3"
