@@ -207,18 +207,23 @@ public class StorageDeviceConfig {
         if (TYPE_SHARED.equals(deviceType)) {
             return new String[]{IFACE_VVFAT, IFACE_VIRTIO9P};
         }
-        // WinVM board has two disk slots: virtio-blk or NVMe, CDROM also uses them
+        // A CD drive is on USB. Disks take a PCI slot or USB
         if (TYPE_CDROM.equals(deviceType)) {
-            return new String[]{IFACE_VIRTIO, IFACE_NVME, IFACE_USB};
+            return new String[]{IFACE_USB};
         }
-        return new String[]{IFACE_VIRTIO, IFACE_NVME};
+        return new String[]{IFACE_NVME, IFACE_VIRTIO, IFACE_USB};
     }
 
     public static String getDefaultInterface(String deviceType) {
         if (!hasInterface(deviceType)) {
             return "";
         }
-        return TYPE_SHARED.equals(deviceType) ? IFACE_VVFAT : IFACE_VIRTIO;
+        if (TYPE_SHARED.equals(deviceType)) return IFACE_VVFAT;
+        // Windows ships NVMe and USB drivers, not virtio
+        if (TYPE_CDROM.equals(deviceType)) {
+            return IFACE_USB;
+        }
+        return IFACE_NVME;
     }
 
     public JSONObject toJson() throws JSONException {

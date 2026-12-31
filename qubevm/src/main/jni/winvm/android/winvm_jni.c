@@ -193,3 +193,10 @@ Java_com_max2idea_android_qube_jni_VMExecutor_nativeTablet(
     (void)clazz;
     hv_winvm_tablet((double)xNorm, (double)yNorm, (uint8_t)buttons, (int8_t)wheel);
 }
+
+JNIEXPORT void JNICALL
+Java_com_max2idea_android_qube_jni_VMExecutor_nativeMouse(JNIEnv *env, jclass clazz, jint dx, jint dy, jint buttons, jint wheel) {
+    (void)env;
+    (void)clazz;
+    hv_winvm_mouse(dx, dy, (uint8_t)buttons, (int8_t)wheel);
+}

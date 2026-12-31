@@ -5,14 +5,17 @@
 #include <stdatomic.h>
 
 #include "pcie.h"
+#include "usb_msc.h"
 
 // xHCI 1.0 USB host controller (MSI-X + INTx) with,
 // - Port 1, USB HID Boot Keyboard
 // - Port 2, USB HID Absolute Tablet (0..32767 X/Y, L/R/M buttons, scroll wheel)
 // - Port 3, USB HID Gamepad, connected when the host has a controller
+// Ports 4 to 7, USB mass storage (disk or CD drive)
 // Zero guest drivers required in EDK2 UEFI or Windows 11 ARM64.
 #define HV_XHCI_SLOTS 8
-#define HV_XHCI_PORTS 3
+#define HV_XHCI_STORAGE 4
+#define HV_XHCI_PORTS (3 + HV_XHCI_STORAGE)
 #define HV_XHCI_INTRS 4
 #define HV_XHCI_EPS 32 // device context index 1..31
 #define HV_XHCI_REPORTS 256
@@ -33,7 +36,7 @@ typedef struct HvXhciRing {
 
 typedef struct HvXhciSlot {
     int used;
-    int port;         // 1 = keyboard, 2 = tablet, 3 = gamepad
+    int port;         // 1 keyboard, 2 tablet, 3 gamepad, 4 and up storage
     int configured;
     uint8_t protocol; // 0 = boot, 1 = report
     uint8_t idle;
@@ -80,6 +83,11 @@ typedef struct HvXhci {
     _Atomic int gamepad_pending;
 
     uint64_t delivered;
+
+    int mouse_relative;                // port 2 is a relative mouse, not a tablet
+
+    HvUsbMsc msc[HV_XHCI_STORAGE]; // ports 4 to 7
+    uint8_t msc_buf[65536];
 } HvXhci;
 
 HvXhci *hv_xhci_create(HvMachine *m, HvPcie *bus);
@@ -90,7 +98,11 @@ void hv_xhci_key_linux(HvXhci *x, uint16_t code, int down);
 // Any thread, USB HID Absolute Tablet event (x, y in 0..32767, buttons bit0=L, bit1=R, bit2=M, wheel -127..127).
 void hv_xhci_tablet(HvXhci *x, int abs_x, int abs_y, uint8_t buttons, int8_t wheel);
 // Any thread, update the gamepad, or unplug it by passing NULL.
+// Relative movement, only used when port 2 is a mouse
+void hv_xhci_mouse(HvXhci *x, int dx, int dy, uint8_t buttons, int8_t wheel);
 void hv_xhci_gamepad(HvXhci *x, const HvGamepadState *state);
+// Plug a disk or CD drive before the guest runs. Returns the port number, or a negative value on failure
+int hv_xhci_attach_storage(HvXhci *x, HvDisk *disk, int cdrom);
 // CPU thread, handle hotplug and hand waiting input reports to the guest.
 void hv_xhci_poll(HvXhci *x);
 

@@ -84,9 +84,42 @@ static void uart_logcat_cb(void *opaque, uint8_t c) {
     serial_line[serial_len++] = (char)c;
 }
 
+// UEFI reads this list the same way as under QEMU. Every drive is listed,
+// because the firmware drops PCI boot options missing from it
+static void add_boot_order(HvWinVirt *b, const HvDriveConfig *drives, char path[][80], int n, const char *boot_order) {
+    if (!boot_order || !*boot_order) {
+        int i = 0;
+        while (i < n && drives[i].bootindex < 0) i++;
+        if (i == n) return;
+    }
+
+    int rank[HV_MAX_DRIVES], done[HV_MAX_DRIVES] = {0};
+    for (int i = 0; i < n; i++) {
+        char letter = 'c';
+        if (drives[i].cdrom) letter = 'd';
+        const char *hit = NULL;
+        if (boot_order) hit = strchr(boot_order, letter);
+        // bootindex first, then the boot letters, then the rest
+        if (drives[i].bootindex >= 0) rank[i] = drives[i].bootindex;
+        else if (hit) rank[i] = 1000 + (int)(hit - boot_order);
+        else rank[i] = 2000;
+    }
+    char list[HV_MAX_DRIVES * 81];
+    size_t len = 0;
+    for (int k = 0; k < n; k++) {
+        int best = -1;
+        for (int i = 0; i < n; i++)
+            if (!done[i] && (best < 0 || rank[i] < rank[best])) best = i;
+        done[best] = 1;
+        if (k) list[len++] = '\n';
+        len += (size_t)snprintf(list + len, sizeof list - len, "%s", path[best]);
+    }
+    if (len) hv_fw_cfg_add_file(b->fw_cfg, "bootorder", list, (uint32_t)len + 1);
+}
+
 int hv_winvirt_create(HvWinVirt *b, HvMachine *m, HvCpu *cpu, int ncpus, uint64_t ram_size,
                       void *prealloc_ram, const char *code_fd_path, const char *vars_fd_path,
-                      HvDisk *disk0, HvDisk *disk1, int disk0_virtio, int disk1_virtio,
+                      HvDisk *disks, const HvDriveConfig *drives, int ndrives, const char *boot_order,
                       const uint8_t mac[6], int enable_sound, int enable_virtual_display) {
     memset(b, 0, sizeof *b);
     b->m = m;
@@ -147,20 +180,46 @@ int hv_winvirt_create(HvWinVirt *b, HvMachine *m, HvCpu *cpu, int ncpus, uint64_
 
     static const uint8_t default_mac[6] = {0x02, 0x57, 0x49, 0x4e, 0x00, 0x01};
     b->net = hv_virtio_net_create(m, b->pcie, mac ? mac : default_mac);
-    if (disk0) {
-        if (disk0_virtio) b->vblk0 = hv_virtio_blk_create(m, b->pcie, disk0);
-        else b->nvme0 = hv_nvme_create(m, b->pcie, disk0, "QUBEVM0001");
+    char path[HV_MAX_DRIVES][80];
+    int npci = 0;
+
+    // The first PCI disk sits before the USB controller, the second one last
+    for (int pass = 0; pass < 2; pass++) {
+        if (pass == 1) {
+            b->usb = hv_xhci_create(m, b->pcie);
+            b->hda = hv_hda_create(m, b->pcie);
+            if (enable_virtual_display) {
+                b->gpu = hv_virtio_gpu_create(m, b->pcie, b->fb);
+                if (!b->gpu) return -1;
+            }
+        }
+        int seen = 0;
+        for (int i = 0; i < ndrives; i++) {
+            if (drives[i].bus == HV_BUS_USB) continue;
+            if (seen++ != pass) continue;
+            const char *serial = "QUBEVM0001";
+            if (npci) serial = "QUBEVM0002";
+            if (drives[i].bus == HV_BUS_VIRTIO) {
+                HvVirtioBlk *v = hv_virtio_blk_create(m, b->pcie, &disks[i]);
+                if (!v) return -1;
+                if (npci) b->vblk1 = v; else b->vblk0 = v;
+                snprintf(path[i], sizeof path[i], "/pci@i0cf8/scsi@%x/disk@0,0", v->vio.pci.slot);
+            } else {
+                HvNvme *nv = hv_nvme_create(m, b->pcie, &disks[i], serial);
+                if (!nv) return -1;
+                if (npci) b->nvme1 = nv; else b->nvme0 = nv;
+                snprintf(path[i], sizeof path[i], "/pci@i0cf8/pci1b36,0010@%x/namespace@1,0", nv->pci.slot);
+            }
+            npci++;
+        }
     }
-    b->usb = hv_xhci_create(m, b->pcie);
-    b->hda = hv_hda_create(m, b->pcie);
-    if (enable_virtual_display) {
-        b->gpu = hv_virtio_gpu_create(m, b->pcie, b->fb);
-        if (!b->gpu) return -1;
+    for (int i = 0; i < ndrives; i++) {
+        if (drives[i].bus != HV_BUS_USB) continue;
+        int port = hv_xhci_attach_storage(b->usb, &disks[i], drives[i].cdrom);
+        if (port < 0) return -1;
+        snprintf(path[i], sizeof path[i], "/pci@i0cf8/usb@%x/storage@%x/channel@0/disk@0,0", b->usb->pci.slot, port);
     }
-    if (disk1) {
-        if (disk1_virtio) b->vblk1 = hv_virtio_blk_create(m, b->pcie, disk1);
-        else b->nvme1 = hv_nvme_create(m, b->pcie, disk1, "QUBEVM0002");
-    }
+    add_boot_order(b, drives, path, ndrives, boot_order);
     (void)enable_sound;
 
     m->tick = tick;

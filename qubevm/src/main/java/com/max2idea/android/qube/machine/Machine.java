@@ -310,7 +310,7 @@ public class Machine {
         setVga("ramfb");
         setMouse("usb-tablet");
         // Overriding interfaces because we change that in setDefaults
-        setDefaultInterfaceType("virtio");
+        setDefaultInterfaceType(StorageDeviceConfig.IFACE_NVME);
     }
 
     public String getSoundCard() {

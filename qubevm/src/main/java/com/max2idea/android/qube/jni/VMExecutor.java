@@ -76,6 +76,7 @@ public class VMExecutor extends MachineExecutor {
     public static native void nativeKeyLinux(int code, boolean down);
     public static native void nativeKeyHid(int usage, boolean down);
     public static native void nativeTablet(double xNorm, double yNorm, int buttons, int wheel);
+    public static native void nativeMouse(int dx, int dy, int buttons, int wheel);
 
     //TODO: make this a proper singleton but the views should not be able to access it
     private static VMExecutor mInstance;
@@ -186,35 +187,20 @@ public class VMExecutor extends MachineExecutor {
         }
     }
 
-    // The board has two disk slots, each virtio-blk or NVMe
+    // the engine decides what each type and interface means
     private void addStorageOptions(ArrayList<String> params, Machine m) {
         ArrayList<StorageDeviceConfig> devs = m.getStorageDevices();
         int disks = 0;
         if (devs != null) {
             for (StorageDeviceConfig dev : devs) {
-                if (disks == 2) break;
                 if (dev == null || dev.getPath() == null || dev.getPath().trim().isEmpty()) continue;
-                String iface = dev.getInterfaceType();
-                boolean virtio = StorageDeviceConfig.IFACE_VIRTIO.equals(iface);
-                if (!virtio && !StorageDeviceConfig.IFACE_NVME.equals(iface)
-                        && !StorageDeviceConfig.TYPE_DISK.equals(dev.getDeviceType())) {
-                    Log.d(TAG, "skip storage device, iface not supported by WinVM: " + iface);
-                    continue;
-                }
                 String path = getDriveFilePath(dev.getPath());
                 if (path == null || path.trim().isEmpty()) path = dev.getPath();
-                File f = new File(path);
-                boolean readOnly = dev.isReadOnly()
-                        || StorageDeviceConfig.TYPE_CDROM.equals(dev.getDeviceType());
-                if (!f.canRead() || (!readOnly && !f.canWrite())) {
-                    throw new IllegalStateException("Cannot open disk image: " + path
-                            + ". Check that the file exists and QubeVM has All files access.");
-                }
                 String id = "hd" + disks;
                 params.add("-drive");
-                params.add("if=none,id=" + id + (readOnly ? ",readonly=on" : "") + ",file=" + escape(path));
+                params.add("if=none,id=" + id + ",media=" + dev.getDeviceType() + ",readonly=" + dev.isReadOnly() + ",file=" + escape(path));
                 params.add("-device");
-                params.add((virtio ? "virtio-blk-pci" : "nvme") + ",drive=" + id);
+                params.add(dev.getInterfaceType() + ",drive=" + id);
                 disks++;
             }
         }
@@ -232,6 +218,10 @@ public class VMExecutor extends MachineExecutor {
         if (vga != null && !vga.equalsIgnoreCase(Config.NONE)) {
             params.add("-device");
             params.add(vga);
+        }
+        if (m.getMouse() != null) {
+            params.add("-device");
+            params.add(m.getMouse());
         }
         params.add("-nic");
         params.add("none");

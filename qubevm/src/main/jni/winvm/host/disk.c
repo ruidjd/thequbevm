@@ -1,11 +1,13 @@
 #include "../core/machine.h"
 #include "disk.h"
+#include "qcow2.h"
 
 #include <fcntl.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
-int hv_disk_open(HvDisk *d, const char *path, uint64_t offset, int readonly) {
+int hv_disk_open(HvDisk *d, const char *path, uint64_t offset, int readonly, int format) {
     d->fd = open(path, readonly ? O_RDONLY : O_RDWR);
     if (d->fd < 0) return -1;
     struct stat st;
@@ -16,16 +18,30 @@ int hv_disk_open(HvDisk *d, const char *path, uint64_t offset, int readonly) {
     d->offset = offset;
     d->size = (uint64_t)st.st_size - offset;
     d->readonly = readonly;
+    d->qcow2 = NULL;
+    char magic[4];
+    if (format == HV_FORMAT_QCOW2 || (format == HV_FORMAT_AUTO && !offset && pread(d->fd, magic, 4, 0) == 4 && !memcmp(magic, HV_QCOW2_MAGIC, 4))) {
+        d->qcow2 = hv_qcow2_open(d->fd, path, readonly, 0);
+        if (!d->qcow2) {
+            close(d->fd);
+            d->fd = -1;
+            return -1;
+        }
+        d->size = hv_qcow2_size(d->qcow2);
+    }
     return 0;
 }
 
 void hv_disk_close(HvDisk *d) {
+    hv_qcow2_close(d->qcow2);
+    d->qcow2 = NULL;
     if (d->fd >= 0) close(d->fd);
     d->fd = -1;
 }
 
 int hv_disk_read(HvDisk *d, uint64_t off, void *buf, uint64_t len) {
     if (off > d->size || len > d->size - off) return -1;
+    if (d->qcow2) return hv_qcow2_read(d->qcow2, off, buf, len);
     uint8_t *p = buf;
     while (len) {
         ssize_t n = pread(d->fd, p, len, (off_t)(d->offset + off));
@@ -39,6 +55,14 @@ int hv_disk_read(HvDisk *d, uint64_t off, void *buf, uint64_t len) {
 
 int hv_disk_write(HvDisk *d, uint64_t off, const void *buf, uint64_t len) {
     if (d->readonly || off > d->size || len > d->size - off) return -1;
+    if (d->qcow2) return hv_qcow2_write(d->qcow2, off, buf, len);
+    // A guest must not turn a raw image into qcow2, its header can name host files
+    if (off < 4 && len) {
+        uint8_t head[4];
+        if (pread(d->fd, head, 4, (off_t)d->offset) != 4) memset(head, 0, 4);
+        for (uint64_t i = off; i < 4 && i - off < len; i++) head[i] = ((const uint8_t *)buf)[i - off];
+        if (!d->offset && !memcmp(head, HV_QCOW2_MAGIC, 4)) return -1;
+    }
     const uint8_t *p = buf;
     while (len) {
         ssize_t n = pwrite(d->fd, p, len, (off_t)(d->offset + off));

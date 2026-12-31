@@ -29,6 +29,7 @@ set(WINVM_SOURCES
     devices/pl031.c
     devices/pl061.c
     devices/timer.c
+    devices/usb_msc.c
     devices/virtio.c
     devices/virtio_gpu.c
     devices/virtio_blk.c
@@ -38,6 +39,7 @@ set(WINVM_SOURCES
     host/args.c
     host/audio_android.c
     host/disk.c
+    host/qcow2.c
     host/jit_region_android.c
     host/net_slirp_stub.c
     host/winvm.c

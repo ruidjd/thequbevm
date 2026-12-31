@@ -6,12 +6,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MAX_DRIVES 4
+#define MAX_DRIVES HV_MAX_DRIVES
 #define MAX_PROPS 8
 
 typedef struct { char *key, *val; } Prop;
 typedef struct { char *head; Prop p[MAX_PROPS]; int n; } Opt;
-typedef struct { const char *id, *file; int pflash, readonly; } Drive;
+typedef struct { const char *id, *file; int readonly, cdrom, used, format, usb, skip; } Drive;
 
 #define FAIL(...) do { snprintf(err, errlen, __VA_ARGS__); return -1; } while (0)
 
@@ -68,9 +68,29 @@ static long number(const char *s, int allow_suffix) {
     return *end ? -1 : v;
 }
 
+// Add one guest disk, the board has two PCI slots and four USB ports
+static int add_disk(HvWinVmConfig *cfg, const char *file, int bus, int cdrom, int readonly, int bootindex, char *err, size_t errlen) {
+    int same = 0;
+    for (int i = 0; i < cfg->ndrives; i++) same += (cfg->drives[i].bus == HV_BUS_USB) == (bus == HV_BUS_USB);
+    if (bus == HV_BUS_USB && same >= HV_MAX_DRIVES - HV_MAX_PCI_DRIVES) FAIL("Only 4 USB drives are supported");
+    if (bus != HV_BUS_USB && same >= HV_MAX_PCI_DRIVES) FAIL("Only 2 NVMe or virtio disks are supported");
+    if (cdrom && bus != HV_BUS_USB) FAIL("media=cdrom needs -device usb-storage: %s", file);
+    cfg->drives[cfg->ndrives++] = (HvDriveConfig){file, bus, cdrom, readonly || cdrom, bootindex};
+    return 0;
+}
+
+// Boot letters, c is hard disk and d is CD drive
+static int set_boot(HvWinVmConfig *cfg, const char *s, char *err, size_t errlen) {
+    size_t n = strlen(s);
+    if (!n || n >= sizeof cfg->boot_order || strspn(s, "cd") != n)
+        FAIL("Bad -boot order: %s (use c for disk, d for CD-ROM)", s);
+    memcpy(cfg->boot_order, s, n + 1);
+    return 0;
+}
+
 int hv_args_parse(int argc, char **argv, HvWinVmConfig *cfg, char *err, size_t errlen) {
     Drive drives[MAX_DRIVES];
-    int ndrives = 0, ndisks = 0, npflash = 0;
+    int ndrives = 0, npflash = 0;
 
     memset(cfg, 0, sizeof(*cfg));
     cfg->ncpus = 4;
@@ -92,13 +112,22 @@ int hv_args_parse(int argc, char **argv, HvWinVmConfig *cfg, char *err, size_t e
             long v = number(val, 0);
             if (v < 0) FAIL("Bad CPU count: %s", val);
             cfg->ncpus = (int)v;
+        } else if (!strcmp(name, "-cdrom")) {
+            if (add_disk(cfg, val, HV_BUS_USB, 1, 1, -1, err, errlen)) return -1;
+        } else if (!strcmp(name, "-hda") || !strcmp(name, "-hdb")) {
+            if (add_disk(cfg, val, HV_BUS_NVME, 0, 0, -1, err, errlen)) return -1;
         } else if (!strcmp(name, "-nic")) {
             if (strcmp(val, "none")) FAIL("Networking is not available yet: -nic %s", val);
         } else {
             Opt o;
             if (split(val, &o)) FAIL("Cannot parse the value of %s", name);
 
-            if (!strcmp(name, "-accel")) {
+            if (!strcmp(name, "-boot")) {
+                const char *order = o.head;
+                if (!order) order = prop(&o, "order");
+                if (!order) FAIL("-boot needs c, d or order=");
+                if (set_boot(cfg, order, err, errlen)) return -1;
+            } else if (!strcmp(name, "-accel")) {
                 const char *tb = prop(&o, "tb-size");
                 if (!o.head || strcmp(o.head, "tcg")) FAIL("Only -accel tcg is supported");
                 if (tb) {
@@ -120,25 +149,62 @@ int hv_args_parse(int argc, char **argv, HvWinVmConfig *cfg, char *err, size_t e
                     if (ndrives >= MAX_DRIVES || !prop(&o, "id")) FAIL("Bad -drive: needs id=, up to %d drives", MAX_DRIVES);
                     drives[ndrives].id = prop(&o, "id");
                     drives[ndrives].file = file;
-                    drives[ndrives].readonly = ro && !strcmp(ro, "on");
+                    const char *media = prop(&o, "media");
+                    drives[ndrives].cdrom = 0;
+                    drives[ndrives].usb = 0;
+                    drives[ndrives].skip = 0;
+                    if (media) {
+                        if (!strcmp(media, "cdrom")) drives[ndrives].cdrom = 1;
+                        else if (!strcmp(media, "usb")) drives[ndrives].usb = 1;
+                        else if (!strcmp(media, "floppy") || !strcmp(media, "shared")) drives[ndrives].skip = 1;
+                        else if (strcmp(media, "disk")) FAIL("Bad media: %s", media);
+                    }
+                    drives[ndrives].used = 0;
+                    const char *format = prop(&o, "format");
+                    if (format && strcmp(format, "raw") && strcmp(format, "qcow2")) FAIL("Unsupported format: %s", format);
+                    if (!format) drives[ndrives].format = HV_FORMAT_AUTO;
+                    else if (!strcmp(format, "raw")) drives[ndrives].format = HV_FORMAT_RAW;
+                    else drives[ndrives].format = HV_FORMAT_QCOW2;
+                    drives[ndrives].readonly = 0;
+                    if (drives[ndrives].cdrom) drives[ndrives].readonly = 1;
+                    if (ro && (!strcmp(ro, "on") || !strcmp(ro, "true"))) drives[ndrives].readonly = 1;
                     ndrives++;
                 } else {
                     FAIL("-drive needs if=pflash or if=none");
                 }
             } else if (!strcmp(name, "-device")) {
                 if (!o.head) FAIL("-device needs a device name");
-                int nvme = !strcmp(o.head, "nvme");
-                int virtio = !strcmp(o.head, "virtio-blk-pci");
-                if (nvme || virtio) {
-                    const char *id = prop(&o, "drive"), *file = NULL;
-                    int ro = 0;
+                const char *ref = prop(&o, "drive");
+                int skipped = -1;
+                for (int k = 0; ref && k < ndrives; k++)
+                    if (!strcmp(drives[k].id, ref) && drives[k].skip) skipped = k;
+                if (skipped >= 0) continue; // drive type the board does not have
+                // old saved interface names become NVMe
+                static const char *const old[] = {"ahci", "ide", "virtio-scsi-pci", "lsi53c895a", "piix3-ide", "piix4-ide", "esp"};
+                int bus = -1;
+                if (!strcmp(o.head, "nvme")) bus = HV_BUS_NVME;
+                else if (!strcmp(o.head, "virtio") || !strcmp(o.head, "virtio-blk-pci")) bus = HV_BUS_VIRTIO;
+                else if (!strcmp(o.head, "usb") || !strcmp(o.head, "usb-storage")) bus = HV_BUS_USB;
+                for (size_t k = 0; k < sizeof old / sizeof old[0]; k++)
+                    if (!strcmp(o.head, old[k])) bus = HV_BUS_NVME;
+                if (bus >= 0) {
+                    const char *id = prop(&o, "drive"), *bi = prop(&o, "bootindex");
+                    Drive *d = NULL;
                     for (int k = 0; id && k < ndrives; k++)
-                        if (!strcmp(drives[k].id, id)) { file = drives[k].file; ro = drives[k].readonly; }
-                    if (!file) FAIL("%s needs drive= naming an earlier -drive", o.head);
-                    if (ndisks == 0) { cfg->disk0 = file; cfg->disk0_virtio = virtio; cfg->disk0_readonly = ro; }
-                    else if (ndisks == 1) { cfg->disk1 = file; cfg->disk1_virtio = virtio; cfg->disk1_readonly = ro; }
-                    else FAIL("The board has only two disk slots");
-                    ndisks++;
+                        if (!strcmp(drives[k].id, id)) d = &drives[k];
+                    if (!d || d->used) FAIL("%s needs drive= naming an earlier, unused -drive", o.head);
+                    d->used = 1;
+                    long index = -1;
+                    if (bi) {
+                        char *end;
+                        index = strtol(bi, &end, 10);
+                        if (end == bi || *end || index < 0 || index > 999) FAIL("Bad bootindex: %s", bi);
+                    }
+                    if (d->cdrom || d->usb) bus = HV_BUS_USB;
+                    if (add_disk(cfg, d->file, bus, d->cdrom, d->readonly, (int)index, err, errlen)) return -1;
+                    cfg->drives[cfg->ndrives - 1].format = d->format;
+                } else if (!strcmp(o.head, "usb-mouse") || !strcmp(o.head, "usb-tablet")) {
+                    cfg->mouse_relative = !strcmp(o.head, "usb-mouse");
                 } else if (!strcmp(o.head, "intel-hda")) {
                     cfg->enable_sound = 1;
                 } else if (!strcmp(o.head, "ramfb")) {

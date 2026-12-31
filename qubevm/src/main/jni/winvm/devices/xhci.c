@@ -47,6 +47,30 @@ enum { CC_SUCCESS = 1, CC_TRB_ERROR = 5, CC_STALL = 6, CC_SLOTS_FULL = 9, CC_SHO
 
 #define HID_DCI_IN 3 // endpoint 1 IN
 #define GAMEPAD_PORT 3
+#define STORAGE_PORT 4 // first of the storage ports
+#define BULK_IN_DCI 3  // endpoint 1 IN
+#define BULK_OUT_DCI 4 // endpoint 2 OUT
+
+// Storage ports, USB mass storage at high speed
+
+static const uint8_t msc_device_desc[18] = {
+    18, 1, 0x00, 0x02, 0, 0, 0, 64,
+    0xf4, 0x46, 0x01, 0x00,
+    0x00, 0x01, 1, 8, 9, 1,
+};
+
+static const uint8_t msc_qualifier_desc[10] = {10, 6, 0x00, 0x02, 0, 0, 0, 64, 1, 0};
+
+static const uint8_t msc_config_desc[32] = {
+    9, 2, 32, 0, 1, 1, 0, 0x80, 50,
+    9, 4, 0, 0, 2, 8, 6, 0x50, 0,  // mass storage with SCSI commands
+    7, 5, 0x81, 2, 0x00, 0x02, 0,  // EP1 IN, bulk, 512 bytes
+    7, 5, 0x02, 2, 0x00, 0x02, 0,  // EP2 OUT, bulk, 512 bytes
+};
+
+static int is_storage_port(int port) {
+    return port >= STORAGE_PORT && port < STORAGE_PORT + HV_XHCI_STORAGE;
+}
 
 // ---- Port 1, USB HID 1.11 Boot Keyboard ----
 
@@ -124,6 +148,29 @@ static const uint8_t tab_config_desc[34] = {
     7, 5, 0x81, 3, 8, 0, 1,                                       // EP1 IN, 8 bytes max, 1 ms
 };
 
+// Relative mouse, 4 byte report with buttons, X, Y and wheel
+static const uint8_t mouse_report_desc[] = {
+    0x05, 0x01, 0x09, 0x02, 0xa1, 0x01, 0x09, 0x01, 0xa1, 0x00,
+    0x05, 0x09, 0x19, 1, 0x29, 3, 0x15, 0, 0x25, 1, 0x95, 3, 0x75, 1, 0x81, 2,
+    0x95, 1, 0x75, 5, 0x81, 1,
+    0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38,
+    0x15, 0x81, 0x25, 0x7f, 0x75, 8, 0x95, 3, 0x81, 6,
+    0xc0, 0xc0,
+};
+
+static const uint8_t mouse_device_desc[18] = {
+    18, 1, 0x00, 0x02, 0, 0, 0, 64,
+    0x27, 0x06, 0x02, 0x00,
+    0x00, 0x01, 1, 2, 5, 1,
+};
+
+static const uint8_t mouse_config_desc[34] = {
+    9, 2, 34, 0, 1, 1, 0, 0xa0, 50,
+    9, 4, 0, 0, 1, 3, 1, 2, 0,
+    9, 0x21, 0x01, 0x01, 0, 1, 0x22, sizeof mouse_report_desc, 0,
+    7, 5, 0x81, 3, 4, 0, 1,
+};
+
 // Cross-platform HID gamepad. The report contains four LE stick axes, two
 // triggers, 16 button bits and a hat switch with a neutral position.
 static const uint8_t gamepad_report_desc[] = {
@@ -160,6 +207,8 @@ static const char *const strings[] = {
     "TAB01",
     "QubeVM Gamepad",
     "PAD01",
+    "QubeVM USB Storage",
+    NULL, // serial number, built per port
 };
 
 static int xlog(void) {
@@ -307,7 +356,41 @@ static int control(HvXhci *x, HvXhciSlot *sl, const uint8_t setup[8], uint8_t *o
     const uint8_t *dev_d = is_gamepad ? gamepad_device_desc : is_tab ? tab_device_desc : kbd_device_desc;
     const uint8_t *cfg_d = is_gamepad ? gamepad_config_desc : is_tab ? tab_config_desc : kbd_config_desc;
     const uint8_t *rep_d = is_gamepad ? gamepad_report_desc : is_tab ? tab_report_desc : kbd_report_desc;
+    if (is_tab && x->mouse_relative) {
+        dev_d = mouse_device_desc;
+        cfg_d = mouse_config_desc;
+        rep_d = mouse_report_desc;
+    }
     int rep_d_len = cfg_d[25] | cfg_d[26] << 8;
+
+    if (is_storage_port(sl->port)) {
+        if (type == 0xa1 && req == 0xfe) { // GET MAX LUN
+            tmp[0] = 0;
+            src = tmp, len = 1;
+            goto done;
+        }
+        if (type == 0x21 && req == 0xff) { // Mass storage reset
+            hv_usb_msc_reset(&x->msc[sl->port - STORAGE_PORT]);
+            return 0;
+        }
+        if (type == 0x80 && req == 6) {
+            int dt = value >> 8, idx = value & 0xff;
+            if (dt == 1) { src = msc_device_desc, len = 18; goto done; }
+            if (dt == 2) { src = msc_config_desc, len = 32; goto done; }
+            if (dt == 6) { src = msc_qualifier_desc, len = 10; goto done; }
+            if (dt == 3 && idx == 9) { // serial, must differ between devices
+                char s[13];
+                snprintf(s, sizeof s, "0123456789%02X", sl->port);
+                tmp[0] = 26, tmp[1] = 3;
+                for (int i = 0; i < 12; i++) tmp[2 + 2 * i] = (uint8_t)s[i], tmp[3 + 2 * i] = 0;
+                src = tmp, len = 26;
+                goto done;
+            }
+            if (dt != 3) return -1;
+        }
+        if (type == 0x81 && req == 6) return -1; // no HID descriptors
+        if (type == 0xa1) return -1;
+    }
 
     if (type == 0x80 && req == 6) { // GET_DESCRIPTOR (device)
         uint8_t dt = value >> 8, idx = value & 0xff;
@@ -317,7 +400,7 @@ static int control(HvXhci *x, HvXhciSlot *sl, const uint8_t setup[8], uint8_t *o
             if (idx == 0) {
                 tmp[0] = 4, tmp[1] = 3, tmp[2] = 0x09, tmp[3] = 0x04;
                 src = tmp, len = 4;
-            } else if (idx < sizeof strings / sizeof strings[0]) {
+            } else if (idx < sizeof strings / sizeof strings[0] && strings[idx]) {
                 const char *s = strings[idx];
                 int n = (int)strlen(s);
                 tmp[0] = (uint8_t)(2 + 2 * n), tmp[1] = 3;
@@ -347,7 +430,11 @@ static int control(HvXhci *x, HvXhciSlot *sl, const uint8_t setup[8], uint8_t *o
             memcpy(tmp, x->gamepad_state, sizeof x->gamepad_state);
             pthread_mutex_unlock(&x->mu);
             src = tmp, len = sizeof x->gamepad_state;
-        } else if (is_tab) src = x->tab_state, len = 6;
+        } else if (is_tab) {
+            src = x->tab_state;
+            if (x->mouse_relative) len = 4;
+            else len = 6;
+        }
         else src = x->state, len = 8;
     } else if (type == 0xa1 && req == 2) { // GET_IDLE
         tmp[0] = sl->idle;
@@ -367,6 +454,7 @@ static int control(HvXhci *x, HvXhciSlot *sl, const uint8_t setup[8], uint8_t *o
     } else {
         return -1;
     }
+done:
     if (len > max) len = max;
     memcpy(out, src, (size_t)len);
     return len;
@@ -460,6 +548,81 @@ static void run_ep0(HvXhci *x, int slot) {
     }
 }
 
+// Run one bulk TD. Returns 0 if there is nothing to do yet
+static int run_bulk_td(HvXhci *x, int slot, int dci) {
+    HvXhciSlot *sl = &x->slots[slot];
+    HvUsbMsc *msc = &x->msc[sl->port - STORAGE_PORT];
+    HvXhciRing *r = &sl->ep[dci];
+    int in = dci == BULK_IN_DCI;
+    uint32_t trb[4];
+    uint64_t at;
+    uint32_t edtla = 0;
+    int short_td = 0;
+
+    if (!ring_peek(x, r, trb, &at)) return 0;
+    if (in && msc->state != HV_MSC_DATA_IN && msc->state != HV_MSC_CSW) return 0; // NAK
+    if (!in && msc->state != HV_MSC_CBW && msc->state != HV_MSC_DATA_OUT) return 0;
+
+    do {
+        int type = (trb[3] >> 10) & 0x3f;
+        int ioc = (trb[3] >> 5) & 1;
+        int ch = (trb[3] >> 4) & 1;
+        int isp = (trb[3] >> 2) & 1;
+        ring_advance(r);
+        if (type == TRB_NORMAL) {
+            uint64_t buf = (uint64_t)trb[1] << 32 | trb[0];
+            uint32_t want = trb[2] & 0x1ffff, done = 0;
+            if (!short_td) {
+                while (!short_td && done < want) {
+                    uint32_t chunk = want - done;
+                    if (chunk > sizeof x->msc_buf) chunk = sizeof x->msc_buf;
+                    int n;
+                    if (in) {
+                        n = hv_usb_msc_in(msc, x->msc_buf, chunk);
+                        if (n > 0) wr(x, buf + done, x->msc_buf, (unsigned)n);
+                    } else {
+                        rd(x, buf + done, x->msc_buf, chunk);
+                        n = hv_usb_msc_out(msc, x->msc_buf, chunk);
+                    }
+                    if (n > 0) done += (uint32_t)n;
+                    if (n < (int)chunk) short_td = 1;
+                    // the CSW is its own transfer, never append it to data
+                    else if (in && msc->state != HV_MSC_DATA_IN && done < want) short_td = 1;
+                }
+                if (!ioc && isp && done < want) transfer_event(x, at, CC_SHORT_PACKET, want - done, slot, dci);
+            }
+            edtla += done;
+            if (ioc) {
+                int cc = CC_SUCCESS;
+                if (short_td) cc = CC_SHORT_PACKET;
+                transfer_event(x, at, cc, want - done, slot, dci);
+            }
+        } else if (type == TRB_EVENT_DATA) {
+            uint64_t ev = (uint64_t)trb[1] << 32 | trb[0];
+            int cc = CC_SUCCESS;
+            if (short_td) cc = CC_SHORT_PACKET;
+            if (ioc) transfer_event_ed(x, (int)(trb[2] >> 22), ev, cc, edtla, slot, dci);
+            edtla = 0;
+        } else if (ioc) {
+            transfer_event(x, at, CC_SUCCESS, 0, slot, dci);
+        }
+        if (!ch) break;
+    } while (ring_peek(x, r, trb, &at));
+    return 1;
+}
+
+// A queued IN transfer may wait for OUT data, so run both until neither moves
+static void run_bulk(HvXhci *x, int slot) {
+    HvXhciSlot *sl = &x->slots[slot];
+    if (!is_storage_port(sl->port) || !x->msc[sl->port - STORAGE_PORT].disk) return;
+    int progress = 1;
+    for (int guard = 0; progress && guard < 4096; guard++) {
+        progress = 0;
+        if (sl->ep_running[BULK_OUT_DCI]) progress |= run_bulk_td(x, slot, BULK_OUT_DCI);
+        if (sl->ep_running[BULK_IN_DCI]) progress |= run_bulk_td(x, slot, BULK_IN_DCI);
+    }
+}
+
 static int deliver_hid_in(HvXhci *x, int slot, const uint8_t *report, uint32_t rep_len) {
     HvXhciRing *r = &x->slots[slot].ep[HID_DCI_IN];
     uint32_t trb[4];
@@ -539,7 +702,9 @@ static void run_ep_in(HvXhci *x) {
         int slot = x->tab_slot;
         while (x->thead != x->ttail) {
             const uint8_t *rep = x->tab_reports[x->thead % HV_XHCI_REPORTS];
-            if (!deliver_hid_in(x, slot, rep, 6)) break;
+            uint32_t rep_len = 6;
+            if (x->mouse_relative) rep_len = 4;
+            if (!deliver_hid_in(x, slot, rep, rep_len)) break;
             x->thead++;
             x->delivered++;
             if (xlog() && x->delivered <= 24)
@@ -748,7 +913,10 @@ static void run_commands(HvXhci *x) {
 static void ports_connect_init(HvXhci *x) {
     for (int p = 0; p < HV_XHCI_PORTS; p++) {
         x->portsc[p] = PORT_PP;
-        if (p != GAMEPAD_PORT - 1 || x->gamepad_connected) {
+        if (is_storage_port(p + 1)) {
+            if (x->msc[p + 1 - STORAGE_PORT].disk)
+                x->portsc[p] |= PORT_CCS | PORT_CSC | ((uint32_t)SPEED_HIGH << PORT_SPEED_SHIFT) | (7u << PORT_PLS_SHIFT);
+        } else if (p != GAMEPAD_PORT - 1 || x->gamepad_connected) {
             x->portsc[p] |= PORT_CCS | PORT_CSC | ((uint32_t)SPEED_FULL << PORT_SPEED_SHIFT) | (7u << PORT_PLS_SHIFT);
         }
     }
@@ -760,6 +928,7 @@ static void port_write(HvXhci *x, int p, uint32_t v) {
     s &= ~(v & PORT_CHANGES);
     if (v & PORT_PED) s &= ~PORT_PED;
     if ((v & PORT_PR) && (s & PORT_CCS)) {
+        if (is_storage_port(p + 1)) hv_usb_msc_reset(&x->msc[p + 1 - STORAGE_PORT]);
         s = (s & ~(0xfu << PORT_PLS_SHIFT)) | PORT_PED | PORT_PRC;
         x->portsc[p] = s;
         port_event(x, p);
@@ -789,6 +958,7 @@ static void reset(HvXhci *x) {
     memset(x->intr, 0, sizeof x->intr);
     for (int i = 0; i < HV_XHCI_INTRS; i++) x->intr[i].pcs = 1;
     memset(x->slots, 0, sizeof x->slots);
+    for (int i = 0; i < HV_XHCI_STORAGE; i++) hv_usb_msc_reset(&x->msc[i]);
     x->kbd_slot = 0;
     x->tab_slot = 0;
     x->gamepad_slot = 0;
@@ -961,9 +1131,22 @@ static void bar_write(HvPciDev *d, int bar, uint64_t off, uint64_t v, unsigned s
             if (state != 1) set_ep_state(x, slot, dci, 1);
             x->slots[slot].ep_running[dci] = 1;
             if (dci == 1) run_ep0(x, slot);
+            else if (is_storage_port(x->slots[slot].port)) run_bulk(x, slot);
             else if (dci == HID_DCI_IN) run_ep_in(x);
         }
     }
+}
+
+int hv_xhci_attach_storage(HvXhci *x, HvDisk *disk, int cdrom) {
+    for (int i = 0; i < HV_XHCI_STORAGE; i++) {
+        if (x->msc[i].disk) continue;
+        x->msc[i].disk = disk;
+        x->msc[i].cdrom = cdrom;
+        int p = STORAGE_PORT - 1 + i;
+        x->portsc[p] |= PORT_CCS | PORT_CSC | ((uint32_t)SPEED_HIGH << PORT_SPEED_SHIFT) | (7u << PORT_PLS_SHIFT);
+        return p + 1;
+    }
+    return -1;
 }
 
 void hv_xhci_key(HvXhci *x, uint8_t usage, int down) {
@@ -991,7 +1174,7 @@ void hv_xhci_key(HvXhci *x, uint8_t usage, int down) {
 }
 
 void hv_xhci_tablet(HvXhci *x, int abs_x, int abs_y, uint8_t buttons, int8_t wheel) {
-    if (!x) return;
+    if (!x || x->mouse_relative) return;
     if (abs_x < 0) abs_x = 0;
     if (abs_x > 32767) abs_x = 32767;
     if (abs_y < 0) abs_y = 0;
@@ -1019,6 +1202,34 @@ void hv_xhci_tablet(HvXhci *x, int abs_x, int abs_y, uint8_t buttons, int8_t whe
     }
     if (x->ttail - x->thead < HV_XHCI_REPORTS)
         memcpy(x->tab_reports[x->ttail++ % HV_XHCI_REPORTS], rep, 6);
+    pthread_mutex_unlock(&x->mu);
+    hv_machine_wake(x->m);
+}
+
+static int clamp_delta(int v) {
+    if (v > 127) return 127;
+    if (v < -127) return -127;
+    return v;
+}
+
+void hv_xhci_mouse(HvXhci *x, int dx, int dy, uint8_t buttons, int8_t wheel) {
+    if (!x || !x->mouse_relative) return;
+    pthread_mutex_lock(&x->mu);
+    memset(x->tab_state, 0, sizeof x->tab_state);
+    x->tab_state[0] = buttons & 0x07;
+    // one report holds at most 127 per axis, so a long move takes several
+    do {
+        int sx = clamp_delta(dx), sy = clamp_delta(dy);
+        if (x->ttail - x->thead >= HV_XHCI_REPORTS) break;
+        uint8_t *rep = x->tab_reports[x->ttail++ % HV_XHCI_REPORTS];
+        rep[0] = buttons & 0x07;
+        rep[1] = (uint8_t)sx;
+        rep[2] = (uint8_t)sy;
+        rep[3] = (uint8_t)wheel;
+        wheel = 0;
+        dx -= sx;
+        dy -= sy;
+    } while (dx || dy);
     pthread_mutex_unlock(&x->mu);
     hv_machine_wake(x->m);
 }

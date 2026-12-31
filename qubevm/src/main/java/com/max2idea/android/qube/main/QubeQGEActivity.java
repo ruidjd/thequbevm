@@ -69,6 +69,7 @@ import com.max2idea.android.qube.keyboard.KeyboardUtils;
 import com.max2idea.android.qube.keymapper.KeyMapManager;
 import com.max2idea.android.qube.virtualkeys.VirtualKeys;
 import com.max2idea.android.qube.log.Logger;
+import com.max2idea.android.qube.machine.ArchDefinitions;
 import com.max2idea.android.qube.machine.Machine;
 import com.max2idea.android.qube.machine.MachineAction;
 import com.max2idea.android.qube.machine.MachineController;
@@ -155,6 +156,7 @@ public class QubeQGEActivity extends AppCompatActivity
     // touchscreen mode sets it straight from the touch point
     private float cursorX, cursorY;
     private int pointerButtonMask = 0;
+    private int sentX, sentY;
 
     public void showHints() {
         ToastUtils.toastShortTop(this, getString(R.string.PressVolumeDownForRightClick));
@@ -863,7 +865,17 @@ public class QubeQGEActivity extends AppCompatActivity
         if ((pointerButtonMask & 1) != 0) buttons |= 1;
         if ((pointerButtonMask & 4) != 0) buttons |= 2;
         if ((pointerButtonMask & 2) != 0) buttons |= 4;
-        VMExecutor.nativeTablet(cursorX / (float) vmWidth, cursorY / (float) vmHeight, buttons, wheel);
+        if (isUsbMouse()) {
+            VMExecutor.nativeMouse((int) cursorX - sentX, (int) cursorY - sentY, buttons, wheel);
+            sentX = (int) cursorX;
+            sentY = (int) cursorY;
+        } else {
+            VMExecutor.nativeTablet(cursorX / (float) vmWidth, cursorY / (float) vmHeight, buttons, wheel);
+        }
+    }
+
+    private boolean isUsbMouse() {
+        return ArchDefinitions.USB_MOUSE.equals(MachineController.getInstance().getMachine().getMouse());
     }
 
     private void sendWinVmKeysym(long keysym, boolean down) {
@@ -1329,8 +1341,13 @@ public class QubeQGEActivity extends AppCompatActivity
         relativePointerMode = true;
         if (vmWidth <= 0 || vmHeight <= 0)
             return;
-        cursorX = clamp(cursorX + dx, 0, vmWidth - 1);
-        cursorY = clamp(cursorY + dy, 0, vmHeight - 1);
+        if (isUsbMouse()) {
+            cursorX += dx;
+            cursorY += dy;
+        } else {
+            cursorX = clamp(cursorX + dx, 0, vmWidth - 1);
+            cursorY = clamp(cursorY + dy, 0, vmHeight - 1);
+        }
         winVmPointer(0);
     }
 

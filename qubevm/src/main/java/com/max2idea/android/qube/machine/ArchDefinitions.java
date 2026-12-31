@@ -40,9 +40,13 @@ public class ArchDefinitions {
         return values;
     }
 
+    public static final String USB_TABLET = "usb-tablet";
+    public static final String USB_MOUSE = "usb-mouse";
+
     public static ArrayList<String> getMouseValues(Context context) {
         ArrayList<String> values = new ArrayList<>();
-        values.add("usb-tablet");
+        values.add(USB_TABLET);
+        values.add(USB_MOUSE);
         return values;
     }
 

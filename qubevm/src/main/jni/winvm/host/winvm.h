@@ -10,12 +10,10 @@
 typedef struct HvWinVmConfig {
     const char *code_fd;      // 64 MB EDK2 UEFI firmware (read-only)
     const char *vars_fd;      // 64 MB UEFI NVRAM (read/write persistent)
-    const char *disk0;        // Primary NVMe disk image (raw)
-    const char *disk1;        // Optional secondary/installer disk image 
-    int disk0_virtio;         // Primary disk on virtio-blk instead of NVMe
-    int disk0_readonly;
-    int disk1_readonly;
-    int disk1_virtio;         // Secondary disk on virtio-blk instead of NVMe
+    HvDriveConfig drives[HV_MAX_DRIVES]; // in command line order
+    int ndrives;
+    char boot_order[8];       // Boot letters, c is disk and d is CD drive, empty lets firmware decide
+    int mouse_relative;       // relative mouse instead of absolute tablet
     int ncpus;
     uint64_t ram_mb;
     size_t jit_bytes;
@@ -46,6 +44,7 @@ void hv_winvm_key_hid(uint8_t usage, int down);
 void hv_winvm_key_linux(uint16_t code, int down);
 // Normalized tablet pointer, x_norm, y_norm in [0.0, 1.0] mapped to 0..32767,
 // buttons, bit0=Left, bit1=Right, bit2=Middle, wheel, -127..127.
+void hv_winvm_mouse(int dx, int dy, uint8_t buttons, int8_t wheel);
 void hv_winvm_tablet(double x_norm, double y_norm, uint8_t buttons, int8_t wheel);
 void hv_winvm_gamepad(const HvGamepadState *state);
 void hv_winvm_send_ctrl_alt_del(void);

@@ -86,9 +86,23 @@ typedef struct HvWinVirt {
     void (*poll)(void);
 } HvWinVirt;
 
+#define HV_MAX_DRIVES 6
+#define HV_MAX_PCI_DRIVES 2
+
+enum { HV_BUS_NVME, HV_BUS_VIRTIO, HV_BUS_USB };
+
+typedef struct HvDriveConfig {
+    const char *file;
+    int bus;        // one of the HV_BUS values
+    int cdrom;      // USB only
+    int readonly;
+    int bootindex;  // lower boots first, negative means not set
+    int format;     // one of the HV_FORMAT values
+} HvDriveConfig;
+
 int hv_winvirt_create(HvWinVirt *b, HvMachine *m, HvCpu *cpu, int ncpus, uint64_t ram_size,
                       void *prealloc_ram, const char *code_fd_path, const char *vars_fd_path,
-                      HvDisk *disk0, HvDisk *disk1, int disk0_virtio, int disk1_virtio,
+                      HvDisk *disks, const HvDriveConfig *drives, int ndrives, const char *boot_order,
                       const uint8_t mac[6], int enable_sound, int enable_virtual_display);
 void hv_winvirt_reset_cpu(HvWinVirt *b);
 void hv_winvirt_power_button(HvWinVirt *b);

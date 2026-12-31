@@ -20,8 +20,8 @@ static HvCpu cpus[HV_MAX_CPUS];
 static pthread_t sec_threads[HV_MAX_CPUS];
 static int ncpus = 1;
 static HvWinVirt board;
-static HvDisk disk0 = {.fd = -1};
-static HvDisk disk1 = {.fd = -1};
+static HvDisk disks[HV_MAX_DRIVES];
+static int ndisks;
 static int net_on;
 static _Atomic int stop_requested;
 
@@ -141,16 +141,12 @@ int hv_winvm_create(const HvWinVmConfig *c, char *err, size_t errlen) {
     sigaction(SIGSEGV, &ill, &prior_segv);
     signal(SIGPIPE, SIG_IGN);
 
-    HvDisk *d0_ptr = NULL, *d1_ptr = NULL;
-    if (c->disk0 && *c->disk0) {
-        if (hv_disk_open(&disk0, c->disk0, 0, c->disk0_readonly) != 0)
-            return fail(err, errlen, "Cannot open primary NVMe disk image.");
-        d0_ptr = &disk0;
-    }
-    if (c->disk1 && *c->disk1) {
-        if (hv_disk_open(&disk1, c->disk1, 0, c->disk1_readonly) != 0)
-            return fail(err, errlen, "Cannot open secondary/installer disk image.");
-        d1_ptr = &disk1;
+    for (ndisks = 0; ndisks < c->ndrives; ndisks++) {
+        const HvDriveConfig *d = &c->drives[ndisks];
+        if (hv_disk_open(&disks[ndisks], d->file, 0, d->readonly, d->format) != 0) {
+            snprintf(err, errlen, "Cannot open disk image: %s", d->file);
+            return -1;
+        }
     }
 
     size_t jit = c->jit_bytes ? c->jit_bytes : ((size_t)768 << 20);
@@ -167,7 +163,7 @@ int hv_winvm_create(const HvWinVmConfig *c, char *err, size_t errlen) {
     uint64_t ram_bytes = (c->ram_mb ? c->ram_mb : 4096ULL) << 20;
     static const uint8_t mac[6] = {0x02, 0x57, 0x49, 0x4e, 0x00, 0x01};
     if (hv_winvirt_create(&board, &m, cpus, ncpus, ram_bytes, c->prealloc_ram, c->code_fd, c->vars_fd,
-                          d0_ptr, d1_ptr, c->disk0_virtio, c->disk1_virtio, mac, c->enable_sound,
+                          disks, c->drives, c->ndrives, c->boot_order, mac, c->enable_sound,
                           c->enable_virtual_display) != 0) {
         return fail(err, errlen, "Cannot create virtual ARM64 Windows board (insufficient RAM or missing firmware).");
     }
@@ -177,6 +173,7 @@ int hv_winvm_create(const HvWinVmConfig *c, char *err, size_t errlen) {
         if (hv_net_attach(&m, board.net) == 0) net_on = 1;
         else fprintf(stderr, "winvm: user-mode SLIRP networking unavailable\n");
     }
+    if (board.usb) board.usb->mouse_relative = c->mouse_relative;
     if (board.hda && c->enable_sound) hv_audio_attach_hda(board.hda);
     board.poll = board_poll;
 
@@ -233,8 +230,7 @@ static void join_secondaries(void) {
 }
 
 void hv_winvm_flush_disks(void) {
-    if (disk0.fd >= 0) hv_disk_sync(&disk0);
-    if (disk1.fd >= 0) hv_disk_sync(&disk1);
+    for (int i = 0; i < ndisks; i++) hv_disk_sync(&disks[i]);
 }
 
 int hv_winvm_run_cpu0(void) {
@@ -332,6 +328,10 @@ void hv_winvm_key_hid(uint8_t usage, int down) {
 
 void hv_winvm_key_linux(uint16_t code, int down) {
     if (board.usb) hv_xhci_key_linux(board.usb, code, down);
+}
+
+void hv_winvm_mouse(int dx, int dy, uint8_t buttons, int8_t wheel) {
+    if (board.usb) hv_xhci_mouse(board.usb, dx, dy, buttons, wheel);
 }
 
 void hv_winvm_tablet(double x_norm, double y_norm, uint8_t buttons, int8_t wheel) {
