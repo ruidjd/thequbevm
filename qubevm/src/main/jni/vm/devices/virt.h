@@ -100,7 +100,7 @@ typedef struct VmDriveConfig {
     int format;     // one of the VM_FORMAT values
 } VmDriveConfig;
 
-int vm_virt_create(VmVirt *b, VmMachine *m, VmCpu *cpu, int ncpus, uint64_t ram_size, void *prealloc_ram, const char *code_fd_path, const char *vars_fd_path, VmDisk *disks, const VmDriveConfig *drives, int ndrives, const char *boot_order, const uint8_t mac[6], int enable_sound, int enable_virtual_display, const char *pc_name);
+int vm_virt_create(VmVirt *b, VmMachine *m, VmCpu *cpu, int ncpus, uint64_t ram_size, void *prealloc_ram, const char *code_fd_path, const char *vars_fd_path, VmDisk *disks, const VmDriveConfig *drives, int ndrives, const char *boot_order, const uint8_t mac[6], int enable_sound, int enable_virtual_display, int enable_net, const char *pc_name);
 void vm_virt_reset_cpu(VmVirt *b);
 void vm_virt_power_button(VmVirt *b);
 

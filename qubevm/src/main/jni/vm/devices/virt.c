@@ -117,7 +117,7 @@ static void add_boot_order(VmVirt *b, const VmDriveConfig *drives, char path[][8
     if (len) vm_fw_cfg_add_file(b->fw_cfg, "bootorder", list, (uint32_t)len + 1);
 }
 
-int vm_virt_create(VmVirt *b, VmMachine *m, VmCpu *cpu, int ncpus, uint64_t ram_size, void *prealloc_ram, const char *code_fd_path, const char *vars_fd_path, VmDisk *disks, const VmDriveConfig *drives, int ndrives, const char *boot_order, const uint8_t mac[6], int enable_sound, int enable_virtual_display, const char *pc_name) {
+int vm_virt_create(VmVirt *b, VmMachine *m, VmCpu *cpu, int ncpus, uint64_t ram_size, void *prealloc_ram, const char *code_fd_path, const char *vars_fd_path, VmDisk *disks, const VmDriveConfig *drives, int ndrives, const char *boot_order, const uint8_t mac[6], int enable_sound, int enable_virtual_display, int enable_net, const char *pc_name) {
     memset(b, 0, sizeof *b);
     b->m = m;
     b->cpu = cpu;
@@ -176,7 +176,7 @@ int vm_virt_create(VmVirt *b, VmMachine *m, VmCpu *cpu, int ncpus, uint64_t ram_
     vm_pcie_set_its(b->pcie, b->its, VIRT_GIC_TRANSLATER);
 
     static const uint8_t default_mac[6] = {0x02, 0x57, 0x49, 0x4e, 0x00, 0x01};
-    b->net = vm_virtio_net_create(m, b->pcie, mac ? mac : default_mac);
+    if (enable_net) b->net = vm_virtio_net_create(m, b->pcie, mac ? mac : default_mac);
     char path[VM_MAX_DRIVES][80];
     int npci = 0;
 

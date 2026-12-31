@@ -164,7 +164,7 @@ int vm_vm_create(const VmVmConfig *c, char *err, size_t errlen) {
 
     uint64_t ram_bytes = (c->ram_mb ? c->ram_mb : 4096ULL) << 20;
     static const uint8_t mac[6] = {0x02, 0x57, 0x49, 0x4e, 0x00, 0x01};
-    if (vm_virt_create(&board, &m, cpus, ncpus, ram_bytes, c->prealloc_ram, c->code_fd, c->vars_fd, disks, c->drives, c->ndrives, c->boot_order, mac, c->enable_sound, c->enable_virtual_display, c->pc_name) != 0) {
+    if (vm_virt_create(&board, &m, cpus, ncpus, ram_bytes, c->prealloc_ram, c->code_fd, c->vars_fd, disks, c->drives, c->ndrives, c->boot_order, mac, c->enable_sound, c->enable_virtual_display, !c->no_net, c->pc_name) != 0) {
         return fail(err, errlen, "Cannot create virtual ARM64 Windows board (insufficient RAM or missing firmware).");
     }
     vm_virt_reset_cpu(&board);

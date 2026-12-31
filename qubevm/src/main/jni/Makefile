@@ -27,6 +27,7 @@ SLIRP_PREFIX := $(DEPS_DIR)/libslirp
 
 deps: glib libslirp
 	@ls -la $(GLIB_PREFIX)/lib/libglib-2.0.a $(SLIRP_PREFIX)/lib/libslirp.a
+	@mkdir -p ../assets/roms/etc/ && printf "nameserver 1.1.1.1\n\n" > ../assets/roms/etc/resolv.conf
 
 gen-cross:
 	@mkdir -p $(DEPS_DIR)

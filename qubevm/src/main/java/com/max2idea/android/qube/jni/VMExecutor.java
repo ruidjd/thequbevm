@@ -268,16 +268,14 @@ public class VMExecutor extends MachineExecutor {
             params.add("-device");
             params.add(m.getMouse());
         }
-        params.add("-nic");
         if (m.getNetwork() != null && !m.getNetwork().equalsIgnoreCase(Config.NONE)) {
+            params.add("-nic");
             String nicOpt = "user";
             String hostFwd = m.getHostFwd();
             if (hostFwd != null && !hostFwd.trim().isEmpty()) {
                 nicOpt += ",hostfwd=" + hostFwd.trim();
             }
             params.add(nicOpt);
-        } else {
-            params.add("none");
         }
     }
 

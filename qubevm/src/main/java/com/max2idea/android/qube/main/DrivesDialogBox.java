@@ -83,18 +83,21 @@ public class DrivesDialogBox {
         if (container == null || currMachine == null) {
             return;
         }
+        float density = activity.getResources().getDisplayMetrics().density;
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
+        int rowPad = (int) (10 * density);
+        row.setPadding(rowPad, rowPad, rowPad, rowPad);
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         row.setLayoutParams(rowParams);
 
         ImageView icon = new ImageView(activity);
-        int size = (int) (40 * activity.getResources().getDisplayMetrics().density);
+        int size = (int) (48 * density);
         LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(size, size);
-        iconParams.rightMargin = (int) (8 * activity.getResources().getDisplayMetrics().density);
         icon.setLayoutParams(iconParams);
+        icon.setPadding(0, 0, (int) (5 * density), 0);
         icon.setImageResource(R.drawable.usb_24px);
         row.addView(icon);
 
