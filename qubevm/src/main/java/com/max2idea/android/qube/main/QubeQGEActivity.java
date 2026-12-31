@@ -618,15 +618,6 @@ public class QubeQGEActivity extends AppCompatActivity
         }
     }
 
-    private void sendCtrlAltDel() {
-        onSendKeyEvent(KeyEvent.KEYCODE_CTRL_LEFT, true);
-        onSendKeyEvent(KeyEvent.KEYCODE_ALT_LEFT, true);
-        onSendKeyEvent(KeyEvent.KEYCODE_FORWARD_DEL, true);
-        onSendKeyEvent(KeyEvent.KEYCODE_FORWARD_DEL, false);
-        onSendKeyEvent(KeyEvent.KEYCODE_ALT_LEFT, false);
-        onSendKeyEvent(KeyEvent.KEYCODE_CTRL_LEFT, false);
-    }
-
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
         menu.clear();

@@ -29,7 +29,6 @@
     <string name="screenshot">Screenshot</string>
     <string name="screenshot_saved">Screenshot saved: </string>
     <string name="screenshot_failed">Screenshot failed</string>
-    <string name="display">Display</string>
     <string name="absolutePointerInstructions">Make sure the guest os supports touch screen devices!\n\n \
         Choose Mouse = \"usb-tablet\" from Qube before you boot the machine.</string>
     <string name="externalMouseInstructions">Plug in your USB/Bluetooth Mouse in your Android device.</string>
@@ -201,8 +200,6 @@
 
     <!-- Board section -->
     <string name="section_board">Board</string>
-    <string name="machine_type_label">Machine Type</string>
-    <string name="cpu_model_label">CPU Model</string>
     <string name="cpu_cores_label">CPU Cores</string>
     <string name="ram_memory_label">RAM Memory</string>
 
@@ -241,21 +238,6 @@
     <string name="section_graphics">Graphics</string>
     <string name="video_display_label">Video Display</string>
     <string name="virgl_requires_qge">3D acceleration uses QGE display. Qube switched to it</string>
-    <string name="change_screen_resolution">Change Screen Resolution</string>
-    <string name="resolution_dialog_title">Resolution</string>
-    <string name="add_resolution">Add Resolution</string>
-    <string name="reset_resolutions">Reset to default</string>
-    <string name="resolution_width">Width</string>
-    <string name="resolution_height">Height</string>
-    <string name="resolution_depth">Color Depth</string>
-    <string name="resolution_item_format">%1$dx%2$d (%3$d-bit)</string>
-    <string name="confirm_delete_resolution">Do you want to delete this resolution configuration?</string>
-    <string name="resolutions_updated">Screen resolutions updated</string>
-    <string name="resolutions_restored">Screen resolutions restored to default</string>
-    <string name="error_updating_resolutions">Could not update screen resolutions</string>
-    <string name="error_reading_resolutions">Could not read screen resolutions from BIOS</string>
-    <string name="invalid_resolution">Enter a valid width and height</string>
-    <string name="no_resolutions">No resolutions found in BIOS</string>
     <string name="videoDisplayInfoTitle">Video Display</string>
     <string name="videoDisplayInfoMessage"><![CDATA[
         <b>cirrus (x86)</b> is suitable for older operating systems from the 90s<br/><br/>
@@ -318,7 +300,6 @@
     <string name="none">None</string>
     <string name="default_option">Default</string>
     <string name="PointerSpeedDefault">1.0x (Default)</string>
-    <string name="summary_machine_type">Machine Type</string>
     <string name="summary_cpu">CPU</string>
     <string name="summary_cpu_plural">CPUs</string>
     <string name="summary_mb">MB</string>

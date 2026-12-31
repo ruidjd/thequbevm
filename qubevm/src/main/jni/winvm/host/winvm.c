@@ -162,9 +162,7 @@ int hv_winvm_create(const HvWinVmConfig *c, char *err, size_t errlen) {
 
     uint64_t ram_bytes = (c->ram_mb ? c->ram_mb : 4096ULL) << 20;
     static const uint8_t mac[6] = {0x02, 0x57, 0x49, 0x4e, 0x00, 0x01};
-    if (hv_winvirt_create(&board, &m, cpus, ncpus, ram_bytes, c->prealloc_ram, c->code_fd, c->vars_fd,
-                          disks, c->drives, c->ndrives, c->boot_order, mac, c->enable_sound,
-                          c->enable_virtual_display, c->pc_name) != 0) {
+    if (hv_winvirt_create(&board, &m, cpus, ncpus, ram_bytes, c->prealloc_ram, c->code_fd, c->vars_fd, disks, c->drives, c->ndrives, c->boot_order, mac, c->enable_sound, c->enable_virtual_display, c->pc_name) != 0) {
         return fail(err, errlen, "Cannot create virtual ARM64 Windows board (insufficient RAM or missing firmware).");
     }
     hv_winvirt_reset_cpu(&board);
@@ -343,21 +341,6 @@ void hv_winvm_tablet(double x_norm, double y_norm, uint8_t buttons, int8_t wheel
     int ax = (int)(x_norm * 32767.0 + 0.5);
     int ay = (int)(y_norm * 32767.0 + 0.5);
     hv_xhci_tablet(board.usb, ax, ay, buttons, wheel);
-}
-
-void hv_winvm_gamepad(const HvGamepadState *state) {
-    if (board.usb) hv_xhci_gamepad(board.usb, state);
-}
-
-void hv_winvm_send_ctrl_alt_del(void) {
-    if (!board.usb) return;
-        // Left Ctrl (0xe0), Left Alt (0xe2), Delete (0x4c)
-    hv_xhci_key(board.usb, 0xe0, 1);
-    hv_xhci_key(board.usb, 0xe2, 1);
-    hv_xhci_key(board.usb, 0x4c, 1);
-    hv_xhci_key(board.usb, 0x4c, 0);
-    hv_xhci_key(board.usb, 0xe2, 0);
-    hv_xhci_key(board.usb, 0xe0, 0);
 }
 
 void hv_winvm_usb_stats(int *kbd_ready, int *tab_ready, uint64_t *delivered) {

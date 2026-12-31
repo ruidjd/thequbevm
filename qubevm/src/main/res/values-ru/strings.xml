@@ -28,7 +28,6 @@
     <string name="screenshot">Скриншот</string>
     <string name="screenshot_saved">Скриншот сохранён: </string>
     <string name="screenshot_failed">Не удалось сделать скриншот</string>
-    <string name="display">Дисплей</string>
     <string name="CopySummary">Копировать</string>
     <string name="absolutePointerInstructions">Убедитесь, что гостевая ОС поддерживает сенсорные устройства!\n\n \
         Выберите Мышь = «usb-tablet» в Qube перед загрузкой машины.</string>
@@ -200,8 +199,6 @@
 
     <!-- Board section -->
     <string name="section_board">Плата</string>
-    <string name="machine_type_label">Тип машины</string>
-    <string name="cpu_model_label">Модель CPU</string>
     <string name="cpu_cores_label">Ядра CPU</string>
     <string name="ram_memory_label">Оперативная память (МБ)</string>
 
@@ -240,21 +237,6 @@
     <string name="section_graphics">Графика</string>
     <string name="video_display_label">Видеодисплей</string>
     <string name="virgl_requires_qge">Для 3D-ускорения используется дисплей QGE. Qube переключился на него</string>
-    <string name="change_screen_resolution">Изменить разрешение экрана</string>
-    <string name="resolution_dialog_title">Разрешение</string>
-    <string name="add_resolution">Добавить разрешение</string>
-    <string name="reset_resolutions">Сбросить по умолчанию</string>
-    <string name="resolution_width">Ширина</string>
-    <string name="resolution_height">Высота</string>
-    <string name="resolution_depth">Глубина цвета</string>
-    <string name="resolution_item_format">%1$dx%2$d (%3$d бит)</string>
-    <string name="confirm_delete_resolution">Вы действительно хотите удалить эту конфигурацию разрешения?</string>
-    <string name="resolutions_updated">Разрешения экрана обновлены</string>
-    <string name="resolutions_restored">Разрешения экрана сброшены по умолчанию</string>
-    <string name="error_updating_resolutions">Не удалось обновить разрешения экрана</string>
-    <string name="error_reading_resolutions">Не удалось прочитать разрешения экрана из BIOS</string>
-    <string name="invalid_resolution">Введите корректную ширину и высоту</string>
-    <string name="no_resolutions">В BIOS не найдено разрешений</string>
     <string name="videoDisplayInfoTitle">Видеодисплей</string>
     <string name="videoDisplayInfoMessage"><![CDATA[
         <b>cirrus (x86)</b> подходит для старых операционных систем 90-х годов<br/><br/>
@@ -316,7 +298,6 @@
     <!-- Summaries -->
     <string name="none">Нет</string>
     <string name="default_option">По умолчанию</string>
-    <string name="summary_machine_type">Тип машины</string>
     <string name="summary_cpu">CPU</string>
     <string name="summary_cpu_plural">CPUs</string>
     <string name="summary_mb">МБ</string>

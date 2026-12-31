@@ -47,8 +47,6 @@ void hv_winvm_key_linux(uint16_t code, int down);
 // buttons, bit0=Left, bit1=Right, bit2=Middle, wheel, -127..127.
 void hv_winvm_mouse(int dx, int dy, uint8_t buttons, int8_t wheel);
 void hv_winvm_tablet(double x_norm, double y_norm, uint8_t buttons, int8_t wheel);
-void hv_winvm_gamepad(const HvGamepadState *state);
-void hv_winvm_send_ctrl_alt_del(void);
 void hv_winvm_usb_stats(int *kbd_ready, int *tab_ready, uint64_t *delivered);
 void hv_winvm_engine_stats(uint64_t *jit_used_bytes, uint64_t *jit_cap_bytes,
                            uint64_t *jit_full_flushes, uint64_t *wfi_ticks);

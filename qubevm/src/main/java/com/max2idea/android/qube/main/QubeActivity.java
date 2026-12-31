@@ -92,7 +92,6 @@ import com.max2idea.android.qube.machine.MachineOpenHelper;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputLayout;
 import com.max2idea.android.qube.machine.MachineProperty;
-import com.max2idea.android.qube.screen.ScreenResolutionDialog;
 import com.max2idea.android.qube.machine.StorageDeviceConfig;
 import com.max2idea.android.qube.server.SharedFolderServer;
 import com.max2idea.android.qube.utils.ClipboardUtils;
@@ -187,8 +186,6 @@ public class QubeActivity extends AppCompatActivity
     private View mMachinePill;
     private TextView mMachinePillName;
     private ImageView mMachinePillChevron;
-    private Spinner mCPU;
-    private Spinner mMachineType;
     private com.google.android.material.slider.Slider mCPUNum;
     private TextView mCPUNumDisplay;
     private Spinner mBiosCode;
@@ -198,7 +195,6 @@ public class QubeActivity extends AppCompatActivity
     private LinearLayout mStorageDevicesList;
     private TextView mStorageDevicesEmptyStr;
     private Button mBtnAddStorageDevice;
-    private Button mBtnChangeScreenResolution;
     private interface StorageFileCallback { void onFileSelected(String path); }
     private StorageFileCallback pendingStorageFileCallback;
     private boolean fieldsEnabled = false;
@@ -285,30 +281,6 @@ public class QubeActivity extends AppCompatActivity
     }
 
     private void setupMiscOptions() {
-
-        mCPU.setOnItemSelectedListener(new OnItemSelectedListener() {
-            public void onItemSelected(AdapterView<?> parentView, View selectedItemView, int position, long id) {
-                if (getMachine() == null)
-                    return;
-                String cpu = SpinnerAdapter.getStoredValue(mCPU, (String) ((ArrayAdapter<?>) mCPU.getAdapter()).getItem(position));
-                notifyFieldChange(MachineProperty.CPU, cpu);
-            }
-
-            public void onNothingSelected(AdapterView<?> parentView) {
-            }
-        });
-
-        mMachineType.setOnItemSelectedListener(new OnItemSelectedListener() {
-            public void onItemSelected(AdapterView<?> parentView, View selectedItemView, int position, long id) {
-                if (getMachine() == null)
-                    return;
-                String machineType = SpinnerAdapter.getStoredValue(mMachineType, (String) ((ArrayAdapter<?>) mMachineType.getAdapter()).getItem(position));
-                notifyFieldChange(MachineProperty.MACHINETYPE, machineType);
-            }
-
-            public void onNothingSelected(AdapterView<?> parentView) {
-            }
-        });
 
         mCPUNum.clearOnChangeListeners();
         mCPUNum.addOnChangeListener(new com.google.android.material.slider.Slider.OnChangeListener() {
@@ -569,8 +541,6 @@ public class QubeActivity extends AppCompatActivity
 
     // Refresh options for the selected guest architecture
     private void refreshArchDependentSpinners() {
-        populateMachineType(getMachine().getMachineType());
-        populateCPUs(getMachine().getCpu());
         populateNetDevices(getMachine().getNetworkCard());
         populateVGA();
         SpinnerAdapter.setDiskAdapterValue(mVGAConfig, getMachine().getVga());
@@ -663,8 +633,6 @@ public class QubeActivity extends AppCompatActivity
         if (mMachine == null)
             return;
         mMouse.setOnItemSelectedListener(null);
-        mMachineType.setOnItemSelectedListener(null);
-        mCPU.setOnItemSelectedListener(null);
         mHighPrio.setOnCheckedChangeListener(null);
         mBiosCode.setOnItemSelectedListener(null);
         mBiosVars.setOnItemSelectedListener(null);
@@ -941,8 +909,6 @@ public class QubeActivity extends AppCompatActivity
 
     private void populateAttributesUI() {
         populateMachines(null);
-        populateMachineType(null);
-        populateCPUs(null);
         populateCPUNum();
         populateRAM();
         populateTcgBuffer();
@@ -1109,8 +1075,6 @@ public class QubeActivity extends AppCompatActivity
         mMouse.setEnabled(Config.enableMouseOption && flag);
 
         // Enable everything except removable devices
-        mMachineType.setEnabled(flag);
-        mCPU.setEnabled(flag);
         mCPUNum.setEnabled(flag);
         mRamSize.setEnabled(flag);
         mTcgBuffer.setEnabled(flag);
@@ -1118,7 +1082,6 @@ public class QubeActivity extends AppCompatActivity
 
         //drives
         if (mBtnAddStorageDevice != null) mBtnAddStorageDevice.setEnabled(flag);
-        if (mBtnChangeScreenResolution != null) mBtnChangeScreenResolution.setEnabled(flag);
         refreshStorageDevicesUI();
 
         //bios
@@ -1623,8 +1586,6 @@ public class QubeActivity extends AppCompatActivity
         mMouse = findViewById(R.id.mouseval);
 
         //cpu/board
-        mCPU = findViewById(R.id.cpuval);
-        mMachineType = findViewById(R.id.machinetypeval);
         mCPUNum = findViewById(R.id.cpunumval);
         mCPUNumDisplay = findViewById(R.id.cpunumValueDisplay);
         mRamSize = findViewById(R.id.rammemval);
@@ -1639,15 +1600,6 @@ public class QubeActivity extends AppCompatActivity
         //display
         mVGAConfig = findViewById(R.id.vgacfgval);
         mVGAConfigInfo = findViewById(R.id.vgacfgInfo);
-        mBtnChangeScreenResolution = findViewById(R.id.btnChangeScreenResolution);
-        if (mBtnChangeScreenResolution != null) {
-            mBtnChangeScreenResolution.setOnClickListener(new OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    new ScreenResolutionDialog(QubeActivity.this).show();
-                }
-            });
-        }
         if (BuildConfig.USE_VENUS) {
         }
 
@@ -1813,12 +1765,8 @@ public class QubeActivity extends AppCompatActivity
         if (clear || getMachine() == null || mMachine.getSelectedItemPosition() < 2)
             mUISectionSummary.setText("");
         else {
-            boolean headless = isNoGraphic();
-            String text = getString(R.string.display) + ": "
-                    + (headless ? "nographic" : "QGE");
-            if (getMachine().getMouse() != null) {
-                text += ", " + getString(R.string.mouse) + ": " + getMachine().getMouse();
-            }
+            String text = "";
+            if (getMachine().getMouse() != null) text = getString(R.string.mouse) + ": " + getMachine().getMouse();
             mUISectionSummary.setText(text);
         }
     }
@@ -1831,10 +1779,9 @@ public class QubeActivity extends AppCompatActivity
         if (clear || getMachine() == null || mMachine.getSelectedItemPosition() < 2)
             mCPUSectionSummary.setText("");
         else {
-            String text = getString(R.string.summary_machine_type) + ": " + SpinnerAdapter.getDisplayValue(mMachineType, getMachine().getMachineType())
-                    + ", " + getString(R.string.summary_cpu) + ": " + SpinnerAdapter.getDisplayValue(mCPU, getMachine().getCpu())
-                    + ", " + getMachine().getCpuNum() + " " + (getMachine().getCpuNum() > 1 ? getString(R.string.summary_cpu_plural) : getString(R.string.summary_cpu))
-                    + ", " + getMachine().getMemory() + " " + getString(R.string.summary_mb);
+            String unit = getString(R.string.summary_cpu);
+            if (getMachine().getCpuNum() > 1) unit = getString(R.string.summary_cpu_plural);
+            String text = getMachine().getCpuNum() + " " + unit + ", " + getMachine().getMemory() + " " + getString(R.string.summary_mb);
             mCPUSectionSummary.setText(text);
         }
     }
@@ -2932,30 +2879,6 @@ public class QubeActivity extends AppCompatActivity
         Spinner spinner = getSpinner(fileType);
         if (spinner != null)
             SpinnerAdapter.setDiskAdapterValue(spinner, diskValue);
-    }
-
-    private void populateCPUs(String cpu) {
-        ArrayList<String> arrList = ArchDefinitions.getCpuValues(this);
-        ArrayAdapter<String> cpuAdapter = new ArrayAdapter<>(this, R.layout.custom_spinner_item, arrList);
-        cpuAdapter.setDropDownViewResource(R.layout.custom_spinner_dropdown_item);
-        mCPU.setAdapter(cpuAdapter);
-        mCPU.invalidate();
-        int pos = cpuAdapter.getPosition(SpinnerAdapter.getDisplayValue(mCPU, cpu));
-        if (pos >= 0) {
-            mCPU.setSelection(pos);
-        }
-    }
-
-    private void populateMachineType(String machineType) {
-        ArrayList<String> arrList = ArchDefinitions.getMachineTypeValues(this);
-
-        ArrayAdapter<String> machineTypeAdapter = new ArrayAdapter<>(this, R.layout.custom_spinner_item, arrList);
-        machineTypeAdapter.setDropDownViewResource(R.layout.custom_spinner_dropdown_item);
-        mMachineType.setAdapter(machineTypeAdapter);
-
-        mMachineType.invalidate();
-        int pos = machineTypeAdapter.getPosition(SpinnerAdapter.getDisplayValue(mMachineType, machineType));
-        mMachineType.setSelection(Math.max(pos, 0));
     }
 
     public void populateDiskAdapter(final Spinner spinner, final FileType fileType, final boolean createOption) {

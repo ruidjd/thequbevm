@@ -911,8 +911,7 @@ static void build_smbios(HvFwCfg *fw, int ncpus, uint64_t ram_size, const char *
     free(t.buf);
 }
 
-void hv_acpi_build_and_register(HvFwCfg *fw, int ncpus, uint64_t ram_size, int spi_msi_base, int spi_msi_count,
-                                const char *pc_name) {
+void hv_acpi_build_and_register(HvFwCfg *fw, int ncpus, uint64_t ram_size, int spi_msi_base, int spi_msi_count, const char *pc_name) {
     Buf tabs = {0};
     Loader ldr = {0};
 

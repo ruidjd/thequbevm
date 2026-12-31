@@ -46,7 +46,8 @@ enum { CC_SUCCESS = 1, CC_TRB_ERROR = 5, CC_STALL = 6, CC_SLOTS_FULL = 9, CC_SHO
 #define SPEED_FULL 1
 
 #define HID_DCI_IN 3 // endpoint 1 IN
-#define GAMEPAD_PORT 3
+// port 3 stays empty so storage keeps its port numbers
+#define UNUSED_PORT 3
 #define STORAGE_PORT 4 // first of the storage ports
 #define BULK_IN_DCI 3  // endpoint 1 IN
 #define BULK_OUT_DCI 4 // endpoint 2 OUT
@@ -56,7 +57,7 @@ enum { CC_SUCCESS = 1, CC_TRB_ERROR = 5, CC_STALL = 6, CC_SLOTS_FULL = 9, CC_SHO
 static const uint8_t msc_device_desc[18] = {
     18, 1, 0x00, 0x02, 0, 0, 0, 64,
     0xf4, 0x46, 0x01, 0x00,
-    0x00, 0x01, 1, 8, 9, 1,
+    0x00, 0x01, 1, 6, 7, 1,
 };
 
 static const uint8_t msc_qualifier_desc[10] = {10, 6, 0x00, 0x02, 0, 0, 0, 64, 1, 0};
@@ -171,33 +172,6 @@ static const uint8_t mouse_config_desc[34] = {
     7, 5, 0x81, 3, 4, 0, 1,
 };
 
-// Cross-platform HID gamepad. The report contains four LE stick axes, two
-// triggers, 16 button bits and a hat switch with a neutral position.
-static const uint8_t gamepad_report_desc[] = {
-    0x05, 0x01, 0x09, 0x05, 0xa1, 0x01,                             // Generic Desktop / Game Pad
-    0x09, 0x30, 0x09, 0x31, 0x09, 0x33, 0x09, 0x34,                 // X, Y, Rx, Ry
-    0x15, 0, 0x27, 0xff, 0xff, 0, 0, 0x75, 16, 0x95, 4, 0x81, 2,   // 16-bit sticks
-    0x09, 0x32, 0x09, 0x35,                                        // Z, Rz
-    0x26, 0xff, 0, 0x75, 8, 0x95, 2, 0x81, 2,                      // 8-bit triggers
-    0x05, 0x09, 0x19, 1, 0x29, 16, 0x25, 1, 0x75, 1, 0x95, 16, 0x81, 2,
-    0x05, 0x01, 0x09, 0x39, 0x25, 7, 0x35, 0, 0x46, 0x3b, 0x01, 0x65, 0x14,
-    0x75, 4, 0x95, 1, 0x81, 0x42,                                  // 4-bit hat, null state outside 0..7
-    0x65, 0, 0x81, 1, 0xc0,                                         // 4 bits padding
-};
-
-static const uint8_t gamepad_device_desc[18] = {
-    18, 1, 0x00, 0x02, 0, 0, 0, 64,
-    0x27, 0x06, 0x49, 0x57,
-    0x00, 0x01, 1, 6, 7, 1,
-};
-
-static const uint8_t gamepad_config_desc[34] = {
-    9, 2, 34, 0, 1, 1, 0, 0xa0, 50,
-    9, 4, 0, 0, 1, 3, 0, 0, 0,
-    9, 0x21, 0x11, 0x01, 0, 1, 0x22, sizeof gamepad_report_desc, 0,
-    7, 5, 0x81, 3, 16, 0, 4,                                       // EP1 IN, maximum 16 bytes, 4 ms
-};
-
 static const char *const strings[] = {
     NULL,
     "QubeVM",
@@ -205,8 +179,6 @@ static const char *const strings[] = {
     "KBD01",
     "QubeVM USB Tablet",
     "TAB01",
-    "QubeVM Gamepad",
-    "PAD01",
     "QubeVM USB Storage",
     NULL, // serial number, built per port
 };
@@ -344,7 +316,6 @@ static void set_ep_state(HvXhci *x, int slot, int dci, uint32_t state) {
 
 static int control(HvXhci *x, HvXhciSlot *sl, const uint8_t setup[8], uint8_t *out, int max) {
     int is_tab = sl->port == 2;
-    int is_gamepad = sl->port == GAMEPAD_PORT;
     uint8_t type = setup[0], req = setup[1];
     uint16_t value = (uint16_t)(setup[2] | setup[3] << 8);
     if (xlog()) fprintf(stderr, "xhci port %d: request %02x %02x value %04x len %u\n", sl->port, type, req, value, setup[6] | setup[7] << 8);
@@ -353,9 +324,14 @@ static int control(HvXhci *x, HvXhciSlot *sl, const uint8_t setup[8], uint8_t *o
     int len = 0;
     uint8_t tmp[128];
 
-    const uint8_t *dev_d = is_gamepad ? gamepad_device_desc : is_tab ? tab_device_desc : kbd_device_desc;
-    const uint8_t *cfg_d = is_gamepad ? gamepad_config_desc : is_tab ? tab_config_desc : kbd_config_desc;
-    const uint8_t *rep_d = is_gamepad ? gamepad_report_desc : is_tab ? tab_report_desc : kbd_report_desc;
+    const uint8_t *dev_d = kbd_device_desc;
+    const uint8_t *cfg_d = kbd_config_desc;
+    const uint8_t *rep_d = kbd_report_desc;
+    if (is_tab) {
+        dev_d = tab_device_desc;
+        cfg_d = tab_config_desc;
+        rep_d = tab_report_desc;
+    }
     if (is_tab && x->mouse_relative) {
         dev_d = mouse_device_desc;
         cfg_d = mouse_config_desc;
@@ -378,7 +354,7 @@ static int control(HvXhci *x, HvXhciSlot *sl, const uint8_t setup[8], uint8_t *o
             if (dt == 1) { src = msc_device_desc, len = 18; goto done; }
             if (dt == 2) { src = msc_config_desc, len = 32; goto done; }
             if (dt == 6) { src = msc_qualifier_desc, len = 10; goto done; }
-            if (dt == 3 && idx == 9) { // serial, must differ between devices
+            if (dt == 3 && idx == 7) { // serial, must differ between devices
                 char s[13];
                 snprintf(s, sizeof s, "0123456789%02X", sl->port);
                 tmp[0] = 26, tmp[1] = 3;
@@ -425,12 +401,7 @@ static int control(HvXhci *x, HvXhciSlot *sl, const uint8_t setup[8], uint8_t *o
         tmp[0] = 0;
         src = tmp, len = 1;
     } else if (type == 0xa1 && req == 1) { // GET_REPORT
-        if (is_gamepad) {
-            pthread_mutex_lock(&x->mu);
-            memcpy(tmp, x->gamepad_state, sizeof x->gamepad_state);
-            pthread_mutex_unlock(&x->mu);
-            src = tmp, len = sizeof x->gamepad_state;
-        } else if (is_tab) {
+        if (is_tab) {
             src = x->tab_state;
             if (x->mouse_relative) len = 4;
             else len = 6;
@@ -671,20 +642,6 @@ static int deliver_hid_in(HvXhci *x, int slot, const uint8_t *report, uint32_t r
 
 static void run_ep_in(HvXhci *x) {
     pthread_mutex_lock(&x->mu);
-    atomic_store_explicit(&x->gamepad_pending, 0, memory_order_relaxed);
-    const int port = GAMEPAD_PORT - 1;
-    uint32_t portsc = x->portsc[port];
-    if (x->gamepad_connected != !!(portsc & PORT_CCS)) {
-        portsc = (portsc & (PORT_PP | PORT_CHANGES)) | PORT_CSC;
-        if (x->gamepad_connected) {
-            portsc |= PORT_CCS | ((uint32_t)SPEED_FULL << PORT_SPEED_SHIFT) | (7u << PORT_PLS_SHIFT);
-        } else {
-            x->gamepad_slot = 0;
-        }
-        x->portsc[port] = portsc;
-        port_event(x, port);
-    }
-
         // Port 1, Keyboard
     if (x->kbd_slot && x->slots[x->kbd_slot].ep_running[HID_DCI_IN]) {
         int slot = x->kbd_slot;
@@ -711,15 +668,6 @@ static void run_ep_in(HvXhci *x) {
                 fprintf(stderr, "xhci: delivered tab report #%llu (btn=%02x)\n", (unsigned long long)x->delivered, rep[0]);
         }
     }
-    int slot = x->gamepad_slot;
-    if (slot && x->slots[slot].ep_running[HID_DCI_IN]) {
-        while (x->gamepad_head != x->gamepad_tail) {
-            const uint8_t *report = x->gamepad_reports[x->gamepad_head % HV_XHCI_REPORTS];
-            if (!deliver_hid_in(x, slot, report, HV_GAMEPAD_REPORT_SIZE)) break;
-            x->gamepad_head++;
-            x->delivered++;
-        }
-    }
     pthread_mutex_unlock(&x->mu);
 }
 
@@ -742,7 +690,7 @@ static int address_device(HvXhci *x, int slot, uint64_t input, int bsr) {
     rd(x, input + 64, ep0, 32);
     int port = slot_ctx[6]; // root hub port number
     if (port < 1 || port > HV_XHCI_PORTS) return CC_TRB_ERROR;
-    if (port == GAMEPAD_PORT && !(x->portsc[port - 1] & PORT_CCS)) return CC_CONTEXT_STATE;
+    if (port == UNUSED_PORT) return CC_CONTEXT_STATE;
 
     uint32_t dw3 = (uint32_t)(bsr ? 1 : 2) << 27 | (uint32_t)(bsr ? 0 : slot);
     memcpy(slot_ctx + 12, &dw3, 4);
@@ -758,7 +706,6 @@ static int address_device(HvXhci *x, int slot, uint64_t input, int bsr) {
     x->slots[slot].idle = 0;
     if (port == 1) x->kbd_slot = slot;
     else if (port == 2) x->tab_slot = slot;
-    else if (port == GAMEPAD_PORT) x->gamepad_slot = slot;
     init_ring_from_ctx(x, slot, 1);
     return CC_SUCCESS;
 }
@@ -828,7 +775,6 @@ static void run_commands(HvXhci *x) {
             if (slot >= 1 && slot <= HV_XHCI_SLOTS) {
                 if (slot == x->kbd_slot) x->kbd_slot = 0;
                 if (slot == x->tab_slot) x->tab_slot = 0;
-                if (slot == x->gamepad_slot) x->gamepad_slot = 0;
                 memset(&x->slots[slot], 0, sizeof x->slots[slot]);
             }
             break;
@@ -916,7 +862,7 @@ static void ports_connect_init(HvXhci *x) {
         if (is_storage_port(p + 1)) {
             if (x->msc[p + 1 - STORAGE_PORT].disk)
                 x->portsc[p] |= PORT_CCS | PORT_CSC | ((uint32_t)SPEED_HIGH << PORT_SPEED_SHIFT) | (7u << PORT_PLS_SHIFT);
-        } else if (p != GAMEPAD_PORT - 1 || x->gamepad_connected) {
+        } else if (p != UNUSED_PORT - 1) {
             x->portsc[p] |= PORT_CCS | PORT_CSC | ((uint32_t)SPEED_FULL << PORT_SPEED_SHIFT) | (7u << PORT_PLS_SHIFT);
         }
     }
@@ -961,14 +907,8 @@ static void reset(HvXhci *x) {
     for (int i = 0; i < HV_XHCI_STORAGE; i++) hv_usb_msc_reset(&x->msc[i]);
     x->kbd_slot = 0;
     x->tab_slot = 0;
-    x->gamepad_slot = 0;
     pthread_mutex_lock(&x->mu);
     ports_connect_init(x);
-    x->gamepad_head = x->gamepad_tail = 0;
-    if (x->gamepad_connected) {
-        memcpy(x->gamepad_reports[x->gamepad_tail++], x->gamepad_state, sizeof x->gamepad_state);
-    }
-    atomic_store_explicit(&x->gamepad_pending, 0, memory_order_relaxed);
     pthread_mutex_unlock(&x->mu);
     update_irq(x);
 }
@@ -1234,42 +1174,6 @@ void hv_xhci_mouse(HvXhci *x, int dx, int dy, uint8_t buttons, int8_t wheel) {
     hv_machine_wake(x->m);
 }
 
-void hv_xhci_gamepad(HvXhci *x, const HvGamepadState *state) {
-    if (!x) return;
-    uint8_t report[HV_GAMEPAD_REPORT_SIZE];
-    if (state) {
-        const int16_t sticks[] = {state->left_x, state->left_y, state->right_x, state->right_y};
-        for (size_t i = 0; i < sizeof sticks / sizeof sticks[0]; i++) {
-            uint16_t axis = (uint16_t)((int32_t)sticks[i] + 32768);
-            report[2 * i] = (uint8_t)axis;
-            report[2 * i + 1] = (uint8_t)(axis >> 8);
-        }
-        report[8] = state->left_trigger;
-        report[9] = state->right_trigger;
-        report[10] = (uint8_t)state->buttons;
-        report[11] = (uint8_t)(state->buttons >> 8);
-        report[12] = state->hat < HV_GAMEPAD_CENTERED_HAT ? state->hat : HV_GAMEPAD_CENTERED_HAT;
-    }
-
-    pthread_mutex_lock(&x->mu);
-    if (x->gamepad_connected == (state != NULL) &&
-        (!state || memcmp(x->gamepad_state, report, sizeof report) == 0)) {
-        pthread_mutex_unlock(&x->mu);
-        return;
-    }
-    x->gamepad_connected = state != NULL;
-    if (state) {
-        memcpy(x->gamepad_state, report, sizeof report);
-        if (x->gamepad_tail - x->gamepad_head == HV_XHCI_REPORTS) x->gamepad_head++;
-        memcpy(x->gamepad_reports[x->gamepad_tail++ % HV_XHCI_REPORTS], report, sizeof report);
-    } else {
-        x->gamepad_head = x->gamepad_tail = 0;
-    }
-    atomic_store_explicit(&x->gamepad_pending, 1, memory_order_relaxed);
-    pthread_mutex_unlock(&x->mu);
-    hv_machine_wake(x->m);
-}
-
 static const uint8_t linux_to_hid[256] = {
     0x00, 0x29, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2d, 0x2e, 0x2a, 0x2b,
     0x14, 0x1a, 0x08, 0x15, 0x17, 0x1c, 0x18, 0x0c, 0x12, 0x13, 0x2f, 0x30, 0x28, 0xe0, 0x04, 0x16,
@@ -1294,15 +1198,13 @@ void hv_xhci_key_linux(HvXhci *x, uint16_t code, int down) {
 }
 
 void hv_xhci_poll(HvXhci *x) {
-    if (!x || (x->rhead == x->rtail && x->thead == x->ttail &&
-               !atomic_load_explicit(&x->gamepad_pending, memory_order_relaxed))) return;
+    if (!x || (x->rhead == x->rtail && x->thead == x->ttail)) return;
     run_ep_in(x);
 }
 
 HvXhci *hv_xhci_create(HvMachine *m, HvPcie *bus) {
     HvXhci *x = calloc(1, sizeof *x);
     x->m = m;
-    atomic_init(&x->gamepad_pending, 0);
     pthread_mutex_init(&x->mu, NULL);
     hv_pci_init(&x->pci, 0x1b36, 0x000d, 0x0c033000u, 0x1af4, 0x1100);
     x->pci.opaque = x;

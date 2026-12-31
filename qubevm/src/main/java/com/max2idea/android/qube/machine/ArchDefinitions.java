@@ -57,16 +57,4 @@ public class ArchDefinitions {
         return machinesList;
     }
 
-    public static ArrayList<String> getCpuValues(Context context) {
-        ArrayList<String> values = new ArrayList<>();
-        values.add("cortex-a76");
-        return values;
-    }
-
-    public static ArrayList<String> getMachineTypeValues(Context context) {
-        ArrayList<String> values = new ArrayList<>();
-        values.add("virt");
-        return values;
-    }
-
 }
