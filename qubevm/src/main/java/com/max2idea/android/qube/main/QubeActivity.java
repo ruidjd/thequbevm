@@ -183,9 +183,7 @@ public class QubeActivity extends AppCompatActivity
     private TextView mStatusText;
     private View mStatusChip;
     private Spinner mMachine;
-    private View mMachinePill;
-    private TextView mMachinePillName;
-    private ImageView mMachinePillChevron;
+    private MaterialButton mMachinePill;
     private com.google.android.material.slider.Slider mCPUNum;
     private TextView mCPUNumDisplay;
     private Spinner mBiosCode;
@@ -212,6 +210,7 @@ public class QubeActivity extends AppCompatActivity
     private Spinner mSoundCard;
     private MaterialSwitch mHighPrio;
     private Spinner mMouse;
+    private Spinner mMachineType;
 
     // buttons
     private MaterialButton mStart;
@@ -396,6 +395,18 @@ public class QubeActivity extends AppCompatActivity
 
 
 
+        mMachineType.setOnItemSelectedListener(new OnItemSelectedListener() {
+            public void onItemSelected(AdapterView<?> parentView, View selectedItemView, int position, long id) {
+                if (getMachine() == null)
+                    return;
+                String machineType = SpinnerAdapter.getStoredValue(mMachineType, (String) ((ArrayAdapter<?>) mMachineType.getAdapter()).getItem(position));
+                notifyFieldChange(MachineProperty.MACHINETYPE, machineType);
+            }
+
+            public void onNothingSelected(final AdapterView<?> parentView) {
+            }
+        });
+
         mSoundCard.setOnItemSelectedListener(new OnItemSelectedListener() {
             public void onItemSelected(AdapterView<?> parentView, View selectedItemView, int position, long id) {
                 if (getMachine() == null)
@@ -546,6 +557,7 @@ public class QubeActivity extends AppCompatActivity
         SpinnerAdapter.setDiskAdapterValue(mVGAConfig, getMachine().getVga());
         populateMouse();
         SpinnerAdapter.setDiskAdapterValue(mMouse, getMachine().getMouse());
+        populateMachineType(getMachine().getMachineType());
         populateSoundcardConfig();
         SpinnerAdapter.setDiskAdapterValue(mSoundCard, getMachine().getSoundCard());
         ensureDefaultUefiFirmware();
@@ -637,6 +649,7 @@ public class QubeActivity extends AppCompatActivity
         mBiosCode.setOnItemSelectedListener(null);
         mBiosVars.setOnItemSelectedListener(null);
         mVGAConfig.setOnItemSelectedListener(null);
+        mMachineType.setOnItemSelectedListener(null);
         mSoundCard.setOnItemSelectedListener(null);
         mNetConfig.setOnItemSelectedListener(null);
         mNetworkCard.setOnItemSelectedListener(null);
@@ -1075,6 +1088,7 @@ public class QubeActivity extends AppCompatActivity
         mMouse.setEnabled(Config.enableMouseOption && flag);
 
         // Enable everything except removable devices
+        mMachineType.setEnabled(flag);
         mCPUNum.setEnabled(flag);
         mRamSize.setEnabled(flag);
         mJitBuffer.setEnabled(flag);
@@ -1469,30 +1483,7 @@ public class QubeActivity extends AppCompatActivity
     }
     private void initMachinePill() {
         mMachinePill = findViewById(R.id.m3_machine_pill);
-        mMachinePillName = findViewById(R.id.m3_machine_name);
-        mMachinePillChevron = findViewById(R.id.m3_machine_chevron);
         if (mMachinePill == null) return;
-
-        int pillBgColor = MaterialColors.getColor(mMachinePill, com.google.android.material.R.attr.colorSurfaceContainerHigh);
-        int rippleColor = MaterialColors.getColor(mMachinePill, com.google.android.material.R.attr.colorOnSurface);
-        MaterialShapeDrawable pillBg = new MaterialShapeDrawable(
-                ShapeAppearanceModel.builder().setAllCornerSizes(dp(999)).build());
-        pillBg.setFillColor(ColorStateList.valueOf(pillBgColor));
-        mMachinePill.setBackground(new RippleDrawable(
-                ColorStateList.valueOf(Color.argb(32, Color.red(rippleColor), Color.green(rippleColor), Color.blue(rippleColor))),
-                pillBg,
-                null
-        ));
-
-        if (mMachinePillChevron != null) {
-            mMachinePillChevron.setImageTintList(ColorStateList.valueOf(
-                    MaterialColors.getColor(mMachinePillChevron, com.google.android.material.R.attr.colorOnSurfaceVariant)));
-            MaterialShapeDrawable chevBg = new MaterialShapeDrawable(
-                    ShapeAppearanceModel.builder().setAllCornerSizes(dp(14)).build());
-            chevBg.setFillColor(ColorStateList.valueOf(Color.TRANSPARENT));
-            mMachinePillChevron.setBackground(chevBg);
-        }
-
         mMachinePill.setOnClickListener(v -> {
             if (mMachine == null || !mMachine.isEnabled()) return;
             mMachine.performClick();
@@ -1502,11 +1493,12 @@ public class QubeActivity extends AppCompatActivity
 
     private void updateMachinePill() {
         if (mMachinePill == null || mMachine == null) return;
-        // Fade the spinner, the pill is dimmed while the machine loads from the database
+        // disable clicks and ripple immediately while fading the pill
+        mMachinePill.setEnabled(mMachine.isEnabled());
         fadeViewEnabledState(mMachinePill, mMachine.isEnabled(), true, false, Config.FADE_IN_MS, Config.FADE_OUT_MS);
         Object item = mMachine.getSelectedItem();
-        if (mMachinePillName != null) {
-            mMachinePillName.setText(item != null ? item.toString() : "");
+        if (item != null) {
+            mMachinePill.setText(item.toString());
         }
     }
 
@@ -1606,6 +1598,9 @@ public class QubeActivity extends AppCompatActivity
         //share server
 
 
+
+        //board
+        mMachineType = findViewById(R.id.machinetypeval);
 
         //sound
         mSoundCard = findViewById(R.id.soundcfgval);
@@ -1781,7 +1776,8 @@ public class QubeActivity extends AppCompatActivity
         else {
             String unit = getString(R.string.summary_cpu);
             if (getMachine().getCpuNum() > 1) unit = getString(R.string.summary_cpu_plural);
-            String text = getMachine().getCpuNum() + " " + unit + ", " + getMachine().getMemory() + " " + getString(R.string.summary_mb);
+            String text = getMachine().getMachineType() + ", " + getMachine().getCpuNum() + " " + unit + ", "
+                    + getMachine().getMemory() + " " + getString(R.string.summary_mb);
             mCPUSectionSummary.setText(text);
         }
     }
@@ -2811,6 +2807,16 @@ public class QubeActivity extends AppCompatActivity
         mouseAdapter.setDropDownViewResource(R.layout.custom_spinner_dropdown_item);
         mMouse.setAdapter(mouseAdapter);
         mMouse.invalidate();
+    }
+
+    private void populateMachineType(String machineType) {
+        ArrayList<String> arrList = ArchDefinitions.getMachineTypeValues(this);
+        ArrayAdapter<String> machineTypeAdapter = new ArrayAdapter<>(this, R.layout.custom_spinner_item, arrList);
+        machineTypeAdapter.setDropDownViewResource(R.layout.custom_spinner_dropdown_item);
+        mMachineType.setAdapter(machineTypeAdapter);
+        mMachineType.invalidate();
+        int pos = machineTypeAdapter.getPosition(SpinnerAdapter.getDisplayValue(mMachineType, machineType));
+        mMachineType.setSelection(Math.max(pos, 0));
     }
 
     private void populateSoundcardConfig() {

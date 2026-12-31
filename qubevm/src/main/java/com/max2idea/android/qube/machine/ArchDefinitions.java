@@ -51,6 +51,12 @@ public class ArchDefinitions {
         return values;
     }
 
+    public static ArrayList<String> getMachineTypeValues(Context context) {
+        ArrayList<String> values = new ArrayList<>();
+        values.addAll(Arrays.asList(Installer.getAttrs(context, R.raw.machine_types)));
+        return values;
+    }
+
     public static ArrayList<String> getMachineValues(Context context) {
         ArrayList<String> machinesList = new ArrayList<>();
         machinesList.add(context.getString(R.string.none));

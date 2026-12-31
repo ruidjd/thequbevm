@@ -103,6 +103,7 @@ int vm_args_parse(int argc, char **argv, VmVmConfig *cfg, char *err, size_t errl
     cfg->ncpus = 4;
     cfg->ram_mb = 4096;
     cfg->jit_bytes = (size_t)128 << 20;
+    cfg->machine_type = "virt";
     cfg->no_net = 1;
 
     // every supported option takes exactly one value
@@ -127,6 +128,10 @@ int vm_args_parse(int argc, char **argv, VmVmConfig *cfg, char *err, size_t errl
             long v = number(val, 1);
             if (v < 0) FAIL("Bad -jitbuffer size: %s", val);
             cfg->jit_bytes = (size_t)v << 20;
+        } else if (!strcmp(name, "-machine")) {
+            if (strcmp(val, "virt") && strcmp(val, "vmapple"))
+                FAIL("Unsupported machine type: %s (use virt or vmapple)", val);
+            cfg->machine_type = val;
         } else if (!strcmp(name, "-name")) {
             // taken as is so commas stay part of the name
             cfg->pc_name = val;
@@ -230,6 +235,7 @@ int vm_args_parse(int argc, char **argv, VmVmConfig *cfg, char *err, size_t errl
             }
         }
     }
-    if (!cfg->code_fd || !cfg->vars_fd) FAIL("Two pflash drives (firmware and NVRAM) are required");
+    if (!strcmp(cfg->machine_type, "virt") && (!cfg->code_fd || !cfg->vars_fd))
+        FAIL("Two pflash drives (firmware and NVRAM) are required");
     return 0;
 }

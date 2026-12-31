@@ -200,6 +200,8 @@
 
     <!-- Board section -->
     <string name="section_board">Board</string>
+    <string name="machine_type_label">Machine Type</string>
+    <string name="summary_machine_type">Machine Type</string>
     <string name="cpu_cores_label">CPU Cores</string>
     <string name="ram_memory_label">RAM Memory</string>
 

@@ -84,6 +84,11 @@
             android:key="AlwaysShowMenuToolbar"
             android:summary="@string/AlwaysShowToolbar"
             android:title="@string/AlwaysToolbar" />
+
+        <Preference
+            android:key="customizeKeyMapper"
+            android:title="@string/EditKeyMapper"
+            android:summary="@string/EditKeyMapperSummary" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/pref_category_virtual_keys">
@@ -91,11 +96,6 @@
             android:key="customizeVirtualKeys"
             android:title="@string/pref_customize_virtual_keys"
             android:summary="@string/customizeVirtualKeysSummary" />
-
-        <Preference
-            android:key="customizeKeyMapper"
-            android:title="@string/EditKeyMapper"
-            android:summary="@string/EditKeyMapperSummary" />
 
         <ListPreference
             android:defaultValue="2"

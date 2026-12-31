@@ -199,6 +199,8 @@
 
     <!-- Board section -->
     <string name="section_board">Плата</string>
+    <string name="machine_type_label">Тип машины</string>
+    <string name="summary_machine_type">Тип машины</string>
     <string name="cpu_cores_label">Ядра CPU</string>
     <string name="ram_memory_label">Оперативная память (МБ)</string>
 

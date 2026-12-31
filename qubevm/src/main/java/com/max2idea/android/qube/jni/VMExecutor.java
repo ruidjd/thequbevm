@@ -28,7 +28,6 @@ import com.max2idea.android.qube.machine.StorageDeviceConfig;
 import com.max2idea.android.qube.main.Config;
 import com.max2idea.android.qube.main.QubeApplication;
 import com.max2idea.android.qube.main.QubeSettingsManager;
-import com.max2idea.android.qube.toast.ToastUtils;
 
 
 import java.io.File;
@@ -177,6 +176,10 @@ public class VMExecutor extends MachineExecutor {
     }
 
     private void addCpuBoardOptions(ArrayList<String> params, Machine m) {
+        if (m.getMachineType() != null && !m.getMachineType().isEmpty()) {
+            params.add("-machine");
+            params.add(m.getMachineType());
+        }
         params.add("-smp");
         params.add(String.valueOf(Math.max(m.getCpuNum(), 1)));
         params.add("-m");
@@ -269,11 +272,9 @@ public class VMExecutor extends MachineExecutor {
             return startVm();
         } catch (Exception ex) {
             Log.e(TAG, "VM start failed", ex);
-            ToastUtils.toastLong(QubeApplication.getInstance(), ex.getMessage());
             return null;
         } catch (Error err) {
             Log.e(TAG, "VM start crashed", err);
-            ToastUtils.toastLong(QubeApplication.getInstance(), err.toString());
             return null;
         }
     }
