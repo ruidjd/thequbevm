@@ -131,8 +131,6 @@ int vm_vm_save_png(const char *path) {
 int vm_vm_create(const VmVmConfig *c, char *err, size_t errlen) {
     if (!c)
         return fail(err, errlen, "Missing VM config.");
-    if (c->machine_type && !strcmp(c->machine_type, "vmapple"))
-        return fail(err, errlen, "vmapple board isn't ported to vm yet.");
     if (!c->code_fd || !c->vars_fd)
         return fail(err, errlen, "UEFI firmware (code.fd) and NVRAM (vars.fd) are required.");
 

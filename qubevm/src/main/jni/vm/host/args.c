@@ -129,8 +129,8 @@ int vm_args_parse(int argc, char **argv, VmVmConfig *cfg, char *err, size_t errl
             if (v < 0) FAIL("Bad -jitbuffer size: %s", val);
             cfg->jit_bytes = (size_t)v << 20;
         } else if (!strcmp(name, "-machine")) {
-            if (strcmp(val, "virt") && strcmp(val, "vmapple"))
-                FAIL("Unsupported machine type: %s (use virt or vmapple)", val);
+            if (strcmp(val, "virt"))
+                FAIL("Unsupported machine type: %s (only virt is supported)", val);
             cfg->machine_type = val;
         } else if (!strcmp(name, "-name")) {
             // taken as is so commas stay part of the name

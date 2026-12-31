@@ -24,7 +24,7 @@ typedef struct VmVmConfig {
     int enable_virtual_display; // Attach VirtIO GPU, ramfb still stays for UEFI
     int log;
     int stats_interval;
-    const char *machine_type; // board type, virt or vmapple
+    const char *machine_type; // board type (virt)
     const char *pc_name;      // smbios product name, null or empty keeps the default
 } VmVmConfig;
 
