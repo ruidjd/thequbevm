@@ -62,78 +62,12 @@ jobs:
         working-directory: qubevm/src/main/jni/libslirp
         run: patch -p1 < ../patches/libslirp-${{ env.LIBSLIRP_VERSION }}.patch
 
-      - name: Cross-build glib and libslirp (arm64-v8a)
-        run: |
-          set -e
-          TOOLCHAIN="$ANDROID_HOME/ndk/${{ env.NDK_VERSION }}/toolchains/llvm/prebuilt/linux-x86_64"
-          SYSROOT="$TOOLCHAIN/sysroot"
-          CC="$TOOLCHAIN/bin/aarch64-linux-android${{ env.ANDROID_API }}-clang"
-          CXX="$TOOLCHAIN/bin/aarch64-linux-android${{ env.ANDROID_API }}-clang++"
-          AR="$TOOLCHAIN/bin/llvm-ar"
-          STRIP="$TOOLCHAIN/bin/llvm-strip"
-          DEPS_DIR="$PWD/qubevm/src/main/jni/deps-arm64"
-          GLIB_PREFIX="$DEPS_DIR/glib"
-          SLIRP_PREFIX="$DEPS_DIR/libslirp"
-          CROSS_FILE="$DEPS_DIR/android-arm64.ini"
-
-          mkdir -p "$DEPS_DIR"
-          cat > "$CROSS_FILE" << EOF_CROSS
-          [binaries]
-          c = '$CC'
-          cpp = '$CXX'
-          ar = '$AR'
-          strip = '$STRIP'
-          pkg-config = 'pkg-config'
-
-          [built-in options]
-          c_args = ['-fPIC', '-DANDROID', '-D__ANDROID_API__=${{ env.ANDROID_API }}']
-          cpp_args = ['-fPIC', '-DANDROID', '-D__ANDROID_API__=${{ env.ANDROID_API }}']
-
-          [host_machine]
-          system = 'android'
-          cpu_family = 'aarch64'
-          cpu = 'aarch64'
-          endian = 'little'
-
-          [properties]
-          sys_root = '$SYSROOT'
-          pkg_config_libdir = '$GLIB_PREFIX/lib/pkgconfig:$SYSROOT/usr/lib/aarch64-linux-android/pkgconfig'
-          EOF_CROSS
-
-          meson setup "$DEPS_DIR/build-glib" qubevm/src/main/jni/glib \
-            --cross-file "$CROSS_FILE" \
-            --prefix="$GLIB_PREFIX" \
-            --default-library=static \
-            --buildtype=release \
-            -Dforce_fallback_for=pcre2,proxy-libintl \
-            -Dtests=false \
-            -Dinstalled_tests=false \
-            -Dlibmount=disabled \
-            -Dselinux=disabled \
-            -Dxattr=false \
-            -Dman-pages=disabled \
-            -Ddocumentation=false \
-            -Dgtk_doc=false \
-            -Dintrospection=disabled \
-            -Dnls=disabled \
-            -Dlibelf=disabled \
-            -Dsysprof=disabled \
-            -Dglib_assert=false \
-            -Dglib_checks=false \
-            -Dforce_posix_threads=true
-          ninja -C "$DEPS_DIR/build-glib"
-          meson install -C "$DEPS_DIR/build-glib"
-
-          PKG_CONFIG_LIBDIR="$GLIB_PREFIX/lib/pkgconfig" \
-          meson setup "$DEPS_DIR/build-slirp" qubevm/src/main/jni/libslirp \
-            --cross-file "$CROSS_FILE" \
-            --prefix="$SLIRP_PREFIX" \
-            --default-library=static \
-            --buildtype=release
-          ninja -C "$DEPS_DIR/build-slirp"
-          meson install -C "$DEPS_DIR/build-slirp"
-
-          ls -la "$GLIB_PREFIX/lib/libglib-2.0.a" "$SLIRP_PREFIX/lib/libslirp.a"
+      - name: Build glib and libslirp
+        working-directory: qubevm/src/main/jni
+        env:
+          NDK_ROOT: "${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}"
+          ANDROID_API: "${{ env.ANDROID_API }}"
+        run: make deps
 
       - name: Make Gradle executable
         run: chmod +x ./gradlew
