@@ -39,13 +39,22 @@ jobs:
           restore-keys: |
             gradle-vm-
 
+      - name: Cache built deps (glib & libslirp)
+        id: cache-deps
+        uses: actions/cache@v4
+        with:
+          path: qubevm/src/main/jni/deps-arm64
+          key: deps-arm64-a7fc20
+
       - name: Install Meson & Ninja
+        if: steps.cache-deps.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq pkg-config python3-pip
           pip3 install --break-system-packages 'meson>=1.4.0' ninja
 
       - name: Fetch glib
+        if: steps.cache-deps.outputs.cache-hit != 'true'
         working-directory: qubevm/src/main/jni
         run: |
           wget -q https://download.gnome.org/sources/glib/2.90/glib-${{ env.GLIB_VERSION }}.tar.xz
@@ -54,15 +63,18 @@ jobs:
           rm glib-${{ env.GLIB_VERSION }}.tar.xz
 
       - name: Fetch libslirp
+        if: steps.cache-deps.outputs.cache-hit != 'true'
         working-directory: qubevm/src/main/jni
         run: |
           git clone --depth 1 --branch v${{ env.LIBSLIRP_VERSION }} https://gitlab.freedesktop.org/slirp/libslirp.git libslirp
 
       - name: Patch libslirp
+        if: steps.cache-deps.outputs.cache-hit != 'true'
         working-directory: qubevm/src/main/jni/libslirp
         run: patch -p1 < ../patches/libslirp-${{ env.LIBSLIRP_VERSION }}.patch
 
       - name: Build glib and libslirp
+        if: steps.cache-deps.outputs.cache-hit != 'true'
         working-directory: qubevm/src/main/jni
         env:
           NDK_ROOT: "${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}"

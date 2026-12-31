@@ -384,13 +384,4 @@
     <string name="summary_hdb">HDB</string>
     <string name="summary_usb">USB</string>
     <string name="drive_interface_label">Интерфейс диска</string>
-    <string name="bios_type_label">Тип BIOS</string>
-    <string name="boot_menu_label">Меню загрузки</string>
-    <string name="display">Дисплей</string>
-    <string name="displayInfoTitle">Дисплей</string>
-    <string name="keyboard">Клавиатура</string>
-    <string name="use_venus_accelerator_label">Ускоритель Venus</string>
-    <string name="venusInfoTitle">Ускоритель Venus</string>
-    <string name="venus_host_mem_label">Память хоста Venus</string>
-    <string name="video_memory_label">Видеопамять</string>
 </resources>

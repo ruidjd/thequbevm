@@ -386,13 +386,4 @@
     <string name="summary_hdb">HDB</string>
     <string name="summary_usb">USB</string>
     <string name="drive_interface_label">Drive Interface</string>
-    <string name="bios_type_label">BIOS type</string>
-    <string name="boot_menu_label">Boot Menu</string>
-    <string name="display">Display</string>
-    <string name="displayInfoTitle">Display</string>
-    <string name="keyboard">Keyboard</string>
-    <string name="use_venus_accelerator_label">Venus Accelerator</string>
-    <string name="venusInfoTitle">Venus Accelerator</string>
-    <string name="venus_host_mem_label">Venus Host Memory</string>
-    <string name="video_memory_label">Video Memory</string>
 </resources>
