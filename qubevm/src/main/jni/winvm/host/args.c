@@ -116,6 +116,9 @@ int hv_args_parse(int argc, char **argv, HvWinVmConfig *cfg, char *err, size_t e
             if (add_disk(cfg, val, HV_BUS_USB, 1, 1, -1, err, errlen)) return -1;
         } else if (!strcmp(name, "-hda") || !strcmp(name, "-hdb")) {
             if (add_disk(cfg, val, HV_BUS_NVME, 0, 0, -1, err, errlen)) return -1;
+        } else if (!strcmp(name, "-name")) {
+            // taken as is so commas stay part of the name
+            cfg->pc_name = val;
         } else if (!strcmp(name, "-nic")) {
             if (strcmp(val, "none")) FAIL("Networking is not available yet: -nic %s", val);
         } else {

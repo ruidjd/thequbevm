@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/system_properties.h>
 
 typedef struct {
     uint8_t *buf;
@@ -711,8 +712,24 @@ static size_t build_iort(Buf *tabs) {
     return start;
 }
 
-static void build_smbios(HvFwCfg *fw, int ncpus, uint64_t ram_size) {
+// chip name of this phone from the android properties
+static void host_cpu_name(char *out, size_t size) {
+    char maker[PROP_VALUE_MAX] = "", model[PROP_VALUE_MAX] = "";
+    __system_property_get("ro.soc.manufacturer", maker);
+    __system_property_get("ro.soc.model", model);
+    if (!model[0]) __system_property_get("ro.board.platform", model);
+    // qualcomm phones report themselves as qti
+    if (!strcmp(maker, "QTI")) snprintf(maker, sizeof maker, "Qualcomm");
+    // fallback if cpu isn't recognized
+    if (!model[0]) snprintf(out, size, "QubeVM Virtual CPU");
+    else if (!maker[0]) snprintf(out, size, "%s", model);
+    else snprintf(out, size, "%s %s", maker, model);
+}
+
+static void build_smbios(HvFwCfg *fw, int ncpus, uint64_t ram_size, const char *pc_name) {
     Buf t = {0};
+    // an empty string would break the smbios string list
+    if (!pc_name || !*pc_name) pc_name = "QubeVM ARM64 PC";
 
     /* Type 1: System Information (len 27) */
     {
@@ -732,7 +749,7 @@ static void build_smbios(HvFwCfg *fw, int ncpus, uint64_t ram_size) {
         b_u8(&t, 0); /* SKU */
         b_u8(&t, 5); /* Family */
         b_put(&t, "QubeVM\0", 7);
-        b_put(&t, "QubeVM ARM64 PC\0", 16);
+        b_put(&t, pc_name, strlen(pc_name) + 1);
         b_put(&t, "1.0\0", 4);
         b_put(&t, "QUBEVM-ARM64\0", 13);
         b_put(&t, "QubeVM\0", 7);
@@ -794,7 +811,9 @@ static void build_smbios(HvFwCfg *fw, int ncpus, uint64_t ram_size) {
         b_u16(&t, 0x0101U);
         b_put(&t, "SOC0\0", 5);
         b_put(&t, "ARM\0", 4);
-        b_put(&t, "QubeVM Virtual CPU\0", 19);
+        char cpu_name[PROP_VALUE_MAX * 2];
+        host_cpu_name(cpu_name, sizeof cpu_name);
+        b_put(&t, cpu_name, strlen(cpu_name) + 1);
         b_u8(&t, 0);
     }
 
@@ -892,7 +911,8 @@ static void build_smbios(HvFwCfg *fw, int ncpus, uint64_t ram_size) {
     free(t.buf);
 }
 
-void hv_acpi_build_and_register(HvFwCfg *fw, int ncpus, uint64_t ram_size, int spi_msi_base, int spi_msi_count) {
+void hv_acpi_build_and_register(HvFwCfg *fw, int ncpus, uint64_t ram_size, int spi_msi_base, int spi_msi_count,
+                                const char *pc_name) {
     Buf tabs = {0};
     Loader ldr = {0};
 
@@ -975,7 +995,7 @@ void hv_acpi_build_and_register(HvFwCfg *fw, int ncpus, uint64_t ram_size, int s
     hv_fw_cfg_add_file(fw, "etc/boot-fail-wait", &boot_fail_wait, 4);
     hv_fw_cfg_add_file(fw, "etc/table-loader", ldr.buf.buf, ldr.buf.len);
 
-    build_smbios(fw, ncpus, ram_size);
+    build_smbios(fw, ncpus, ram_size, pc_name);
 
     free(tabs.buf);
     free(ldr.buf.buf);

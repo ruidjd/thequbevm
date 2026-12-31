@@ -23,6 +23,7 @@ typedef struct HvWinVmConfig {
     int enable_virtual_display; // Attach VirtIO GPU, ramfb still stays for UEFI
     int log;
     int stats_interval;
+    const char *pc_name;      // smbios product name, null or empty keeps the default
 } HvWinVmConfig;
 
 int hv_winvm_create(const HvWinVmConfig *cfg, char *err, size_t errlen);

@@ -164,7 +164,7 @@ int hv_winvm_create(const HvWinVmConfig *c, char *err, size_t errlen) {
     static const uint8_t mac[6] = {0x02, 0x57, 0x49, 0x4e, 0x00, 0x01};
     if (hv_winvirt_create(&board, &m, cpus, ncpus, ram_bytes, c->prealloc_ram, c->code_fd, c->vars_fd,
                           disks, c->drives, c->ndrives, c->boot_order, mac, c->enable_sound,
-                          c->enable_virtual_display) != 0) {
+                          c->enable_virtual_display, c->pc_name) != 0) {
         return fail(err, errlen, "Cannot create virtual ARM64 Windows board (insufficient RAM or missing firmware).");
     }
     hv_winvirt_reset_cpu(&board);

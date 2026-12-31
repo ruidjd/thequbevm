@@ -120,7 +120,8 @@ static void add_boot_order(HvWinVirt *b, const HvDriveConfig *drives, char path[
 int hv_winvirt_create(HvWinVirt *b, HvMachine *m, HvCpu *cpu, int ncpus, uint64_t ram_size,
                       void *prealloc_ram, const char *code_fd_path, const char *vars_fd_path,
                       HvDisk *disks, const HvDriveConfig *drives, int ndrives, const char *boot_order,
-                      const uint8_t mac[6], int enable_sound, int enable_virtual_display) {
+                      const uint8_t mac[6], int enable_sound, int enable_virtual_display,
+                      const char *pc_name) {
     memset(b, 0, sizeof *b);
     b->m = m;
     b->cpu = cpu;
@@ -164,7 +165,7 @@ int hv_winvirt_create(HvWinVirt *b, HvMachine *m, HvCpu *cpu, int ncpus, uint64_
 
     b->fw_cfg = hv_fw_cfg_create(m, WINVIRT_FW_CFG_PA, (uint16_t)ncpus);
     b->fb = hv_fb_display_create(m, b->fw_cfg);
-    hv_acpi_build_and_register(b->fw_cfg, b->ncpus, ram_size, 0, 0);
+    hv_acpi_build_and_register(b->fw_cfg, b->ncpus, ram_size, 0, 0, pc_name);
 
         // 7. PCIe Root Complex (GPEX),
     // Slot 0, Host Bridge (1b36,0008)
