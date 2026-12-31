@@ -1505,13 +1505,18 @@ public class QubeActivity extends AppCompatActivity
                     String selected = (String) ((ArrayAdapter<?>) spinner.getAdapter()).getItem(position);
                     String stored = SpinnerAdapter.getStoredValue(spinner, selected);
                     if (Config.OPEN.equals(stored)) {
-                        FileUtils.browse(QubeActivity.this, fileType, Config.OPEN_IMAGE_FILE_REQUEST_CODE);
+                        browseFileType = fileType;
+                        FileUtils.browse(QubeActivity.this, browseFileType, Config.OPEN_IMAGE_FILE_REQUEST_CODE);
+                        spinner.setSelection(0);
                     } else if (Config.NEW.equals(stored)) {
                         promptImageName(QubeActivity.this, fileType);
+                        spinner.setSelection(0);
                     } else if (Config.EMPTY.equals(stored)) {
                         notifyFieldChange(pathProp, null);
+                        updateStorageSummary(false);
                     } else {
                         notifyFieldChange(pathProp, stored);
+                        updateStorageSummary(false);
                     }
                 }
 
@@ -1561,7 +1566,9 @@ public class QubeActivity extends AppCompatActivity
                     String selected = (String) ((ArrayAdapter<?>) mUSB.getAdapter()).getItem(position);
                     String stored = SpinnerAdapter.getStoredValue(mUSB, selected);
                     if (Config.OPEN.equals(stored)) {
-                        FileUtils.browse(QubeActivity.this, FileType.USB, Config.OPEN_IMAGE_FILE_REQUEST_CODE);
+                        browseFileType = FileType.USB;
+                        FileUtils.browse(QubeActivity.this, browseFileType, Config.OPEN_IMAGE_FILE_REQUEST_CODE);
+                        mUSB.setSelection(0);
                     } else if (Config.EMPTY.equals(stored)) {
                         notifyFieldChange(MachineProperty.USB, null);
                         updateRemovableStorageSummary(false);
