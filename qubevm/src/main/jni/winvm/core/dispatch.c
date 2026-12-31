@@ -764,6 +764,8 @@ static void print_stats(HvCpu *cpu, int force) {
 // only reachable from each other, and the exit_req check before every chained
 // jump gets a block that just wrote its own page back to the dispatcher.
 static void chain(HvMachine *m, uint64_t *slot, HvBlock *b) {
+    // Other CPUs jump through this link with no isb of their own
+    if (m->ncpus > 1 && hv_jit_sync_cores() != 0) return;
     uint32_t idx = (uint32_t)(slot - m->slots);
     if (m->gen_checks && (b->jit_gen != m->jit_gen || (m->slot_site[idx] && (uint64_t)(m->slot_site[idx] - m->jit.base) >= m->jit.used)))
         fprintf(stderr, "hengevm: chain slot %u site %p to rx+%llx va %llx: block gen %u now %u\n", idx, (void *)m->slot_site[idx], (unsigned long long)(b->code - m->jit.base) * 4, (unsigned long long)b->va, b->jit_gen, m->jit_gen);

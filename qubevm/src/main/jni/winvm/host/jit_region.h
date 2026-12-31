@@ -26,6 +26,9 @@ void hv_jit_region_close(HvJitRegion *region);
 void hv_jit_write(HvJitRegion *region, uint32_t *start, const void *src, size_t bytes);
 void hv_jit_finish(HvJitRegion *region, uint32_t *start, size_t words);
 
+// Every core drops what it fetched before now, 0 when done
+int hv_jit_sync_cores(void);
+
 // Space for words instructions, or NULL when the region is full
 uint32_t *hv_jit_reserve(HvJitRegion *region, size_t words);
 void hv_jit_reset(HvJitRegion *region);

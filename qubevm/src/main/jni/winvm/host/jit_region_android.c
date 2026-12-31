@@ -4,6 +4,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/membarrier.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -52,6 +53,7 @@ static int android_open_split_memfd(HvJitRegion *region, size_t bytes) {
 
 int hv_jit_region_open(HvJitRegion *region, size_t bytes) {
     memset(region, 0, sizeof(*region));
+    syscall(__NR_membarrier, MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED_SYNC_CORE, 0, 0);
     // Android apps get execmem from SELinux, so one read+write+exec mapping works
     void *p = mmap(NULL, bytes, PROT_READ | PROT_WRITE | PROT_EXEC,
                    MAP_PRIVATE | MAP_ANON, -1, 0);
@@ -101,6 +103,10 @@ void hv_jit_finish(HvJitRegion *region, uint32_t *start, size_t words) {
     char *begin = (char *)start;
     char *end = begin + words * sizeof(uint32_t);
     __builtin___clear_cache(begin, end);
+}
+
+int hv_jit_sync_cores(void) {
+    return (int)syscall(__NR_membarrier, MEMBARRIER_CMD_PRIVATE_EXPEDITED_SYNC_CORE, 0, 0);
 }
 
 uint32_t *hv_jit_reserve(HvJitRegion *region, size_t words) {
