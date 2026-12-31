@@ -48,7 +48,6 @@ gen-cross:
 	@echo "endian = 'little'" >> $(CROSS_FILE)
 	@echo '' >> $(CROSS_FILE)
 	@echo '[properties]' >> $(CROSS_FILE)
-	@echo "sys_root = '$(SYSROOT)'" >> $(CROSS_FILE)
 	@echo "pkg_config_libdir = '$(GLIB_PREFIX)/lib/pkgconfig:$(SYSROOT)/usr/lib/aarch64-linux-android/pkgconfig'" >> $(CROSS_FILE)
 
 config-glib: gen-cross
