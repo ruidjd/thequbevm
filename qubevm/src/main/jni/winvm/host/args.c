@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #define MAX_DRIVES HV_MAX_DRIVES
 #define MAX_PROPS 8
@@ -50,6 +51,12 @@ static int split(char *s, Opt *o) {
         first = 0;
     }
     return 0;
+}
+
+static int is_iso(const char *path) {
+    size_t len = strlen(path);
+    if (len < 4) return 0;
+    return strcasecmp(path + len - 4, ".iso") == 0;
 }
 
 static const char *prop(const Opt *o, const char *key) {
@@ -116,11 +123,17 @@ int hv_args_parse(int argc, char **argv, HvWinVmConfig *cfg, char *err, size_t e
             if (add_disk(cfg, val, HV_BUS_USB, 1, 1, -1, err, errlen)) return -1;
         } else if (!strcmp(name, "-hda") || !strcmp(name, "-hdb")) {
             if (add_disk(cfg, val, HV_BUS_NVME, 0, 0, -1, err, errlen)) return -1;
+        } else if (!strcmp(name, "-jitbuffer")) {
+            long v = number(val, 1);
+            if (v < 0) FAIL("Bad -jitbuffer size: %s", val);
+            cfg->jit_bytes = (size_t)v << 20;
         } else if (!strcmp(name, "-name")) {
             // taken as is so commas stay part of the name
             cfg->pc_name = val;
         } else if (!strcmp(name, "-nic")) {
-            if (strcmp(val, "none")) FAIL("Networking is not available yet: -nic %s", val);
+            if (!strcmp(val, "none")) cfg->no_net = 1;
+            else if (!strcmp(val, "user")) cfg->no_net = 0;
+            else FAIL("Unsupported -nic option: %s (use none or user)", val);
         } else {
             Opt o;
             if (split(val, &o)) FAIL("Cannot parse the value of %s", name);
@@ -130,14 +143,6 @@ int hv_args_parse(int argc, char **argv, HvWinVmConfig *cfg, char *err, size_t e
                 if (!order) order = prop(&o, "order");
                 if (!order) FAIL("-boot needs c, d or order=");
                 if (set_boot(cfg, order, err, errlen)) return -1;
-            } else if (!strcmp(name, "-accel")) {
-                const char *tb = prop(&o, "tb-size");
-                if (!o.head || strcmp(o.head, "tcg")) FAIL("Only -accel tcg is supported");
-                if (tb) {
-                    long v = number(tb, 0);
-                    if (v < 0) FAIL("Bad tb-size: %s", tb);
-                    cfg->jit_bytes = (size_t)v << 20;
-                }
             } else if (!strcmp(name, "-drive")) {
                 const char *type = prop(&o, "if"), *ro = prop(&o, "readonly");
                 const char *file = prop(&o, "file");
@@ -158,7 +163,10 @@ int hv_args_parse(int argc, char **argv, HvWinVmConfig *cfg, char *err, size_t e
                     drives[ndrives].skip = 0;
                     if (media) {
                         if (!strcmp(media, "cdrom")) drives[ndrives].cdrom = 1;
-                        else if (!strcmp(media, "usb")) drives[ndrives].usb = 1;
+                        else if (!strcmp(media, "usb")) {
+                            drives[ndrives].usb = 1;
+                            if (is_iso(file)) drives[ndrives].cdrom = 1;
+                        }
                         else if (!strcmp(media, "floppy") || !strcmp(media, "shared")) drives[ndrives].skip = 1;
                         else if (strcmp(media, "disk")) FAIL("Bad media: %s", media);
                     }

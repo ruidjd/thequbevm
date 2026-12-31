@@ -181,9 +181,9 @@ public class VMExecutor extends MachineExecutor {
         params.add(String.valueOf(Math.max(m.getCpuNum(), 1)));
         params.add("-m");
         params.add(String.valueOf(m.getMemory() > 0 ? m.getMemory() : 4096));
-        if (m.getTcgBuffer() > 0) {
-            params.add("-accel");
-            params.add("tcg,tb-size=" + m.getTcgBuffer());
+        if (m.getJitBuffer() > 0) {
+            params.add("-jitbuffer");
+            params.add(String.valueOf(m.getJitBuffer()));
         }
     }
 
@@ -198,7 +198,14 @@ public class VMExecutor extends MachineExecutor {
                 if (path == null || path.trim().isEmpty()) path = dev.getPath();
                 String id = "hd" + disks;
                 params.add("-drive");
-                params.add("if=none,id=" + id + ",media=" + dev.getDeviceType() + ",readonly=" + dev.isReadOnly() + ",file=" + escape(path));
+                String media = dev.getDeviceType();
+                boolean readOnly = dev.isReadOnly();
+                // mount .iso images on usb as optical media so uefi and installers can boot them
+                if (StorageDeviceConfig.TYPE_USB.equals(media) && path.toLowerCase().endsWith(".iso")) {
+                    media = "cdrom";
+                    readOnly = true;
+                }
+                params.add("if=none,id=" + id + ",media=" + media + ",readonly=" + readOnly + ",file=" + escape(path));
                 params.add("-device");
                 params.add(dev.getInterfaceType() + ",drive=" + id);
                 disks++;

@@ -7,6 +7,8 @@ on:
 
 env:
   NDK_VERSION: "30.0.16248370"
+  GLIB_VERSION: "2.90.3"
+  LIBSLIRP_VERSION: "4.9.9"
 
 jobs:
   build-winvm:
@@ -35,6 +37,23 @@ jobs:
           key: gradle-winvm-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: |
             gradle-winvm-
+
+      - name: Fetch glib
+        working-directory: qubevm/src/main/jni
+        run: |
+          wget -q https://download.gnome.org/sources/glib/2.90/glib-${{ env.GLIB_VERSION }}.tar.xz
+          tar -xJf glib-${{ env.GLIB_VERSION }}.tar.xz
+          mv glib-${{ env.GLIB_VERSION }} glib
+          rm glib-${{ env.GLIB_VERSION }}.tar.xz
+
+      - name: Fetch libslirp
+        working-directory: qubevm/src/main/jni
+        run: |
+          git clone --depth 1 --branch v${{ env.LIBSLIRP_VERSION }} https://gitlab.freedesktop.org/slirp/libslirp.git libslirp
+
+      - name: Patch libslirp
+        working-directory: qubevm/src/main/jni/libslirp
+        run: patch -p1 < ../patches/libslirp-${{ env.LIBSLIRP_VERSION }}.patch
 
       - name: Make Gradle executable
         run: chmod +x ./gradlew

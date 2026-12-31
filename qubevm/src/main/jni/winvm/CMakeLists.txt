@@ -41,7 +41,6 @@ set(WINVM_SOURCES
     host/disk.c
     host/qcow2.c
     host/jit_region_android.c
-    host/net_slirp_stub.c
     host/winvm.c
     host/enter.S
     android/winvm_jni.c
@@ -63,6 +62,21 @@ find_library(ANDROID_LIB android)
 find_library(Z_LIB z)
 
 # pthread is part of libc on Android
+set(LIBSLIRP_DIR "" CACHE PATH "Path to NDK-built libslirp prefix (include/ and lib/libslirp.a)")
+set(GLIB_DIR "" CACHE PATH "Path to NDK-built glib-2.0 prefix (lib/libglib-2.0.a)")
+if(LIBSLIRP_DIR AND EXISTS "${LIBSLIRP_DIR}/lib/libslirp.a")
+    target_sources(winvm PRIVATE host/net_slirp.c)
+    target_include_directories(winvm PRIVATE "${LIBSLIRP_DIR}/include" "${LIBSLIRP_DIR}/include/slirp")
+    target_link_libraries(winvm "${LIBSLIRP_DIR}/lib/libslirp.a")
+    if(GLIB_DIR AND EXISTS "${GLIB_DIR}/lib/libglib-2.0.a")
+        target_link_libraries(winvm "${GLIB_DIR}/lib/libglib-2.0.a")
+    else()
+        target_link_libraries(winvm glib-2.0)
+    endif()
+else()
+    target_sources(winvm PRIVATE host/net_slirp_stub.c)
+endif()
+
 target_link_libraries(winvm
     ${LOG_LIB}
     ${ANDROID_LIB}

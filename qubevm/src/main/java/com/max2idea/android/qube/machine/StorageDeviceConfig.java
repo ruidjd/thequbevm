@@ -22,7 +22,6 @@ public class StorageDeviceConfig {
     private static final String TAG = "StorageDeviceConfig";
 
     public static final String TYPE_DISK = "disk";
-    public static final String TYPE_CDROM = "cdrom";
     public static final String TYPE_USB = "usb";
     public static final String TYPE_FLOPPY = "floppy";
     public static final String TYPE_SHARED = "shared";
@@ -152,7 +151,7 @@ public class StorageDeviceConfig {
     }
 
     public boolean isRemovable() {
-        return TYPE_CDROM.equals(deviceType) || TYPE_USB.equals(deviceType) || TYPE_FLOPPY.equals(deviceType);
+        return TYPE_USB.equals(deviceType) || TYPE_FLOPPY.equals(deviceType);
     }
 
     // Some drives has no interface so their interface is kept empty
@@ -207,10 +206,7 @@ public class StorageDeviceConfig {
         if (TYPE_SHARED.equals(deviceType)) {
             return new String[]{IFACE_VVFAT, IFACE_VIRTIO9P};
         }
-        // A CD drive is on USB. Disks take a PCI slot or USB
-        if (TYPE_CDROM.equals(deviceType)) {
-            return new String[]{IFACE_USB};
-        }
+        // Disks take a PCI slot or USB
         return new String[]{IFACE_NVME, IFACE_VIRTIO, IFACE_USB};
     }
 
@@ -220,9 +216,6 @@ public class StorageDeviceConfig {
         }
         if (TYPE_SHARED.equals(deviceType)) return IFACE_VVFAT;
         // Windows ships NVMe and USB drivers, not virtio
-        if (TYPE_CDROM.equals(deviceType)) {
-            return IFACE_USB;
-        }
         return IFACE_NVME;
     }
 

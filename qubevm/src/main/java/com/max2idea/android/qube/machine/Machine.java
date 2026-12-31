@@ -24,7 +24,7 @@ public class Machine {
     // System / Board
     private String arch;
     private String extraParams;
-    private int tcgBuffer = 0; // JIT buffer in MB, 0 uses the engine default
+    private int jitBuffer = 0; // JIT buffer in MB, 0 uses the engine default
     private String machineType;
     private String cpu = Config.DEFAULT;
     private int cpuNum = 1;
@@ -78,14 +78,14 @@ public class Machine {
         }
     }
 
-    public int getTcgBuffer() {
-        return tcgBuffer;
+    public int getJitBuffer() {
+        return jitBuffer;
     }
 
-    void setTcgBuffer(int tcgBuffer) {
-        if (this.tcgBuffer != tcgBuffer) {
-            this.tcgBuffer = tcgBuffer;
-            notifyChanged(MachineProperty.TCG_BUFFER, tcgBuffer);
+    void setJitBuffer(int jitBuffer) {
+        if (this.jitBuffer != jitBuffer) {
+            this.jitBuffer = jitBuffer;
+            notifyChanged(MachineProperty.JIT_BUFFER, jitBuffer);
         }
     }
 
@@ -365,7 +365,7 @@ public class Machine {
     }
 
     public enum FileType {
-        CDROM, FDA, FDB, USB,
+        FDA, FDB, USB,
         HDA, HDB, HDC, HDD, SHARED_DIR,
         BIOS, BIOS_CODE, BIOS_VARS, VK_DRIVER,
         IMAGE_DIR, LOG_DIR

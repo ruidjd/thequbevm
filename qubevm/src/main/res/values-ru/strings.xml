@@ -218,7 +218,6 @@
     </string-array>
 
     <!-- Removable Storage section -->
-    <string name="cdrom_label">CDROM</string>
     <string name="floppy_a_label">Дискета A</string>
     <string name="floppy_b_label">Дискета B</string>
     <string name="usb_label">USB-накопитель</string>
@@ -393,7 +392,7 @@
     <string name="ToggleKeyMapper">Раскладка клавиш</string>
     <string name="TooManyKeysButtons">Выбрано слишком много клавиш или кнопок</string>
     <string name="UsingKeyMapper">Используется раскладка клавиш</string>
-    <string name="tcgBufferLabel">Буфер JIT</string>
+    <string name="jitBufferLabel">Буфер JIT</string>
     <string name="extra_params_label">Доп. Параметры</string>
     <string name="extra_params_hint">-m 6G -smp 4</string>
 </resources>

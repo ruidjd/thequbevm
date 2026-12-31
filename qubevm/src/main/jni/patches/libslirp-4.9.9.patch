@@ -1,0 +1,44 @@
+--- a/meson.build
++++ b/meson.build
+@@ -80,7 +80,9 @@
+ 
+ # libslirp_deps collects both the libslirp dependenc(y|ies) and the
+ # platform dependencies.
+-libslirp_deps = [ dependency('glib-2.0', static : glib_static) ]
++# QUBE: pass glib directly because Android NDK doesn't support pkg-config
++_glib_dep = declare_dependency(compile_args : [], link_args : ['-lglib-2.0'])
++libslirp_deps = [ _glib_dep ]
+ 
+ if host_system == 'windows'
+   # Windows: pkg-config fails us here because the static version of glib-2.0
+@@ -200,7 +202,8 @@
+   configuration : conf
+ )
+ 
+-if glib_static or fuzzer_build or fuzz_reproduce
++# QUBE: always build a static library for Android embedding
++if true
+   lib = static_library('slirp', sources,
+     c_args : cargs,
+     link_args : libvflag + vflag,
+--- a/src/slirp.c
++++ b/src/slirp.c
+@@ -387,6 +387,18 @@
+ 
+ #if defined(__HAIKU__)
+ #define RESOLV_CONF_PATH "/boot/system/settings/network/resolv.conf"
++// QUBE: Android has no /etc/resolv.conf, point libslirp to the app base dir
++#elif defined(__ANDROID__)
++#include <stdio.h>
++extern const char *qube_base_dir;
++
++static const char *android_resolv_conf_path(void)
++{
++    static char path[512];
++    snprintf(path, sizeof(path), "%s/etc/resolv.conf", qube_base_dir);
++    return path;
++}
++#define RESOLV_CONF_PATH android_resolv_conf_path()
+ #else
+ #define RESOLV_CONF_PATH "/etc/resolv.conf"
+ #endif

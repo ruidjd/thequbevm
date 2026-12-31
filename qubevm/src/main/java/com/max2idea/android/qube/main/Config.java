@@ -108,8 +108,8 @@ public class Config {
     //TODO: add in settings
     public static boolean syncFilesOnClose = true;
 
-    public static final int TCG_BUFFER_STEP = 64;
-    public static final int TCG_BUFFER_MAX = 2048;
+    public static final int JIT_BUFFER_STEP = 64;
+    public static final int JIT_BUFFER_MAX = 2048;
 
     public enum Arch {
         aarch64_windows
@@ -178,7 +178,6 @@ public class Config {
     public static final String OPEN = "Open";
     public static final String NEW = "New";
     public static final String USER = "User";
-    public static final String CDROM = "CDROM";
     public static final String HARD_DISK = "Hard Disk";
     public static final String FLOPPY = "Floppy";
     public static final String USB = "USB";

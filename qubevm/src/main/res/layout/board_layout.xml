@@ -157,7 +157,7 @@
         </LinearLayout>
 
         <LinearLayout
-            android:id="@+id/tcgbufferl"
+            android:id="@+id/jitbufferl"
             android:layout_width="fill_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -177,14 +177,14 @@
                     android:src="@drawable/speed_24px" />
 
                 <TextView
-                    android:id="@+id/tcgBufferStr"
+                    android:id="@+id/jitBufferStr"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/tcgBufferLabel"
+                    android:text="@string/jitBufferLabel"
                     android:textSize="15sp" />
 
                 <TextView
-                    android:id="@+id/tcgBufferValueDisplay"
+                    android:id="@+id/jitBufferValueDisplay"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -194,7 +194,7 @@
             </LinearLayout>
 
             <com.google.android.material.slider.Slider
-                android:id="@+id/tcgbufferval"
+                android:id="@+id/jitbufferval"
                 android:layout_width="fill_parent"
                 android:layout_height="wrap_content"
                 app:labelBehavior="gone" />

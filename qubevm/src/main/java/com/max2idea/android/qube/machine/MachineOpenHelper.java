@@ -69,7 +69,7 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
             new ColumnDef(MachineProperty.BIOS_CODE, "TEXT"),
             new ColumnDef(MachineProperty.BIOS_VARS, "TEXT"),
             new ColumnDef(MachineProperty.VK_DRIVER, "TEXT"),
-            new ColumnDef(MachineProperty.TCG_BUFFER, "INTEGER"),
+            new ColumnDef(MachineProperty.JIT_BUFFER, "INTEGER"),
             new ColumnDef(MachineProperty.STORAGE_DEVICES, "TEXT"),
             new ColumnDef(MachineProperty.EXTRA_PARAMS, "TEXT")
     };
@@ -229,7 +229,7 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
         stateValues.put(MachineProperty.NETCONFIG.name(), machine.getNetwork());
         stateValues.put(MachineProperty.NICCONFIG.name(), machine.getNetworkCard());
         stateValues.put(MachineProperty.VGA.name(), machine.getVga());
-        stateValues.put(MachineProperty.TCG_BUFFER.name(), machine.getTcgBuffer());
+        stateValues.put(MachineProperty.JIT_BUFFER.name(), machine.getJitBuffer());
         stateValues.put(MachineProperty.EXTRA_PARAMS.name(), machine.getExtraParams());
         stateValues.put(MachineProperty.DISABLE_FD_BOOT_CHK.name(), machine.getDisableFdBootChk());
         stateValues.put(MachineProperty.SOUNDCARD.name(), machine.getSoundCard());
@@ -334,7 +334,7 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
             myMachine.setNetwork(getStringCol(cur, MachineProperty.NETCONFIG));
             myMachine.setNetworkCard(getStringCol(cur, MachineProperty.NICCONFIG));
             myMachine.setVga(getStringCol(cur, MachineProperty.VGA));
-            myMachine.setTcgBuffer(getIntCol(cur, MachineProperty.TCG_BUFFER));
+            myMachine.setJitBuffer(getIntCol(cur, MachineProperty.JIT_BUFFER));
             myMachine.setExtraParams(getStringCol(cur, MachineProperty.EXTRA_PARAMS));
             myMachine.setSoundCard(getStringCol(cur, MachineProperty.SOUNDCARD));
             myMachine.setCpuNum(getIntCol(cur, MachineProperty.CPUNUM));

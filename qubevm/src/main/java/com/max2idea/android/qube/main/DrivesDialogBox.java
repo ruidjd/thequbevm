@@ -97,11 +97,9 @@ public class DrivesDialogBox {
     }
 
     private FileType getRemovableFileType(String deviceType) {
-        if (StorageDeviceConfig.TYPE_USB.equals(deviceType))
-            return FileType.USB;
         if (StorageDeviceConfig.TYPE_FLOPPY.equals(deviceType))
             return FileType.FDA;
-        return FileType.CDROM;
+        return FileType.USB;
     }
 
     private int getLastPos(Spinner spinner) {
@@ -214,7 +212,7 @@ public class DrivesDialogBox {
 
     private void initUI() {
         final ArrayList<StorageDeviceConfig> storageDevices = currMachine.getStorageDevices();
-        // Build one row per removable drive so QGE shows all CD, USB, and Floppy drives
+        // Build one row per removable drive so QGE shows all USB and Floppy drives
         final ArrayList<StorageDeviceConfig> removable = new ArrayList<>();
         int floppyCount = 0;
         for (int i = 0; i < storageDevices.size(); i++) {
@@ -247,12 +245,10 @@ public class DrivesDialogBox {
                 icon.setLayoutParams(iconLp);
                 icon.setPadding(0, 0, iconPad, 0);
                 FileType ft = getRemovableFileType(dev.getDeviceType());
-                if (StorageDeviceConfig.TYPE_USB.equals(dev.getDeviceType())) {
-                    icon.setImageResource(R.drawable.usb_24px);
-                } else if (StorageDeviceConfig.TYPE_FLOPPY.equals(dev.getDeviceType())) {
+                if (StorageDeviceConfig.TYPE_FLOPPY.equals(dev.getDeviceType())) {
                     icon.setImageResource(R.drawable.save_24px);
                 } else {
-                    icon.setImageResource(R.drawable.album_24px);
+                    icon.setImageResource(R.drawable.usb_24px);
                 }
                 row.addView(icon);
                 Spinner sp = new Spinner(activity);

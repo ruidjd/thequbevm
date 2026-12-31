@@ -201,8 +201,8 @@ public class QubeActivity extends AppCompatActivity
 
     // misc
     private com.google.android.material.slider.Slider mRamSize;
-    private com.google.android.material.slider.Slider mTcgBuffer;
-    private TextView mTcgBufferDisplay;
+    private com.google.android.material.slider.Slider mJitBuffer;
+    private TextView mJitBufferDisplay;
     private TextView mRamSizeDisplay;
     private ArrayList<String> mRamValues;
     private Spinner mNetworkCard;
@@ -295,14 +295,14 @@ public class QubeActivity extends AppCompatActivity
             }
         });
 
-        mTcgBuffer.clearOnChangeListeners();
-        mTcgBuffer.addOnChangeListener(new com.google.android.material.slider.Slider.OnChangeListener() {
+        mJitBuffer.clearOnChangeListeners();
+        mJitBuffer.addOnChangeListener(new com.google.android.material.slider.Slider.OnChangeListener() {
             public void onValueChange(com.google.android.material.slider.Slider slider, float value, boolean fromUser) {
                 if (getMachine() == null || !fromUser)
                     return;
                 vibrateTick();
-                showTcgBuffer((int) value);
-                notifyFieldChange(MachineProperty.TCG_BUFFER, (int) value);
+                showJitBuffer((int) value);
+                notifyFieldChange(MachineProperty.JIT_BUFFER, (int) value);
             }
         });
 
@@ -911,7 +911,7 @@ public class QubeActivity extends AppCompatActivity
         populateMachines(null);
         populateCPUNum();
         populateRAM();
-        populateTcgBuffer();
+        populateJitBuffer();
         populateDisks();
         populateNet();
         populateNetDevices(null);
@@ -1077,7 +1077,7 @@ public class QubeActivity extends AppCompatActivity
         // Enable everything except removable devices
         mCPUNum.setEnabled(flag);
         mRamSize.setEnabled(flag);
-        mTcgBuffer.setEnabled(flag);
+        mJitBuffer.setEnabled(flag);
         mExtraParams.setEnabled(flag);
 
         //drives
@@ -1589,8 +1589,8 @@ public class QubeActivity extends AppCompatActivity
         mCPUNum = findViewById(R.id.cpunumval);
         mCPUNumDisplay = findViewById(R.id.cpunumValueDisplay);
         mRamSize = findViewById(R.id.rammemval);
-        mTcgBuffer = findViewById(R.id.tcgbufferval);
-        mTcgBufferDisplay = findViewById(R.id.tcgBufferValueDisplay);
+        mJitBuffer = findViewById(R.id.jitbufferval);
+        mJitBufferDisplay = findViewById(R.id.jitBufferValueDisplay);
         mRamSizeDisplay = findViewById(R.id.rammemValueDisplay);
 
         //bios
@@ -1787,9 +1787,7 @@ public class QubeActivity extends AppCompatActivity
     }
 
     private String getDeviceTypeLabel(String deviceType) {
-        if (StorageDeviceConfig.TYPE_CDROM.equals(deviceType)) {
-            return getString(R.string.cdrom_label);
-        } else if (StorageDeviceConfig.TYPE_USB.equals(deviceType)) {
+        if (StorageDeviceConfig.TYPE_USB.equals(deviceType)) {
             return getString(R.string.usb_label);
         } else if (StorageDeviceConfig.TYPE_FLOPPY.equals(deviceType)) {
             return getString(R.string.floppy_label);
@@ -1850,9 +1848,7 @@ public class QubeActivity extends AppCompatActivity
             ImageButton editBtn = row.findViewById(R.id.storageItemEditBtn);
             ImageButton delBtn = row.findViewById(R.id.storageItemDeleteBtn);
 
-            if (StorageDeviceConfig.TYPE_CDROM.equals(dev.getDeviceType())) {
-                icon.setImageResource(R.drawable.album_24px);
-            } else if (StorageDeviceConfig.TYPE_USB.equals(dev.getDeviceType())) {
+            if (StorageDeviceConfig.TYPE_USB.equals(dev.getDeviceType())) {
                 icon.setImageResource(R.drawable.usb_24px);
             } else if (StorageDeviceConfig.TYPE_FLOPPY.equals(dev.getDeviceType())) {
                 icon.setImageResource(R.drawable.save_24px);
@@ -2008,9 +2004,12 @@ public class QubeActivity extends AppCompatActivity
         } else {
             roSwitch.setVisibility(View.VISIBLE);
         }
-        boolean isRemovable = StorageDeviceConfig.TYPE_CDROM.equals(selType)
-                || StorageDeviceConfig.TYPE_FLOPPY.equals(selType);
-        ejectBtn.setVisibility(isRemovable ? View.VISIBLE : View.GONE);
+        if (StorageDeviceConfig.TYPE_USB.equals(selType)
+                || StorageDeviceConfig.TYPE_FLOPPY.equals(selType)) {
+            ejectBtn.setVisibility(View.VISIBLE);
+        } else {
+            ejectBtn.setVisibility(View.GONE);
+        }
     }
 
     // Add or edit a storage device, hide cache option for non-disk types
@@ -2044,14 +2043,12 @@ public class QubeActivity extends AppCompatActivity
         if (Config.enableEmulatedFloppy) {
             typeCodes = new String[] {
                     StorageDeviceConfig.TYPE_DISK,
-                    StorageDeviceConfig.TYPE_CDROM,
                     StorageDeviceConfig.TYPE_USB,
                     StorageDeviceConfig.TYPE_FLOPPY,
                     StorageDeviceConfig.TYPE_SHARED
             };
             typeLabels = new String[] {
                     getDeviceTypeLabel(StorageDeviceConfig.TYPE_DISK),
-                    getDeviceTypeLabel(StorageDeviceConfig.TYPE_CDROM),
                     getDeviceTypeLabel(StorageDeviceConfig.TYPE_USB),
                     getDeviceTypeLabel(StorageDeviceConfig.TYPE_FLOPPY),
                     getDeviceTypeLabel(StorageDeviceConfig.TYPE_SHARED)
@@ -2059,13 +2056,11 @@ public class QubeActivity extends AppCompatActivity
         } else {
             typeCodes = new String[] {
                     StorageDeviceConfig.TYPE_DISK,
-                    StorageDeviceConfig.TYPE_CDROM,
                     StorageDeviceConfig.TYPE_USB,
                     StorageDeviceConfig.TYPE_SHARED
             };
             typeLabels = new String[] {
                     getDeviceTypeLabel(StorageDeviceConfig.TYPE_DISK),
-                    getDeviceTypeLabel(StorageDeviceConfig.TYPE_CDROM),
                     getDeviceTypeLabel(StorageDeviceConfig.TYPE_USB),
                     getDeviceTypeLabel(StorageDeviceConfig.TYPE_SHARED)
             };
@@ -2139,9 +2134,7 @@ public class QubeActivity extends AppCompatActivity
                 String selType = typeCodes[typeSpinner.getSelectedItemPosition()];
                 FileType ft = FileType.HDA;
                 int reqCode = Config.OPEN_IMAGE_FILE_REQUEST_CODE;
-                if (StorageDeviceConfig.TYPE_CDROM.equals(selType)) {
-                    ft = FileType.CDROM;
-                } else if (StorageDeviceConfig.TYPE_USB.equals(selType)) {
+                if (StorageDeviceConfig.TYPE_USB.equals(selType)) {
                     ft = FileType.USB;
                 } else if (StorageDeviceConfig.TYPE_FLOPPY.equals(selType)) {
                     ft = FileType.FDA;
@@ -2225,7 +2218,7 @@ public class QubeActivity extends AppCompatActivity
                     } else {
                         dev.setInterfaceType(StorageDeviceConfig.getDefaultInterface(selType));
                     }
-                    roSwitch.setChecked(StorageDeviceConfig.TYPE_CDROM.equals(selType));
+                    roSwitch.setChecked(false);
                 }
                 String selType = typeCodes[position];
                 populateStorageInterfaces(selType, dev.getInterfaceType(), currentIfaceCodes, ifaceSpinner);
@@ -2429,10 +2422,10 @@ public class QubeActivity extends AppCompatActivity
         int ramIndex = mRamValues.indexOf(getMachine().getMemory() + "");
         if (ramIndex < 0) ramIndex = 0;
         mExtraParams.setText(getMachine().getExtraParams() == null ? "" : getMachine().getExtraParams());
-        int tcgBuffer = Math.max(0, Math.min(getMachine().getTcgBuffer(), Config.TCG_BUFFER_MAX));
-        tcgBuffer = (tcgBuffer / Config.TCG_BUFFER_STEP) * Config.TCG_BUFFER_STEP;
-        mTcgBuffer.setValue(tcgBuffer);
-        showTcgBuffer(tcgBuffer);
+        int jitBuffer = Math.max(0, Math.min(getMachine().getJitBuffer(), Config.JIT_BUFFER_MAX));
+        jitBuffer = (jitBuffer / Config.JIT_BUFFER_STEP) * Config.JIT_BUFFER_STEP;
+        mJitBuffer.setValue(jitBuffer);
+        showJitBuffer(jitBuffer);
         mRamSize.setValue(ramIndex);
         mRamSizeDisplay.setText(mRamValues.get(ramIndex) + "M");
         ensureDefaultUefiFirmware();
@@ -2749,16 +2742,16 @@ public class QubeActivity extends AppCompatActivity
         super.onDestroy();
     }
 
-    private void populateTcgBuffer() {
-        mTcgBuffer.setValueFrom(0);
-        mTcgBuffer.setValueTo(Config.TCG_BUFFER_MAX);
-        mTcgBuffer.setStepSize(Config.TCG_BUFFER_STEP);
-        mTcgBuffer.setValue(0);
-        showTcgBuffer(0);
+    private void populateJitBuffer() {
+        mJitBuffer.setValueFrom(0);
+        mJitBuffer.setValueTo(Config.JIT_BUFFER_MAX);
+        mJitBuffer.setStepSize(Config.JIT_BUFFER_STEP);
+        mJitBuffer.setValue(0);
+        showJitBuffer(0);
     }
 
-    private void showTcgBuffer(int value) {
-        mTcgBufferDisplay.setText(value == 0 ? getString(R.string.default_option) : value + "M");
+    private void showJitBuffer(int value) {
+        mJitBufferDisplay.setText(value == 0 ? getString(R.string.default_option) : value + "M");
     }
 
     private void populateRAM() {

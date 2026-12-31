@@ -219,7 +219,6 @@
     </string-array>
 
     <!-- Removable Storage section -->
-    <string name="cdrom_label">CDROM</string>
     <string name="floppy_a_label">Floppy A</string>
     <string name="floppy_b_label">Floppy B</string>
     <string name="usb_label">USB Drive</string>
@@ -396,7 +395,7 @@
     <string name="ToggleKeyMapper">Key Mapper</string>
     <string name="TooManyKeysButtons">Too many keys or buttons selected</string>
     <string name="UsingKeyMapper">Using Key Mapper</string>
-    <string name="tcgBufferLabel">JIT Buffer</string>
+    <string name="jitBufferLabel">JIT Buffer</string>
     <string name="extra_params_label">Extra Params</string>
     <string name="extra_params_hint">-m 6G -smp 4</string>
 </resources>
