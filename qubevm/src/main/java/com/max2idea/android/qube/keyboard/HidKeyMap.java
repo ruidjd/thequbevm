@@ -1,5 +1,5 @@
 /*
- * USB HID keyboard usage map for the WinVM engine (virtio/xHCI HID keyboard).
+ * USB HID keyboard usage map for the VM engine (virtio/xHCI HID keyboard).
  */
 package com.max2idea.android.qube.keyboard;
 

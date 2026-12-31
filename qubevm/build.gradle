@@ -61,7 +61,7 @@ android {
 
     externalNativeBuild {
         cmake {
-            path 'src/main/jni/winvm/CMakeLists.txt'
+            path 'src/main/jni/vm/CMakeLists.txt'
         }
     }
 }

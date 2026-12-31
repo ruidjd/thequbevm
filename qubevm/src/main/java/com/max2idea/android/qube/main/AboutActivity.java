@@ -42,7 +42,7 @@ public final class AboutActivity extends AppCompatActivity {
         version.setText(getString(R.string.app_version_format, readVersionName()));
 
         TextView engine = findViewById(R.id.about_engine);
-        engine.setText(getString(R.string.about_engine, "WinVM"));
+        engine.setText(getString(R.string.about_engine, "VM"));
 
         ShapeAppearanceModel shapeAppearanceModel = ShapeAppearanceModel.builder()
                 .setAllCornerSizes(ShapeAppearanceModel.PILL)

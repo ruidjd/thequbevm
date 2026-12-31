@@ -318,7 +318,7 @@ public class Logger {
                         break;
                     }
                 }
-                if (binaryName.startsWith("libwinvm") && errorMessage != null) {
+                if (binaryName.startsWith("libvm") && errorMessage != null) {
                     return binaryName + ": " + errorMessage;
                 }
             }

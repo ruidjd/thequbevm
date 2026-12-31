@@ -129,7 +129,7 @@ public class QubeApplication extends Application {
             return;
         }
         // Standalone Windows ARM64 engine
-        System.loadLibrary("winvm");
+        System.loadLibrary("vm");
         libLoaded = true;
     }
 

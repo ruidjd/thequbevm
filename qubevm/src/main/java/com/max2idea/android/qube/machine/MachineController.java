@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 
 /**
- * Class communicates to the WinVM engine via the jni bridge MachineExecutor. It is responsible for
+ * Class communicates to the VM engine via the jni bridge MachineExecutor. It is responsible for
  * starting, stopping, and retrieving he status of the virtual machine.
  */
 public class MachineController {
@@ -30,7 +30,7 @@ public class MachineController {
     private volatile MachineStatus remoteStatus = MachineStatus.Unknown;
 
     private MachineController() {
-        machineExecutor = MachineExecutorFactory.createMachineExecutor(this, MachineExecutorFactory.MachineExecutorType.WINVM);
+        machineExecutor = MachineExecutorFactory.createMachineExecutor(this, MachineExecutorFactory.MachineExecutorType.VM);
         machineDatabase = MachineOpenHelper.getInstance();
         serviceClass = MachineService.class;
     }

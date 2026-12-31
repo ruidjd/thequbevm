@@ -8,6 +8,7 @@ import android.content.Context;
 
 import com.qube.emu.lib.R;
 import com.max2idea.android.qube.main.Config;
+import com.max2idea.android.qube.install.Installer;
 import com.max2idea.android.qube.main.QubeApplication;
 
 import java.io.IOException;
@@ -23,7 +24,7 @@ public class ArchDefinitions {
 
     public static ArrayList<String> getSoundcards(Context context) {
         ArrayList<String> values = new ArrayList<>();
-        values.add("default");
+        values.addAll(Arrays.asList(Installer.getAttrs(context, R.raw.soundcards)));
         return values;
     }
 

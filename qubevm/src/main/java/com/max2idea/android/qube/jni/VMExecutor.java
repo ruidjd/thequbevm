@@ -44,7 +44,7 @@ import java.util.regex.Pattern;
 
 
 /**
- * Class is used to start and stop the WinVM engine and communicate file descriptions, mouse,
+ * Class is used to start and stop the VM engine and communicate file descriptions, mouse,
  * and keyboard events.
  */
 public class VMExecutor extends MachineExecutor {
@@ -54,7 +54,7 @@ public class VMExecutor extends MachineExecutor {
 
     public static synchronized boolean load() {
         if (!loaded) {
-            System.loadLibrary("winvm");
+            System.loadLibrary("vm");
             loaded = true;
         }
         return true;
@@ -164,11 +164,11 @@ public class VMExecutor extends MachineExecutor {
     private void addFirmware(ArrayList<String> params, Machine m) {
         String code = resolveUefiFirmware(m.getBiosCode(), false);
         if (code == null) {
-            throw new IllegalStateException("WinVM needs UEFI code firmware (QUBE_ARM_EFI.fd)");
+            throw new IllegalStateException("VM needs UEFI code firmware (QUBE_ARM_EFI.fd)");
         }
         String vars = resolveUefiFirmware(m.getBiosVars(), true);
         if (vars == null) {
-            throw new IllegalStateException("WinVM needs UEFI vars firmware (QUBE_ARM_VARS.fd)");
+            throw new IllegalStateException("VM needs UEFI vars firmware (QUBE_ARM_VARS.fd)");
         }
         params.add("-drive");
         params.add("if=pflash,readonly=on,file=" + escape(code));
@@ -212,7 +212,7 @@ public class VMExecutor extends MachineExecutor {
             }
         }
         if (disks == 0) {
-            Log.w(TAG, "No disk image configured for WinVM, booting without a disk");
+            Log.w(TAG, "No disk image configured for VM, booting without a disk");
         }
     }
 
@@ -244,13 +244,13 @@ public class VMExecutor extends MachineExecutor {
         }
     }
 
-    private String startWinVm() {
+    private String startVm() {
         String[] params = prepareParams();
         printParams(params);
         load();
         String error = nativeCreate(params);
         if (error != null) {
-            throw new IllegalStateException("WinVM create failed: " + error);
+            throw new IllegalStateException("VM create failed: " + error);
         }
         // Blocks until the guest stops or stopvm() is called
         nativeStart();
@@ -261,13 +261,13 @@ public class VMExecutor extends MachineExecutor {
 
     public String start() {
         try {
-            return startWinVm();
+            return startVm();
         } catch (Exception ex) {
-            Log.e(TAG, "WinVM start failed", ex);
+            Log.e(TAG, "VM start failed", ex);
             ToastUtils.toastLong(QubeApplication.getInstance(), ex.getMessage());
             return null;
         } catch (Error err) {
-            Log.e(TAG, "WinVM start crashed", err);
+            Log.e(TAG, "VM start crashed", err);
             ToastUtils.toastLong(QubeApplication.getInstance(), err.toString());
             return null;
         }
@@ -296,7 +296,7 @@ public class VMExecutor extends MachineExecutor {
     // Eject or swap media on a StorageDeviceConfig drive
     @Override
     public boolean changeRemovableStorageDevice(final StorageDeviceConfig dev, final String imagePath) {
-        // Media change is not supported on the WinVM engine
+        // Media change is not supported on the VM engine
         return false;
     }
 

@@ -139,7 +139,7 @@ public class QubeQGEActivity extends AppCompatActivity
     private volatile int vmWidth = 0;
     private volatile int vmHeight = 0;
     private boolean gfxLoopRunning = false;
-    // Standalone WinVM (aarch64-windows) frame buffer
+    // Standalone VM (aarch64-windows) frame buffer
     private ByteBuffer winVmFrameBuffer;
     private final int[] winVmBufferWH = new int[2];
     private final Choreographer.FrameCallback gfxFrameCallback = new Choreographer.FrameCallback() {
@@ -147,7 +147,7 @@ public class QubeQGEActivity extends AppCompatActivity
         public void doFrame(long frameTimeNanos) {
             if (!gfxLoopRunning)
                 return;
-            pullWinVmFrame();
+            pullVmFrame();
             Choreographer.getInstance().postFrameCallback(this);
         }
     };
@@ -740,7 +740,7 @@ public class QubeQGEActivity extends AppCompatActivity
         startGfxLoop();
     }
 
-    // Pulls WinVM frames in step with this display's vsync
+    // Pulls VM frames in step with this display's vsync
     private void startGfxLoop() {
         if (gfxLoopRunning) {
             Log.d(TAG, "startGfxLoop: already running, skipped");
@@ -811,8 +811,8 @@ public class QubeQGEActivity extends AppCompatActivity
         Choreographer.getInstance().removeFrameCallback(gfxFrameCallback);
     }
 
-    // Pull one frame from the WinVM ramfb scanout into frameBitmap
-    private void pullWinVmFrame() {
+    // Pull one frame from the VM ramfb scanout into frameBitmap
+    private void pullVmFrame() {
         int w = VMExecutor.nativeGetDisplayWidth();
         int h = VMExecutor.nativeGetDisplayHeight();
         if (w <= 0 || h <= 0) {
@@ -845,13 +845,13 @@ public class QubeQGEActivity extends AppCompatActivity
         mSurface.postInvalidate();
     }
 
-    // Send the current cursor and button state to the WinVM usb tablet
+    // Send the current cursor and button state to the VM usb tablet
     private void winVmPointer(int wheel) {
         if (vmWidth <= 0 || vmHeight <= 0) {
             return;
         }
         // Qube mask: bit0 left, bit1 middle, bit2 right
-        // WinVM tablet: bit0 left, bit1 right, bit2 middle
+        // VM tablet: bit0 left, bit1 right, bit2 middle
         int buttons = 0;
         if ((pointerButtonMask & 1) != 0) buttons |= 1;
         if ((pointerButtonMask & 4) != 0) buttons |= 2;
@@ -869,7 +869,7 @@ public class QubeQGEActivity extends AppCompatActivity
         return ArchDefinitions.USB_MOUSE.equals(MachineController.getInstance().getMachine().getMouse());
     }
 
-    private void sendWinVmKeysym(long keysym, boolean down) {
+    private void sendVmKeysym(long keysym, boolean down) {
         int usage = HidKeyMap.asciiToUsage((int) keysym);
         if (usage < 0) {
             return;
@@ -1382,7 +1382,7 @@ public class QubeQGEActivity extends AppCompatActivity
             @Override
             public void run() {
                 if (machineRunning) {
-                    sendWinVmKeysym(keysym, down);
+                    sendVmKeysym(keysym, down);
                 }
             }
         });
