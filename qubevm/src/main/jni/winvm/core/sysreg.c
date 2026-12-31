@@ -32,6 +32,20 @@ static uint64_t counter(void) {
     return hv_ticks(); // 24 MHz monotonic host clock
 }
 
+// This phone's own top speed, in Hz, read once.
+static uint64_t host_hz(void) {
+    static uint64_t hz;
+    if (hz) return hz;
+    uint64_t khz = 0;
+    FILE *f = fopen("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", "r");
+    if (f) {
+        if (fscanf(f, "%llu", (unsigned long long *)&khz) != 1) khz = 0;
+        fclose(f);
+    }
+    hz = khz * 1000ull;
+    return hz;
+}
+
 uint64_t hv_counter(void) {
     return counter();
 }
@@ -183,7 +197,11 @@ static int read_reg(HvCpu *cpu, uint32_t reg, uint64_t *v) {
     case R(3, 3, 14, 3, 2): *v = cpu->cntv_cval; return 0;
 
         // PMU cycle counter, Windows 11 24H2 ntoskrnl calibrates against PMCCNTR_EL0 at boot.
-    case R(3, 3, 9, 13, 0): *v = now * 128ull; return 0;                 // ~3.072 GHz from 24 MHz counter
+    case R(3, 3, 9, 13, 0): {
+        uint64_t hz = host_hz(); // this phone's own top speed, not a guess
+        *v = hz ? (uint64_t)(((unsigned __int128)now * hz) / CNTFRQ) : 0; // unknown reads as zero, as the rest of PMU does
+        return 0;
+    }
     }
         // GIC CPU interface (ICC_*_EL1), CRn 12, CRm 8..12, and ICC_PMR_EL1.
     if (reg == R(3, 0, 4, 6, 0) || ((reg >> 14) == 3 && ((reg >> 11) & 7) == 0 && ((reg >> 7) & 15) == 12 && ((reg >> 3) & 15) >= 8)) {

@@ -764,12 +764,11 @@ static void print_stats(HvCpu *cpu, int force) {
 // only reachable from each other, and the exit_req check before every chained
 // jump gets a block that just wrote its own page back to the dispatcher.
 static void chain(HvMachine *m, uint64_t *slot, HvBlock *b) {
-    // Other CPUs jump through this link with no isb of their own
-    if (m->ncpus > 1 && hv_jit_sync_cores() != 0) return;
     uint32_t idx = (uint32_t)(slot - m->slots);
     if (m->gen_checks && (b->jit_gen != m->jit_gen || (m->slot_site[idx] && (uint64_t)(m->slot_site[idx] - m->jit.base) >= m->jit.used)))
         fprintf(stderr, "hengevm: chain slot %u site %p to rx+%llx va %llx: block gen %u now %u\n", idx, (void *)m->slot_site[idx], (unsigned long long)(b->code - m->jit.base) * 4, (unsigned long long)b->va, b->jit_gen, m->jit_gen);
     uint64_t xa = m->slot_xa[idx];
+    int patched = 0;
     if (xa) {
                 // From another page, only to the block in the physical page the exit's
         // check names, and not a stale one (see hv_invalidate_code).
@@ -790,10 +789,13 @@ static void chain(HvMachine *m, uint64_t *slot, HvBlock *b) {
             uint32_t insn = 0x14000000u | (uint32_t)(off & 0x3ffffff);
             hv_jit_write(&m->jit, site, &insn, 4);
             hv_jit_finish(&m->jit, site, 1);
+            patched = 1;
         }
         m->stats.chained++;
         if (m->stats_interval) m->stats.xchained++;
         pthread_mutex_unlock(&m->tr_mu);
+        // Other CPUs may already be running the old bytes at site, give them an isb now that the new ones are written
+        if (patched && m->ncpus > 1) hv_jit_sync_cores();
         return;
     }
     __atomic_store_n(slot, (uint64_t)(uintptr_t)b->code, __ATOMIC_RELEASE);
@@ -804,6 +806,7 @@ static void chain(HvMachine *m, uint64_t *slot, HvBlock *b) {
         uint32_t insn = 0x14000000u | (uint32_t)(off & 0x3ffffff);
         hv_jit_write(&m->jit, site, &insn, 4);
         hv_jit_finish(&m->jit, site, 1);
+        patched = 1;
     }
     uint32_t *cond = m->slot_cond[idx];
     if (cond) { // the conditional branch to that stub, too
@@ -811,9 +814,12 @@ static void chain(HvMachine *m, uint64_t *slot, HvBlock *b) {
         if (hv_branch_retarget(&insn, b->code - cond)) {
             hv_jit_write(&m->jit, cond, &insn, 4);
             hv_jit_finish(&m->jit, cond, 1);
+            patched = 1;
         }
     }
     m->stats.chained++;
+    // Other CPUs may already be running the old bytes at site or cond, give them an isb now that the new ones are written
+    if (patched && m->ncpus > 1) hv_jit_sync_cores();
 }
 
 static int run_loop(HvCpu *cpu, int one);
