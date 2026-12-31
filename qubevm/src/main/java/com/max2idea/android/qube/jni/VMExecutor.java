@@ -206,8 +206,13 @@ public class VMExecutor extends MachineExecutor {
                     readOnly = true;
                 }
                 params.add("if=none,id=" + id + ",media=" + media + ",readonly=" + readOnly + ",file=" + escape(path));
+                String iface = dev.getInterfaceType();
+                // usb drives keep an empty interfaceType in the UI, pass usb explicitly
+                if (StorageDeviceConfig.TYPE_USB.equals(dev.getDeviceType())) {
+                    iface = StorageDeviceConfig.IFACE_USB;
+                }
                 params.add("-device");
-                params.add(dev.getInterfaceType() + ",drive=" + id);
+                params.add(iface + ",drive=" + id);
                 disks++;
             }
         }
