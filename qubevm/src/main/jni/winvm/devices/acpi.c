@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #include "acpi.h"
+#include "sysreg.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -775,8 +776,9 @@ static void build_smbios(HvFwCfg *fw, int ncpus, uint64_t ram_size) {
         b_u8(&t, 3);
         b_u8(&t, 0x8b);
         b_u16(&t, 100U);
-        b_u16(&t, 4000U);
-        b_u16(&t, 3600U);
+        uint16_t mhz = (uint16_t)(hv_host_hz() / 1000000ull);
+        b_u16(&t, mhz); // max speed
+        b_u16(&t, mhz); // current speed
         b_u8(&t, 0x41);
         b_u8(&t, 1);
         b_u16(&t, 0xffffU);

@@ -1,7 +1,9 @@
 #include "sysreg.h"
 
 #include "hv_time.h"
+#include <pthread.h>
 #include <stdio.h>
+#include <unistd.h>
 #include <string.h>
 
 #include "exception.h"
@@ -32,18 +34,26 @@ static uint64_t counter(void) {
     return hv_ticks(); // 24 MHz monotonic host clock
 }
 
-// This phone's own top speed, in Hz, read once.
-static uint64_t host_hz(void) {
-    static uint64_t hz;
-    if (hz) return hz;
-    uint64_t khz = 0;
-    FILE *f = fopen("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", "r");
-    if (f) {
-        if (fscanf(f, "%llu", (unsigned long long *)&khz) != 1) khz = 0;
+static uint64_t host_top_hz;
+static pthread_once_t host_hz_once = PTHREAD_ONCE_INIT;
+
+// cpu0 is often a little core so take the fastest of all of them
+static void read_host_hz(void) {
+    long n = sysconf(_SC_NPROCESSORS_CONF);
+    for (long i = 0; i < n; i++) {
+        char path[80];
+        snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%ld/cpufreq/cpuinfo_max_freq", i);
+        FILE *f = fopen(path, "r");
+        if (!f) continue;
+        unsigned long long khz = 0;
+        if (fscanf(f, "%llu", &khz) == 1 && khz * 1000ull > host_top_hz) host_top_hz = khz * 1000ull;
         fclose(f);
     }
-    hz = khz * 1000ull;
-    return hz;
+}
+
+uint64_t hv_host_hz(void) {
+    pthread_once(&host_hz_once, read_host_hz);
+    return host_top_hz;
 }
 
 uint64_t hv_counter(void) {
@@ -198,8 +208,8 @@ static int read_reg(HvCpu *cpu, uint32_t reg, uint64_t *v) {
 
         // PMU cycle counter, Windows 11 24H2 ntoskrnl calibrates against PMCCNTR_EL0 at boot.
     case R(3, 3, 9, 13, 0): {
-        uint64_t hz = host_hz(); // this phone's own top speed, not a guess
-        *v = hz ? (uint64_t)(((unsigned __int128)now * hz) / CNTFRQ) : 0; // unknown reads as zero, as the rest of PMU does
+        // scaled to the top speed of this phone and zero if unknown
+        *v = (uint64_t)(((unsigned __int128)now * hv_host_hz()) / CNTFRQ);
         return 0;
     }
     }

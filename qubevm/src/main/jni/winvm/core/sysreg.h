@@ -14,6 +14,9 @@ int hv_sysreg_sys(HvCpu *cpu, uint32_t insn, uint64_t pc);
 // The guest counter (CNTPCT) follows the host monotonic clock at 24 MHz
 uint64_t hv_counter(void);
 
+// top speed of the fastest host core in hz or 0 if unknown
+uint64_t hv_host_hz(void);
+
 /* One TLBI on one CPU's own TLB and branch cache. */
 void hv_tlbi_apply(HvCpu *cpu, uint32_t op1, uint32_t crn, uint32_t crm, uint32_t op2, uint64_t xt);
 
