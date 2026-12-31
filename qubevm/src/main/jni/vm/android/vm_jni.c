@@ -6,6 +6,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#include <arm_neon.h>
+#endif
 
 #include "args.h"
 #include "fb_display.h"
@@ -166,10 +169,27 @@ Java_com_max2idea_android_qube_jni_VMExecutor_nativeCopyFrameRGBA(
         return -2;
     }
 
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    const uint8x16_t alpha = vdupq_n_u8(255);
+#endif
     for (uint32_t y = 0; y < h; y++) {
         const uint8_t *sr = src + (size_t)y * stride;
         uint8_t *dr = dst + (size_t)y * w * 4;
-        for (uint32_t x = 0; x < w; x++) {
+        uint32_t x = 0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+        for (; x + 16 <= w; x += 16) {
+            uint8x16x4_t p = vld4q_u8(sr);
+            uint8x16x4_t out;
+            out.val[0] = p.val[2];
+            out.val[1] = p.val[1];
+            out.val[2] = p.val[0];
+            out.val[3] = alpha;
+            vst4q_u8(dr, out);
+            sr += 64;
+            dr += 64;
+        }
+#endif
+        for (; x < w; x++) {
             dr[0] = sr[2];
             dr[1] = sr[1];
             dr[2] = sr[0];

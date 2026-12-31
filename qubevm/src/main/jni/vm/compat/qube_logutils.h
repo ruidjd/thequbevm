@@ -13,7 +13,7 @@ Copyright (C) Rhn 2026
 
 //Reroute print* logging for Android
 // Define this to get stdout stderr messages on the adb logcat
-#define DEBUG_OUTPUT 1
+#define DEBUG_OUTPUT 0
 
 //Truncate long source filepaths
 #define DEBUG_SHOW_BASENAME 1
@@ -28,7 +28,7 @@ Copyright (C) Rhn 2026
 #define STR(x) STR1(x)
 #define TAG __FILENAME1__ ":" STR(__LINE__)
 
-#ifdef DEBUG_OUTPUT
+#if DEBUG_OUTPUT
 
 #define LOGV(...) __android_log_print(ANDROID_LOG_VERBOSE, TAG ,__VA_ARGS__)
 #define LOGD(...) __android_log_print(ANDROID_LOG_DEBUG, TAG,__VA_ARGS__)
