@@ -517,6 +517,10 @@ public class QubeActivity extends AppCompatActivity
                 } else if (position == 1) {
                     browseFileType = fileType;
                     FileUtils.browse(QubeActivity.this, browseFileType, Config.OPEN_IMAGE_FILE_REQUEST_CODE);
+                    final OnItemSelectedListener self = this;
+                    spinner.setOnItemSelectedListener(null);
+                    spinner.setSelection(0);
+                    spinner.post(() -> spinner.setOnItemSelectedListener(self));
                 } else {
                     notifyFieldChange(property, value);
                 }
@@ -1506,8 +1510,16 @@ public class QubeActivity extends AppCompatActivity
                     if (Config.OPEN.equals(stored)) {
                         browseFileType = fileType;
                         FileUtils.browse(QubeActivity.this, browseFileType, Config.OPEN_IMAGE_FILE_REQUEST_CODE);
+                        final OnItemSelectedListener self = this;
+                        spinner.setOnItemSelectedListener(null);
+                        spinner.setSelection(0);
+                        spinner.post(() -> spinner.setOnItemSelectedListener(self));
                     } else if (Config.NEW.equals(stored)) {
                         promptImageName(QubeActivity.this, fileType);
+                        final OnItemSelectedListener self = this;
+                        spinner.setOnItemSelectedListener(null);
+                        spinner.setSelection(0);
+                        spinner.post(() -> spinner.setOnItemSelectedListener(self));
                     } else if (Config.NONE.equals(stored) || Config.EMPTY.equals(stored)) {
                         notifyFieldChange(pathProp, null);
                         updateStorageSummary(false);
@@ -1565,6 +1577,10 @@ public class QubeActivity extends AppCompatActivity
                     if (Config.OPEN.equals(stored)) {
                         browseFileType = FileType.USB;
                         FileUtils.browse(QubeActivity.this, browseFileType, Config.OPEN_IMAGE_FILE_REQUEST_CODE);
+                        final OnItemSelectedListener self = this;
+                        mUSB.setOnItemSelectedListener(null);
+                        mUSB.setSelection(0);
+                        mUSB.post(() -> mUSB.setOnItemSelectedListener(self));
                     } else if (Config.NONE.equals(stored) || Config.EMPTY.equals(stored)) {
                         notifyFieldChange(MachineProperty.USB, null);
                         updateRemovableStorageSummary(false);
