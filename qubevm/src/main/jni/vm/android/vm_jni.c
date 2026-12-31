@@ -43,11 +43,14 @@ static void free_args(void) {
 
 static int copy_args(JNIEnv *env, jobjectArray args) {
     int n = (*env)->GetArrayLength(env, args);
-    g_argv = calloc(n > 0 ? n : 1, sizeof(*g_argv));
+    int alloc_n = n;
+    if (alloc_n <= 0) alloc_n = 1;
+    g_argv = calloc(alloc_n, sizeof(*g_argv));
     if (!g_argv) return -1;
     for (g_argc = 0; g_argc < n; g_argc++) {
         jstring s = (*env)->GetObjectArrayElement(env, args, g_argc);
-        const char *utf = s ? (*env)->GetStringUTFChars(env, s, NULL) : NULL;
+        if (!s) return -1;
+        const char *utf = (*env)->GetStringUTFChars(env, s, NULL);
         if (!utf) return -1;
         g_argv[g_argc] = strdup(utf);
         (*env)->ReleaseStringUTFChars(env, s, utf);
@@ -131,7 +134,8 @@ Java_com_max2idea_android_qube_jni_VMExecutor_nativeGetDisplayWidth(JNIEnv *env,
     (void)env;
     (void)clazz;
     uint32_t w = 0, h = 0;
-    return vm_vm_display_size(&w, &h) == 0 ? (jint)w : 0;
+    if (vm_vm_display_size(&w, &h) == 0) return (jint)w;
+    return 0;
 }
 
 JNIEXPORT jint JNICALL
@@ -139,7 +143,8 @@ Java_com_max2idea_android_qube_jni_VMExecutor_nativeGetDisplayHeight(JNIEnv *env
     (void)env;
     (void)clazz;
     uint32_t w = 0, h = 0;
-    return vm_vm_display_size(&w, &h) == 0 ? (jint)h : 0;
+    if (vm_vm_display_size(&w, &h) == 0) return (jint)h;
+    return 0;
 }
 
 // Copy the active ramfb BGRX scanout into a caller-provided RGBA direct buffer
@@ -187,7 +192,9 @@ Java_com_max2idea_android_qube_jni_VMExecutor_nativeKeyLinux(
         JNIEnv *env, jclass clazz, jint code, jboolean down) {
     (void)env;
     (void)clazz;
-    vm_vm_key_linux((uint16_t)code, down ? 1 : 0);
+    int pressed = 0;
+    if (down) pressed = 1;
+    vm_vm_key_linux((uint16_t)code, pressed);
 }
 
 JNIEXPORT void JNICALL
@@ -195,7 +202,9 @@ Java_com_max2idea_android_qube_jni_VMExecutor_nativeKeyHid(
         JNIEnv *env, jclass clazz, jint usage, jboolean down) {
     (void)env;
     (void)clazz;
-    vm_vm_key_hid((uint8_t)usage, down ? 1 : 0);
+    int pressed = 0;
+    if (down) pressed = 1;
+    vm_vm_key_hid((uint8_t)usage, pressed);
 }
 
 JNIEXPORT void JNICALL

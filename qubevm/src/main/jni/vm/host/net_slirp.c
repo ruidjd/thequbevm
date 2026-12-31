@@ -105,12 +105,16 @@ static void apply_hostfwd_rules(Slirp *slirp, const char *rules) {
             fprintf(stderr, "vm-net: invalid hostfwd address/port: %s-%s\n", host_spec, guest_spec);
             continue;
         }
+        const char *proto = "tcp";
+        if (is_udp) {
+            proto = "udp";
+        }
         if (slirp_add_hostfwd(slirp, is_udp, host_addr, host_port, guest_addr, guest_port) != 0) {
             fprintf(stderr, "vm-net: slirp_add_hostfwd failed for %s:%d -> %d\n",
-                    is_udp ? "udp" : "tcp", host_port, guest_port);
+                    proto, host_port, guest_port);
         } else {
             fprintf(stderr, "vm-net: hostfwd %s:%d -> guest:%d\n",
-                    is_udp ? "udp" : "tcp", host_port, guest_port);
+                    proto, host_port, guest_port);
         }
     }
 }

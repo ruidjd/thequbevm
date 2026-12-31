@@ -86,8 +86,10 @@ config-libslirp: glib
 		--buildtype=release
 
 libslirp: config-libslirp
-	ninja -C $(SLIRP_BUILD) -j $(BUILD_THREADS)
-	meson install -C $(SLIRP_BUILD)
+	ninja -C $(SLIRP_BUILD) -j $(BUILD_THREADS) libslirp.a
+	@mkdir -p $(SLIRP_PREFIX)/lib $(SLIRP_PREFIX)/include/slirp
+	cp -f $(SLIRP_BUILD)/libslirp.a $(SLIRP_PREFIX)/lib/
+	cp -f $(SLIRP_SRC)/src/libslirp.h $(SLIRP_BUILD)/libslirp-version.h $(SLIRP_PREFIX)/include/slirp/
 
 clean:
 	-rm -rf $(DEPS_DIR)

@@ -106,9 +106,15 @@ public class VMExecutor extends MachineExecutor {
             }
         }
         // fall back to bundled firmware name
-        String name = vars ? "QUBE_ARM_VARS.fd" : "QUBE_ARM_EFI.fd";
+        String name = "QUBE_ARM_EFI.fd";
+        if (vars) {
+            name = "QUBE_ARM_VARS.fd";
+        }
         File f = new File(QubeApplication.getBasefileDir(), name);
-        return f.isFile() ? f.getAbsolutePath() : null;
+        if (f.isFile()) {
+            return f.getAbsolutePath();
+        }
+        return null;
     }
 
     // The engine calls open() itself, so it needs a real filesystem path, not a content:// URI
@@ -122,15 +128,19 @@ public class VMExecutor extends MachineExecutor {
             // document id looks like "primary:folder/disk.qcow2" or "1A2B-3C4D:disk.qcow2"
             String[] id = DocumentsContract.getDocumentId(uri).split(":", 2);
             if (id.length == 2) {
-                String root = "primary".equalsIgnoreCase(id[0])
-                        ? Environment.getExternalStorageDirectory().getAbsolutePath()
-                        : "/storage/" + id[0];
+                String root = "/storage/" + id[0];
+                if ("primary".equalsIgnoreCase(id[0])) {
+                    root = Environment.getExternalStorageDirectory().getAbsolutePath();
+                }
                 return root + "/" + id[1];
             }
         }
         // other providers have no real path, hand the engine an open descriptor
         int fd = FileUtils.get_fd(path);
-        return fd > 0 ? "/proc/self/fd/" + fd : path;
+        if (fd > 0) {
+            return "/proc/self/fd/" + fd;
+        }
+        return path;
     }
 
     public void startService() {
@@ -184,7 +194,11 @@ public class VMExecutor extends MachineExecutor {
         params.add("-smp");
         params.add(String.valueOf(Math.max(m.getCpuNum(), 1)));
         params.add("-m");
-        params.add(String.valueOf(m.getMemory() > 0 ? m.getMemory() : 4096));
+        int ramMb = m.getMemory();
+        if (ramMb <= 0) {
+            ramMb = 4096;
+        }
+        params.add(String.valueOf(ramMb));
         if (m.getJitBuffer() > 0) {
             params.add("-jitbuffer");
             params.add(String.valueOf(m.getJitBuffer()));
