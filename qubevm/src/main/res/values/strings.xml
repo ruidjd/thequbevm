@@ -5,7 +5,6 @@
     <string name="app_short_name">Qube Native</string>
 
     <string name="button_send_text">Send Text</string>
-    <string name="center_mouse">Mouse</string>
     <string name="close">Close</string>
     <string name="reset">Reset</string>
     <string name="shutdown">Shutdown</string>
@@ -23,15 +22,11 @@
     <string name="share_server_stop">Stop Sharing</string>
     <string name="copy_link">Copy link</string>
     <string name="volume">Volume</string>
-    <string name="DiskCacheDefault" translatable="false">default</string>
     <string name="hide_toolbar">Hide Toolbar</string>
     <string name="view_log">View Log</string>
     <string name="screenshot">Screenshot</string>
     <string name="screenshot_saved">Screenshot saved: </string>
     <string name="screenshot_failed">Screenshot failed</string>
-    <string name="absolutePointerInstructions">Make sure the guest os supports touch screen devices!\n\n \
-        Choose Mouse = \"usb-tablet\" from Qube before you boot the machine.</string>
-    <string name="externalMouseInstructions">Plug in your USB/Bluetooth Mouse in your Android device.</string>
     <string name="toggle_virtual_keys">Toggle Virtual Keys</string>
     <string name="magnifier">Magnifier</string>
     <string name="magnifier_on">Pinch to zoom, drag with two fingers to scroll</string>
@@ -43,11 +38,8 @@
     <string name="Running">Running</string>
     <string name="Stopped">Stopped</string>
     <string name="orientation">Orientation</string>
-    <string name="mouse">Mouse</string>
-    <string name="desktopMode">Desktop Mode</string>
     <string name="highPriorityWarning">Warning! High Priority might increase emulation speed but will slow your phone down!</string>
     <string name="advancedTools">Advanced Tools</string>
-    <string name="faq">FAQ</string>
     <string name="open">Open</string>
     <string name="failToCreateMachineDirError">Could not create internal machine directory</string>
     <string name="chooseDirToCreateImage">Choose a directory to create your image</string>
@@ -55,9 +47,6 @@
     <string name="DeleteVM">Delete VM</string>
     <string name="deleteVMWarning">Delete VM? you will lose the machine configuration only, disk images files will not be deleted</string>
     <string name="NoMachineSelected">No Machine selected</string>
-    <string name="multipleVCPU">Multiple vCPUs</string>
-    <string name="multipleVCPUWarning">Warning! Setting Multiple Virtual CPUs may slow your device or hang the Guest OS, so 1 CPU is advised. \n\n</string>
-    <string name="DoYouWantToContinue">Do you want to continue?</string>
     <string name="Auto">Auto</string>
     <string name="Landscape">Landscape</string>
     <string name="LandscapeReverse">Landscape Reverse</string>
@@ -69,9 +58,6 @@
     <string name="CouldNotOpenDocFile">Could not open DocumentFile</string>
     <string name="PleaseReassingYourDiskFiles">Please re-open your disk files from the file manager</string>
     <string name="RemovableDrives">Removable Drives</string>
-    <string name="eject">Eject</string>
-    <string name="EjectedDevice">Ejected device</string>
-    <string name="ChangedDevice">Changed device</string>
     <string name="Error">Error</string>
     <string name="ChangeDirectory">Change Directory</string>
     <string name="InstallRoms">Install Roms</string>
@@ -108,10 +94,7 @@
     <string name="ChangelogNotFound">We couldn\'t find the changelog.</string>
     <string name="ChangelogFetchFailed">Changelog is currently unavailable. Open the release page to view the latest changes.</string>
     <string name="FailedToSaveLogFile">\"Failed to save log file: \"</string>
-    <string name="SharedFolder">Shared Folder</string>
-    <string name="SharedFolderNotSupported">Shared Folder location is not accessible on this device and was skipped. Please choose a folder on the device\'s main internal storage.</string>
     <string name="AudioCard">Audio Card</string>
-    <string name="IAcknowledge">I Acknowledge</string>
     <string name="NewMachineName">New Machine Name</string>
     <string name="MachineNameHint">Enter the machine name</string>
     <string name="Create">Create</string>
@@ -122,7 +105,6 @@
     <string name="ResetVMWarning">To avoid any corrupt data make sure you have already shutdown the Operating system from within the VM. Continue?</string>
     <string name="VMRunning">VM Running</string>
     <string name="MachineDeleted">Machine deleted</string>
-    <string name="server">Server</string>
     <string name="CouldNotCreateBaseDir">Could not create base directory</string>
     <string name="CouldNotCreateMachineDir">Could not create machine directory</string>
     <string name="CouldNotCreateDirForImage">Could not create directory for image</string>
@@ -156,10 +138,6 @@
     <string name="Yes">Yes</string>
     <string name="No">No</string>
     <string name="Ok">OK</string>
-    <string name="TrackpadDescr">Trackpad (Phone)</string>
-    <string name="TouchScreen">Touchscreen (Tablet)</string>
-    <string name="ExternalMouseDescr">External Mouse (Desktop)</string>
-    <string name="Mouse">Mouse</string>
     <string name="ImageName">Image Name</string>
     <string name="ImageNameHint">Enter the image name</string>
     <string name="Volume">Volume</string>
@@ -172,12 +150,7 @@
     <string name="PointerSpeedSummary">Cursor movement speed in trackpad/relative mode</string>
     <string name="RefreshRate">VM Refresh Rate</string>
     <string name="RefreshRateSummary">Virtual Machine display refresh rate, Higher values are smoother but use more resources</string>
-    <string name="mouseButtonDelay">Mouse Button Click Delay</string>
-    <string name="mouseButtonDelaySummary">Delay between mouse button clicks. Lower values have better performance but mouse events might be not be understood by the emulator so use higher values.</string>
     <string name="machineHeader">Machine:</string>
-    <string name="Interface">Interface</string>
-    <string name="diskCache">Disk Cache</string>
-    <string name="diskCacheSummary">If you encounter issues set to Default</string>
     <string name="ClearDirHistory">Clear Directory History</string>
     <string name="ClearDirHistorySummary">Remove all remembered file paths from storages, removable storages</string>
     <string name="ClearDirHistoryConfirm">This will clear all remembered file paths
@@ -193,15 +166,12 @@
     <!-- Main activity -->
 
     <!-- Machine -->
-    <string name="select_label">Select</string>
 
     <!-- User Interface section -->
-    <string name="section_user_interface">User Interface</string>
 
     <!-- Board section -->
     <string name="section_board">Board</string>
     <string name="machine_type_label">Machine Type</string>
-    <string name="summary_machine_type">Machine Type</string>
     <string name="cpu_cores_label">CPU Cores</string>
     <string name="ram_memory_label">RAM Memory</string>
 
@@ -236,7 +206,6 @@
     <!-- Graphics section -->
     <string name="section_graphics">Graphics</string>
     <string name="video_display_label">Video Display</string>
-    <string name="virgl_requires_qge">3D acceleration uses QGE display. Qube switched to it</string>
     <string name="videoDisplayInfoTitle">Video Display</string>
     <string name="videoDisplayInfoMessage"><![CDATA[
         <b>ramfb</b> is a simple RAM framebuffer display (default for UEFI)<br/><br/>
@@ -298,18 +267,8 @@
     <string name="pref_category_files">Files</string>
     <string name="pref_category_ui">UI</string>
     <string name="pref_category_virtual_keys">Virtual Keys</string>
-    <string name="pref_category_disk">Disk</string>
 
     <!-- Storage and Serial Management -->
-    <string name="hard_disk_label">Hard Disk</string>
-    <string name="floppy_label">Floppy</string>
-    <string name="confirm_delete_device">Are you sure you want to remove this drive?</string>
-    <string name="device_type">Drive Type</string>
-    <string name="storage_interface">Interface</string>
-    <string name="browse_file">Browse File</string>
-    <string name="create_new_disk">Create New Disk</string>
-    <string name="read_only">Read-only</string>
-    <string name="drive_limit_reached">You can\'t create more than %d for this drive type</string>
 
     <string name="more_errors">%d more...</string>
     <string name="AddKeyMapper">New Profile</string>

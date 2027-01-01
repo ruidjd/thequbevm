@@ -109,7 +109,7 @@ typedef struct VmStats {
 #define VM_MAX_CPUS 8
 #define VM_WHINT_MANY (1ull << 63) // whint, more than three, else up to three TLB codes + 1, 16 bits each
 
-// What each CPU has to itself and keeps across vm_cpu_reset (tests copy VmCpu
+// What each CPU has to itself and keeps across a reset (tests copy VmCpu
 // structs around, so it lives here, by CPU index), its indirect-branch cache and
 // the filters for dropping entries from it, the front cache of blocks, its
 // interrupt lines and its wakeup.
@@ -291,7 +291,6 @@ int vm_ic_ivau_drops(void);
 // from the environment variable named in vm_knob_names.
 enum { VM_K_NO_RAS, VM_K_SUPERBLOCKS, VM_K_GROUPS, VM_K_WFI_SPIN, VM_K_FLUSH, VM_K_TEST1, VM_K_TEST2, VM_K_TEST3, VM_K_TLBT, VM_K_JITCAP, VM_K_RECHECK, VM_K_COUNT };
 extern int vm_knob[VM_K_COUNT];
-int vm_knob_set(VmMachine *m, const char *name, int value);
 // Debugging (VM_WATCH), which pages keep losing their translations.
 extern uint32_t *vm_smc_counts;
 extern uint64_t *vm_smc_last;
@@ -306,7 +305,6 @@ void *vm_phys_ptr(VmMachine *m, uint64_t pa, uint64_t len);
 int vm_phys_read(VmMachine *m, uint64_t pa, void *buf, unsigned len);
 int vm_phys_write(VmMachine *m, uint64_t pa, const void *buf, unsigned len);
 
-void vm_cpu_reset(VmCpu *cpu, VmMachine *m); // CPU 0
 void vm_cpu_reset_index(VmCpu *cpu, VmMachine *m, uint32_t index);
 // The CPU this thread runs (NULL outside the dispatcher, tests, devices).
 extern __thread VmCpu *vm_self;

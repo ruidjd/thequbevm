@@ -523,43 +523,6 @@ typedef struct VmGicV2m {
     int num_spi;
 } VmGicV2m;
 
-static uint64_t v2m_read(void *opaque, uint64_t off, unsigned size) {
-    VmGicV2m *v = opaque;
-    uint32_t word = 0;
-    switch (off & ~3ull) {
-    case 0x008: word = ((uint32_t)v->spi_base << 16) | (uint32_t)v->num_spi; break; /* MSI_TYPER */
-    case 0xfcc: word = 0x0002043bu; break; /* MSI_IIDR: ARM GICv2m */
-    case 0xfe0: word = 0x22; break;
-    case 0xfe4: word = 0xb0; break;
-    case 0xfe8: word = 0x0b; break;
-    case 0xff0: word = 0x0d; break;
-    case 0xff4: word = 0xf0; break;
-    case 0xff8: word = 0x05; break;
-    case 0xffc: word = 0xb1; break;
-    default: break;
-    }
-    return (word >> ((off & 3) * 8)) & (size >= 4 ? 0xffffffffu : (1u << (size * 8)) - 1);
-}
-
-static void v2m_write(void *opaque, uint64_t off, uint64_t val, unsigned size) {
-    (void)size;
-    VmGicV2m *v = opaque;
-    if ((off & ~3ull) == 0x040) { /* MSI_SETSPI_NS */
-        int intid = (int)(val & 0x3ff);
-        if (intid >= v->spi_base && intid < v->spi_base + v->num_spi)
-            vm_gicv3_pend(v->g, intid);
-    }
-}
-
-void vm_gicv2m_create(VmMachine *m, VmGic *g, uint64_t pa, int spi_base, int num_spi) {
-    VmGicV2m *v = calloc(1, sizeof *v);
-    v->g = g;
-    v->spi_base = spi_base;
-    v->num_spi = num_spi;
-    vm_machine_add_mmio(m, pa, 0x10000, v, v2m_read, v2m_write, "gicv2m");
-    m->mmio[m->nmmio - 1].self_locked = 1;
-}
-
 /* ---- GICv3 Interrupt Translation Service (ITS, 128 KB frame: 0x00000 ctrl + 0x10000 translater) ---- */
 
 #define VM_ITS_MAX_ITES  1024

@@ -32,7 +32,6 @@ enum {
    machine's JIT region. `code` is the host copy of the guest instructions and
    `avail` how many may be read before the end of the guest page.
    Returns -1 if the JIT region is full. */
-int vm_translate_block(VmMachine *m, VmBlock *b, const uint32_t *code, uint32_t avail);
 /* The same in two steps, so CPUs translate in parallel: emit into this
    thread's buffer (no lock needed), then place it in the JIT region (under the
    translation lock). place returns -1 if the region is full. */

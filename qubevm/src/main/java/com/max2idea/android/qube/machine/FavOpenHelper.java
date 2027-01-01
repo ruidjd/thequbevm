@@ -156,13 +156,4 @@ public class FavOpenHelper extends SQLiteOpenHelper {
         }
     }
 
-    synchronized boolean deleteFavsByType(String favType) {
-        try {
-            db.delete(TABLE_NAME_FAV_FILES, FAVFILETYPE + " = ?", new String[]{favType});
-            return true;
-        } catch (Exception e) {
-            Log.w(TAG, "Error while deleting favs by type: " + e.getMessage());
-            return false;
-        }
-    }
 }

@@ -102,23 +102,3 @@ VmInsnKind vm_classify(uint32_t insn) {
     return VM_INSN_UNDEFINED;
 }
 
-const char *vm_insn_kind_name(VmInsnKind kind) {
-    switch (kind) {
-    case VM_INSN_COPY: return "copy";
-    case VM_INSN_PCREL: return "pcrel";
-    case VM_INSN_BRANCH: return "branch";
-    case VM_INSN_BRANCH_REG: return "branch-reg";
-    case VM_INSN_ERET: return "eret";
-    case VM_INSN_LOAD_LITERAL: return "load-literal";
-    case VM_INSN_MEMORY: return "memory";
-    case VM_INSN_PREFETCH: return "prefetch";
-    case VM_INSN_EXCEPTION: return "exception";
-    case VM_INSN_SYSREG: return "sysreg";
-    case VM_INSN_SYS: return "sys";
-    case VM_INSN_BARRIER: return "barrier";
-    case VM_INSN_WAIT: return "wait";
-    case VM_INSN_PAC: return "pac";
-    case VM_INSN_UNDEFINED: return "undefined";
-    }
-    return "?";
-}

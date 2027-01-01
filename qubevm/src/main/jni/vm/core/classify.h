@@ -23,6 +23,5 @@ typedef enum {
 } VmInsnKind;
 
 VmInsnKind vm_classify(uint32_t insn);
-const char *vm_insn_kind_name(VmInsnKind kind);
 
 #endif

@@ -53,8 +53,6 @@ typedef struct VmGic {
 } VmGic;
 
 VmGic *vm_gicv3_create(VmMachine *m, uint64_t dist_pa, uint64_t redist_pa);
-/* Optional GICv2m MSI frame (64 KB at pa, e.g. 0x08080000 on virt) for MSI/MSI-X without ITS. */
-void vm_gicv2m_create(VmMachine *m, VmGic *g, uint64_t pa, int spi_base, int num_spi);
 /* GICv3 Interrupt Translation Service (128 KB at pa, e.g. 0x08080000 on virt) for LPI MSI/MSI-X. */
 VmGicIts *vm_gicv3_its_create(VmMachine *m, VmGic *g, uint64_t pa);
 void vm_gicv3_its_msi(VmGicIts *its, uint32_t devid, uint32_t eventid);

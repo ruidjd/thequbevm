@@ -180,9 +180,11 @@ int vm_args_parse(int argc, char **argv, VmVmConfig *cfg, char *err, size_t errl
                     }
                     drives[ndrives].used = 0;
                     const char *format = prop(&o, "format");
-                    if (format && strcmp(format, "raw") && strcmp(format, "qcow2")) FAIL("Unsupported format: %s", format);
+                    int vhd = format && (!strcmp(format, "vpc") || !strcmp(format, "vhd"));
+                    if (format && !vhd && strcmp(format, "raw") && strcmp(format, "qcow2")) FAIL("Unsupported format: %s", format);
                     if (!format) drives[ndrives].format = VM_FORMAT_AUTO;
                     else if (!strcmp(format, "raw")) drives[ndrives].format = VM_FORMAT_RAW;
+                    else if (vhd) drives[ndrives].format = VM_FORMAT_VHD;
                     else drives[ndrives].format = VM_FORMAT_QCOW2;
                     drives[ndrives].readonly = 0;
                     if (drives[ndrives].cdrom) drives[ndrives].readonly = 1;
@@ -222,8 +224,8 @@ int vm_args_parse(int argc, char **argv, VmVmConfig *cfg, char *err, size_t errl
                     if (d->cdrom || d->usb) bus = VM_BUS_USB;
                     if (add_disk(cfg, d->file, bus, d->cdrom, d->readonly, (int)index, err, errlen)) return -1;
                     cfg->drives[cfg->ndrives - 1].format = d->format;
-                } else if (!strcmp(o.head, "usb-mouse") || !strcmp(o.head, "usb-tablet")) {
-                    cfg->mouse_relative = !strcmp(o.head, "usb-mouse");
+                } else if (!strcmp(o.head, "usb-mouse")) {
+                    // the board always has the mouse
                 } else if (!strcmp(o.head, "intel-hda")) {
                     cfg->enable_sound = 1;
                 } else if (!strcmp(o.head, "ramfb")) {

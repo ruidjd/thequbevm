@@ -37,10 +37,6 @@ public class SharedFolderServer extends NanoHTTPD {
         return "http://10.0.2.2:" + PORT;
     }
 
-    public static String getUploadExample() {
-        return "curl -T myfile.txt " + getHostUrl() + "/myfile.txt";
-    }
-
     public static boolean isRunning() {
         return instance != null && instance.isAlive();
     }

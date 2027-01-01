@@ -16,6 +16,5 @@ typedef struct VmPl061 {
 } VmPl061;
 
 VmPl061 *vm_pl061_create(VmMachine *m, VmGic *gic, uint64_t pa, int intid);
-void vm_pl061_set_input(VmPl061 *g, int pin, int level);
 
 #endif

@@ -108,11 +108,9 @@ public class QubeQGEActivity extends AppCompatActivity
     private static final String TAG = "QubeQGEActivity";
 
     public static boolean toggleKeyboardFlag = true;
-    public static boolean isResizing = false;
     private static boolean machineRunning;
     public static volatile boolean active;
 
-    public static MouseMode mouseMode = MouseMode.Trackpad;
     private final ExecutorService mouseEventsExecutor = Executors.newFixedThreadPool(1);
     private final ExecutorService keyEventsExecutor = Executors.newFixedThreadPool(1);
     private final ExecutorService screenshotExecutor = Executors.newSingleThreadExecutor();
@@ -151,12 +149,9 @@ public class QubeQGEActivity extends AppCompatActivity
             Choreographer.getInstance().postFrameCallback(this);
         }
     };
-    // Virtual cursor position in framebuffer coordinates, since we only send absolute
-    // positions, trackpad mode is just us moving this ourselves and resending it,
-    // touchscreen mode sets it straight from the touch point
-    private float cursorX, cursorY;
+    // movement below one pixel carried to the next report
+    private float restX, restY;
     private int pointerButtonMask = 0;
-    private int sentX, sentY;
 
     public void showHints() {
         ToastUtils.toastShortTop(this, getString(R.string.PressVolumeDownForRightClick));
@@ -256,8 +251,6 @@ public class QubeQGEActivity extends AppCompatActivity
             QubeActivityCommon.promptStopVM(this, viewListener);
         } else if (item.getItemId() == R.id.itemMinimize) {
             finishWithSystemBars();
-        } else if (item.getItemId() == R.id.itemMouse) {
-            promptMouseMode();
         } else if (item.getItemId() == R.id.itemZoom) {
             toggleMagnifier();
         } else if (item.getItemId() == KEYBOARD || item.getItemId() == R.id.itemKeyboard) {
@@ -532,92 +525,6 @@ public class QubeQGEActivity extends AppCompatActivity
         ToastUtils.toastShortTop(this, getString(enable ? R.string.magnifier_on : R.string.magnifier_off));
     }
 
-    private void promptMouseMode() {
-        String[] items = {
-                getString(R.string.TrackpadDescr),
-                getString(R.string.TouchScreen),
-                getString(R.string.ExternalMouseDescr)
-        };
-        final AlertDialog.Builder mBuilder = new MaterialAlertDialogBuilder(this);
-        mBuilder.setTitle(R.string.Mouse);
-        mBuilder.setIcon(R.drawable.mouse_24px);
-        mBuilder.setSingleChoiceItems(items, -1, new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int i) {
-                switch (i) {
-                    case 0:
-                        setTrackpadMode();
-                        break;
-                    case 1:
-                    case 2:
-                        promptAbsoluteDevice(i == 2);
-                        break;
-                    default:
-                        break;
-                }
-                dialog.dismiss();
-            }
-        });
-        final AlertDialog alertDialog = mBuilder.create();
-        alertDialog.show();
-    }
-
-    protected void setTrackpadMode() {
-        try {
-            ScreenUtils.updateOrientation(this, -1);
-            mouseMode = MouseMode.Trackpad;
-            invalidateOptionsMenu();
-            mSurface.refreshSurfaceView();
-        } catch (Exception ex) {
-            if (Config.debug)
-                ex.printStackTrace();
-        }
-    }
-
-    private void promptAbsoluteDevice(final boolean externalMouse) {
-        final AlertDialog alertDialog;
-        alertDialog = new MaterialAlertDialogBuilder(this).create();
-        alertDialog.setTitle(getString(R.string.desktopMode));
-        alertDialog.setIcon(R.drawable.mouse_24px);
-        final LinearLayout mLayout = new LinearLayout(this);
-        mLayout.setPadding(20, 20, 20, 20);
-        mLayout.setOrientation(LinearLayout.VERTICAL);
-
-        TextView textView = new TextView(this);
-        textView.setVisibility(View.VISIBLE);
-        String instructions = getString(R.string.absolutePointerInstructions);
-        if (externalMouse)
-            instructions += "\n" + getString(R.string.externalMouseInstructions);
-        textView.setText(instructions);
-        mLayout.addView(textView);
-        alertDialog.setView(mLayout);
-        alertDialog.setButton(DialogInterface.BUTTON_POSITIVE, getString(R.string.Ok), new DialogInterface.OnClickListener() {
-            public void onClick(DialogInterface dialog, int which) {
-                // we handle external mouse at all times
-                if (!externalMouse)
-                    setTouchScreenMode();
-                alertDialog.dismiss();
-            }
-        });
-        alertDialog.setButton(DialogInterface.BUTTON_NEGATIVE, getString(R.string.Cancel), new DialogInterface.OnClickListener() {
-            public void onClick(DialogInterface dialog, int which) {
-                alertDialog.dismiss();
-            }
-        });
-        alertDialog.show();
-    }
-
-    protected void setTouchScreenMode() {
-        try {
-            mouseMode = MouseMode.TOUCHSCREEN;
-            invalidateOptionsMenu();
-            mSurface.refreshSurfaceView();
-        } catch (Exception ex) {
-            if (Config.debug)
-                ex.printStackTrace();
-        }
-    }
-
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
         menu.clear();
@@ -845,28 +752,16 @@ public class QubeQGEActivity extends AppCompatActivity
         mSurface.postInvalidate();
     }
 
-    // Send the current cursor and button state to the VM usb tablet
-    private void vmPointer(int wheel) {
-        if (vmWidth <= 0 || vmHeight <= 0) {
+    // send movement and button state to the vm usb mouse
+    private void sendPointer(int dx, int dy, int wheel) {
+        if (!machineRunning)
             return;
-        }
-        // Qube mask: bit0 left, bit1 middle, bit2 right
-        // VM tablet: bit0 left, bit1 right, bit2 middle
+        // qube mask is bit0 left bit1 middle bit2 right and the vm mouse swaps the last two
         int buttons = 0;
         if ((pointerButtonMask & 1) != 0) buttons |= 1;
         if ((pointerButtonMask & 4) != 0) buttons |= 2;
         if ((pointerButtonMask & 2) != 0) buttons |= 4;
-        if (isUsbMouse()) {
-            VMExecutor.nativeMouse((int) cursorX - sentX, (int) cursorY - sentY, buttons, wheel);
-            sentX = (int) cursorX;
-            sentY = (int) cursorY;
-        } else {
-            VMExecutor.nativeTablet(cursorX / (float) vmWidth, cursorY / (float) vmHeight, buttons, wheel);
-        }
-    }
-
-    private boolean isUsbMouse() {
-        return ArchDefinitions.USB_MOUSE.equals(MachineController.getInstance().getMachine().getMouse());
+        VMExecutor.nativeMouse(dx, dy, buttons, wheel);
     }
 
     private void sendVmKeysym(long keysym, boolean down) {
@@ -885,7 +780,6 @@ public class QubeQGEActivity extends AppCompatActivity
     }
 
     private void setupUserInterface() {
-        Config.mouseButtonDelay = QubeSettingsManager.getMouseButtonDelay(this);
     }
 
     private void setupScreen() {
@@ -1091,45 +985,25 @@ public class QubeQGEActivity extends AppCompatActivity
 
     @Override
     public void onSendMouseEvent(int button, boolean down) {
-        sendMouseEvent(button, down ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_UP, MotionEvent.TOOL_TYPE_FINGER, 0, 0);
+        sendMouseEvent(button, down);
     }
 
     @Override
     public void OnUnhandledTouchEvent(MotionEvent event) {
-        // move from overlay coordinates to window or vm surface coordinates
+        // move from overlay coordinates to window coordinates
         int[] from = new int[2];
-        int[] to = new int[2];
         if (mKeyMapManager != null && mKeyMapManager.keySurfaceView != null)
             mKeyMapManager.keySurfaceView.getLocationInWindow(from);
-        boolean relative = isRelativeMode(event.getToolType(0));
-        if (!relative)
-            mSurface.getLocationInWindow(to);
         MotionEvent moved = MotionEvent.obtain(event);
-        moved.offsetLocation(from[0] - to[0], from[1] - to[1]);
-        if (relative)
-            processTrackPadEvents(moved);
-        else
-            mSurface.onTouchProcess(mSurface, moved);
+        moved.offsetLocation(from[0], from[1]);
+        mSurface.onTouchProcess(moved);
         moved.recycle();
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        processTrackPadEvents(event);
+        mSurface.onTouchProcess(event);
         return true;
-    }
-
-    /**
-     * For Virtual Trackpad we need relative coordinates so we capture the events from the
-     * activity since we want to use the whole area for touch gestures therefore this should be
-     * called from within the activity onTouchEvent callbacks
-     *
-     * @param event MotionEvent to be processed
-     */
-    public void processTrackPadEvents(MotionEvent event) {
-        if (mouseMode == MouseMode.TOUCHSCREEN)
-            return;
-        mSurface.onActivityTouch(event);
     }
 
     private void handleBackPressed() {
@@ -1210,8 +1084,8 @@ public class QubeQGEActivity extends AppCompatActivity
         Thread t = new Thread(new Runnable() {
             public void run() {
                 // we use a finger tool type to add the delay
-                sendMouseEvent(Config.MOUSE_BUTTON_RIGHT, MotionEvent.ACTION_DOWN, MotionEvent.TOOL_TYPE_FINGER, 0, 0);
-                sendMouseEvent(Config.MOUSE_BUTTON_RIGHT, MotionEvent.ACTION_UP, MotionEvent.TOOL_TYPE_FINGER, 0, 0);
+                sendMouseEvent(Config.MOUSE_BUTTON_RIGHT, true);
+                sendMouseEvent(Config.MOUSE_BUTTON_RIGHT, false);
             }
         });
         t.start();
@@ -1221,8 +1095,8 @@ public class QubeQGEActivity extends AppCompatActivity
         Thread t = new Thread(new Runnable() {
             public void run() {
                 // we use a finger tool type to add the delay
-                sendMouseEvent(Config.MOUSE_BUTTON_MIDDLE, MotionEvent.ACTION_DOWN, MotionEvent.TOOL_TYPE_FINGER, 0, 0);
-                sendMouseEvent(Config.MOUSE_BUTTON_MIDDLE, MotionEvent.ACTION_UP, MotionEvent.TOOL_TYPE_FINGER, 0, 0);
+                sendMouseEvent(Config.MOUSE_BUTTON_MIDDLE, true);
+                sendMouseEvent(Config.MOUSE_BUTTON_MIDDLE, false);
             }
         });
         t.start();
@@ -1269,45 +1143,14 @@ public class QubeQGEActivity extends AppCompatActivity
         sendKeyEvent(event, keyCode, down);
     }
 
-    private void delay(long ms) {
-        try {
-            Thread.sleep(ms);
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
-    }
-
-    /**
-     * We treat as relative mode only events with TOOL_TYPE_FINGER as long as the user has not
-     * selected to emulate a touch screen.
-     *
-     * @param toolType Event Tool type
-     * @return True if the device will be expected as relative mode by the emulator
-     */
-    public boolean isRelativeMode(int toolType) {
-        return toolType == MotionEvent.TOOL_TYPE_FINGER
-                && QubeQGEActivity.mouseMode != QubeQGEActivity.MouseMode.TOUCHSCREEN;
-    }
-
-    protected void sendMouseEvent(int button, int action, int toolType, float x, float y) {
-        sendMouseEvent(button, action, toolType, x, y, action == MotionEvent.ACTION_UP ? Config.mouseButtonDelay : 0);
-    }
-
-    private void sendMouseEvent(final int button, final int action, final int toolType,
-    final float x, final float y, final long delayMs) {
-        if (resettingLayout)
-            return;
+    protected void sendMouseEvent(final int button, final boolean down) {
         mouseEventsExecutor.submit(new Runnable() {
             @Override
             public void run() {
-                sendButton(button, action == MotionEvent.ACTION_DOWN);
+                sendButton(button, down);
             }
         });
     }
-
-    // pointer plumbing used by QubeQGESurface, trackpad goes out PS/2-relative,
-    // touchscreen stays usb-tablet-absolute, relativePointerMode tracks which was used last
-    private boolean relativePointerMode = (mouseMode == MouseMode.Trackpad);
 
     public synchronized void sendButton(int button, boolean down) {
         int bit = button == Config.MOUSE_BUTTON_LEFT ? 1
@@ -1317,50 +1160,25 @@ public class QubeQGEActivity extends AppCompatActivity
             pointerButtonMask |= bit;
         else
             pointerButtonMask &= ~bit;
-        sendPointerEvent();
-    }
-
-    private void sendPointerEvent() {
-        if (!machineRunning)
-            return;
-        vmPointer(0);
+        sendPointer(0, 0, 0);
     }
 
     public synchronized void sendRelativeMove(float dx, float dy) {
-        if (!machineRunning)
-            return;
-        relativePointerMode = true;
-        if (vmWidth <= 0 || vmHeight <= 0)
-            return;
-        if (isUsbMouse()) {
-            cursorX += dx;
-            cursorY += dy;
-        } else {
-            cursorX = clamp(cursorX + dx, 0, vmWidth - 1);
-            cursorY = clamp(cursorY + dy, 0, vmHeight - 1);
-        }
-        vmPointer(0);
-    }
-
-    public synchronized void sendAbsoluteMove(float x, float y) {
-        if (!machineRunning)
-            return;
-        relativePointerMode = false;
-        if (vmWidth <= 0 || vmHeight <= 0)
-            return;
-        cursorX = clamp(x, 0, vmWidth - 1);
-        cursorY = clamp(y, 0, vmHeight - 1);
-        vmPointer(0);
+        restX += dx;
+        restY += dy;
+        int x = (int) restX;
+        int y = (int) restY;
+        restX -= x;
+        restY -= y;
+        sendPointer(x, y, 0);
     }
 
     public synchronized void sendScroll(float amount) {
-        if (!machineRunning || amount == 0)
+        if (amount == 0)
             return;
-        vmPointer(amount > 0 ? -1 : 1);
-    }
-
-    private static float clamp(float v, float min, float max) {
-        return Math.max(min, Math.min(max, v));
+        int wheel = 1;
+        if (amount > 0) wheel = -1;
+        sendPointer(0, 0, wheel);
     }
 
     protected void sendKeyEvent(final KeyEvent event, final int keycode, final boolean down) {
@@ -1430,9 +1248,5 @@ public class QubeQGEActivity extends AppCompatActivity
             ex.printStackTrace();
         }
         resettingLayout = false;
-    }
-
-    public enum MouseMode {
-        Trackpad, TOUCHSCREEN
     }
 }

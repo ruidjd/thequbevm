@@ -26,10 +26,6 @@ public class Machine {
     private int memory = 64;
     private int prio;
     private int disableFdBootChk = 0;
-    // Input
-    private String mouse = "ps2";
-    // Storage
-    private String defaultDiskCache = "default";
     private String defaultInterfaceType = "nvme";
     private String hdaImagePath;
     private String hdbImagePath;
@@ -155,10 +151,6 @@ public class Machine {
 
     }
 
-    public String getDefaultInterfaceType() {
-        return defaultInterfaceType;
-    }
-
     void setDefaultInterfaceType(String defaultInterfaceType) {
         this.defaultInterfaceType = defaultInterfaceType;
     }
@@ -245,10 +237,6 @@ public class Machine {
 
     }
 
-    public String getDefaultDiskCache() {
-        return defaultDiskCache;
-    }
-
     public String getHdaImagePath() {
         return hdaImagePath;
     }
@@ -332,7 +320,6 @@ public class Machine {
         setMachineType("virt");
         setCpu("cortex-a76");
         setVga("ramfb");
-        setMouse("usb-tablet");
         // Overriding interfaces because we change that in setDefaults
         setDefaultInterfaceType("nvme");
     }
@@ -345,17 +332,6 @@ public class Machine {
         if (this.soundCard == null || !this.soundCard.equals(soundCard)) {
             this.soundCard = soundCard;
             notifyChanged(MachineProperty.SOUNDCARD, soundCard);
-        }
-    }
-
-    public String getMouse() {
-        return mouse;
-    }
-
-    void setMouse(String mouse) {
-        if (this.mouse == null || !this.mouse.equals(mouse)) {
-            this.mouse = mouse;
-            notifyChanged(MachineProperty.MOUSE, mouse);
         }
     }
 

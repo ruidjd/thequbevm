@@ -57,8 +57,6 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
             new ColumnDef(MachineProperty.VIDEO_MEMORY, "INTEGER"),
             new ColumnDef(MachineProperty.SOUNDCARD, "TEXT"),
             new ColumnDef(MachineProperty.UI, "TEXT"),
-            new ColumnDef(MachineProperty.MOUSE, "TEXT"),
-            new ColumnDef(MachineProperty.KEYBOARD, "TEXT"),
             new ColumnDef(MachineProperty.DISABLE_FD_BOOT_CHK, "INTEGER"),
             new ColumnDef(MachineProperty.PRIO, "INTEGER"),
             new ColumnDef(MachineProperty.ENABLE_VENUS, "INTEGER"),
@@ -239,7 +237,6 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
         stateValues.put(MachineProperty.MACHINETYPE.name(), machine.getMachineType());
         stateValues.put(MachineProperty.HOSTFWD.name(), machine.getHostFwd());
         stateValues.put(MachineProperty.GUESTFWD.name(), machine.getGuestFwd());
-        stateValues.put(MachineProperty.MOUSE.name(), machine.getMouse());
         stateValues.put(MachineProperty.PRIO.name(), machine.getPrio());
         stateValues.put(MachineProperty.BIOS_CODE.name(), machine.getBiosCode());
         stateValues.put(MachineProperty.BIOS_VARS.name(), machine.getBiosVars());
@@ -349,7 +346,6 @@ public class MachineOpenHelper extends SQLiteOpenHelper implements IMachineDatab
 
             myMachine.setHostFwd(getStringCol(cur, MachineProperty.HOSTFWD));
             myMachine.setGuestFwd(getStringCol(cur, MachineProperty.GUESTFWD));
-            myMachine.setMouse(getStringCol(cur, MachineProperty.MOUSE));
             myMachine.setPrio(getIntCol(cur, MachineProperty.PRIO));
             myMachine.setBiosCode(getStringCol(cur, MachineProperty.BIOS_CODE));
             myMachine.setBiosVars(getStringCol(cur, MachineProperty.BIOS_VARS));

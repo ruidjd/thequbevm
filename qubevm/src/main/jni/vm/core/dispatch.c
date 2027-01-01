@@ -895,15 +895,6 @@ int vm_run(VmCpu *cpu) {
     return r;
 }
 
-int vm_run_one(VmCpu *cpu) {
-    vm_big_lock(cpu->m);
-    vm_fp_enter(cpu);
-    int r = run(cpu, 1);
-    vm_fp_leave(cpu);
-    vm_big_unlock(cpu->m);
-    return r;
-}
-
 // Bring-up aid (log >= 4), report the first block entered with a host address
 // in a guest register, which means the translator leaked one.
 static int host_pointer_check(VmCpu *cpu, uint64_t prev_pc) {

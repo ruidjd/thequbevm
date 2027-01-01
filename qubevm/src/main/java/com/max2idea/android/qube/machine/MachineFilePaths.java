@@ -52,8 +52,4 @@ public class MachineFilePaths {
         }
     }
 
-    public static synchronized boolean clearRecentFilePathsByType(Machine.FileType fileType) {
-        return FavOpenHelper.getInstance().deleteFavsByType(fileType.toString().toLowerCase());
-    }
-
 }

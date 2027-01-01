@@ -32,9 +32,7 @@ typedef struct VmWalk {
 void vm_mmu_walk(VmCpu *cpu, uint64_t va, VmAccess acc, int el, VmWalk *out);
 
 void vm_tlb_flush(VmCpu *cpu);
-void vm_tlb_flush_va(VmCpu *cpu, uint64_t va);
 void vm_tlb_flush_user(VmCpu *cpu);
-void vm_kva_hist_dump(FILE *f); /* VM_KVA_HIST, see mmu.c */
 /* A big range of kernel VAs: its kernel entries and cached branch targets, not every process's entries. */
 void vm_tlb_flush_kernel_range(VmCpu *cpu, uint64_t va, uint64_t len);
 void vm_tlb_flush_user_range(VmCpu *cpu, uint64_t va, uint64_t len);

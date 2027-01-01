@@ -7,8 +7,6 @@
 /* Runs translated code until the CPU halts, the test stop PC is reached, or
    something the dispatcher cannot handle happens. Returns the VM_EXIT_* reason. */
 int vm_run(VmCpu *cpu);
-/* Runs a single block (after interrupt checks). */
-int vm_run_one(VmCpu *cpu);
 
 /* Drops every translated block (the JIT region is reused from the start). */
 void vm_flush_blocks(VmMachine *m);

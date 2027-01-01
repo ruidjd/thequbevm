@@ -14,10 +14,7 @@ public class Config {
     public static final int MOUSE_BUTTON_MIDDLE = 2;
     public static final int MOUSE_BUTTON_RIGHT = 3;
     public static final int SETTINGS_RETURN_CODE = 1000;
-    public static final int FILEMAN_RETURN_CODE = 1002;
 
-    // Defining UEFI BIOS naming
-    public static final String UEFI_ARM_CODE = "QUBE_ARM_EFI.fd";
     public static final String UEFI_ARM_VARS = "QUBE_ARM_VARS.fd";
 
     public static final int QGE_REQUEST_CODE = 1007;
@@ -50,16 +47,9 @@ public class Config {
     public static final int MAX_CPU_NUM = 8;
     public static final int RAM_STEP_MB = 256;
     public static final int RAM_MAX_MB = 12288;
-    public static final int VIDEO_MEMORY_STEP = 16;
-    public static final int VIDEO_MEMORY_MAX = 512;
-    public static final int VENUS_HOST_MEMORY_STEP = 32;
-    public static final int VENUS_HOST_MEMORY_MAX = 2048;
 
     // Default refresh rate values for Qube Graphics Engine
     public static final int[] SUPPORTED_REFRESH_RATES = {30, 60, 75, 90, 120, 144, 165};
-
-    // delay
-    public static int mouseButtonDelay = 100;
 
     // Animation timings (ms)
     // Section collapse speed duration
@@ -74,10 +64,8 @@ public class Config {
     // App Config
     public static final String githubLink = "https://github.com/rhn-1k/QubeVM";
     public static final String guidesLink = "https://qubevm.vercel.app/docs/index.html";
-    public static final String CpuLink = "https://qubevm.vercel.app/docs/board.html";
     public static final String toolsLink = "https://qubevm.vercel.app/docs/advanced.html";
     public static final String videoLink = "https://qubevm.vercel.app/docs/video.html";
-    public static final String uiLink = "https://qubevm.vercel.app/docs/user-interface.html";
     public static final String versionLink = "https://raw.githubusercontent.com/rhn-1k/QubeVM/refs/heads/main/VERSION";
     public static final String newVersionLink = "https://github.com/rhn-1k/QubeVM/releases/tag/";
     public static final String changelogLink = "https://raw.githubusercontent.com/rhn-1k/QubeVM/refs/heads/main/qubevm/src/main/assets/CHANGELOG";
@@ -87,8 +75,6 @@ public class Config {
     public static final int SOMETHING_TAPS = 5;
     public static final long SOMETHING_WINDOW_MS = 1000;
     public static final String SOMETHING_URL = "https://youtu.be/dQw4w9WgXcQ?si=wj7g8HBsPx6dlkiM";
-
-    public static final boolean enableMouseOption = true;
 
     // Debug
     public static final boolean debug = false;
@@ -125,8 +111,6 @@ public class Config {
     public static String notificationChannelName = "qube";
     public static boolean showToast = false;
     public static boolean closeFileDescriptors = true;
-    // vvfat shared folders
-    public static boolean enableSharedFolder = true;
 
     public static String machineFolder = "machines/";
     public static String logFilePath = null;
@@ -137,9 +121,6 @@ public class Config {
 
 
 
-    //Keyboard Layout
-    public static String defaultKeyboardLayout = "en-us";
-
     //a little nicer ui
     public static boolean collapseSections = true;
 
@@ -147,13 +128,6 @@ public class Config {
 
     //Change to true in prod if you want to be notified by default for new versions
     public static boolean defaultCheckNewVersion = true;
-
-    //enable tracing
-    // make sure you have access to the dir/files below
-    public static boolean enableTracingLog = false;
-    public static final String traceDir = "/sdcard/qube/tmp/trace";
-    public static final String traceEventsFile = "/sdcard/qube/tmp/events";
-    public static final String traceLogFile = "/sdcard/qube/log.txt";
 
     // Logger
     public static Class<?> clientClass = null;
@@ -173,8 +147,6 @@ public class Config {
     public static final String OPEN = "Open";
     public static final String NEW = "New";
     public static final String USER = "User";
-    public static final String HARD_DISK = "Hard Disk";
-    public static final String FLOPPY = "Floppy";
     public static final String USB = "USB";
 
 }

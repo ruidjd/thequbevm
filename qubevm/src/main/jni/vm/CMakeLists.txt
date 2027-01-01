@@ -40,6 +40,7 @@ set(VM_SOURCES
     host/audio_android.c
     host/disk.c
     host/qcow2.c
+    host/vhd.c
     host/jit_region_android.c
     host/vm.c
     host/enter.S

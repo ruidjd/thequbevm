@@ -7,7 +7,7 @@ package com.max2idea.android.qube.machine;
 public enum MachineProperty {
     MACHINE_NAME,
     STATUS, LAST_UPDATED,
-    UI, MOUSE, KEYBOARD,
+    UI, 
     MACHINETYPE, CPU, CPUNUM, MEMORY, ENABLE_VENUS, VENUS_HOST_MEM, PRIO, BOOT_MENU,
     DISABLE_FD_BOOT_CHK,
     HDA, HDB, HDA_INTERFACE, HDB_INTERFACE, USB, DRIVE_ENABLED,

@@ -21,17 +21,6 @@ static int init_rest(VmMachine *m);
 int vm_knob[VM_K_COUNT];
 static const char *const vm_knob_names[VM_K_COUNT] = {"VM_NO_RAS", "VM_SUPERBLOCKS", "VM_GROUPS", "VM_WFI_SPIN", "VM_FLUSH", "VM_K1", "VM_K2", "VM_K3", "VM_TLBT", "VM_JIT_CAP", "VM_RECHECK"};
 
-int vm_knob_set(VmMachine *m, const char *name, int value) {
-    for (int i = 0; i < VM_K_COUNT; i++)
-        if (!strcmp(name, vm_knob_names[i])) {
-            vm_knob[i] = value;
-            __atomic_store_n(&m->flush_pending, 1, __ATOMIC_SEQ_CST);
-            vm_machine_kick_all(m);
-            return 1;
-        }
-    return 0;
-}
-
 int vm_machine_init(VmMachine *m, size_t jit_bytes) {
     memset(m, 0, sizeof *m);
     if (vm_jit_region_open(&m->jit, jit_bytes) != 0) return -1;
@@ -441,10 +430,6 @@ int vm_phys_write(VmMachine *m, uint64_t pa, const void *buf, unsigned len) {
     if (d->write) d->write(d->opaque, pa - d->pa, v, len);
     if (!d->self_locked) vm_dev_unlock(m);
     return 0;
-}
-
-void vm_cpu_reset(VmCpu *cpu, VmMachine *m) {
-    vm_cpu_reset_index(cpu, m, 0);
 }
 
 void vm_cpu_reset_index(VmCpu *cpu, VmMachine *m, uint32_t index) {

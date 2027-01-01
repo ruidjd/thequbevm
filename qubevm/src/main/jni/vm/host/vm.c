@@ -26,13 +26,10 @@ static int net_on;
 static _Atomic int stop_requested;
 
 static pthread_mutex_t display_lock = PTHREAD_MUTEX_INITIALIZER;
-static void *display_layer;
-static int display_layer_set;
 static _Atomic(VmFbDisplay *) display_fb;
 
 static void (*exit_cb)(int reason);
 
-VmMachine *vm_vm_machine(void) { return &m; }
 VmVirt *vm_vm_board(void) { return &board; }
 
 const char *vm_vm_reason_name(int r) {
@@ -91,21 +88,6 @@ static void prepare_cpu_thread(void) {
     pthread_sigmask(SIG_BLOCK, &set, NULL);
 }
 
-void vm_vm_set_display_layer(void *layer) {
-    // The Android presenter copies frames itself, only remember the handle
-    pthread_mutex_lock(&display_lock);
-    display_layer = layer;
-    display_layer_set = 1;
-    VmFbDisplay *fb = atomic_load_explicit(&display_fb, memory_order_acquire);
-    if (fb) vm_fb_set_surface(fb, layer);
-    pthread_mutex_unlock(&display_lock);
-}
-
-// Frame limit is kept by the Java presenter, accept and store it for API parity
-void vm_vm_set_display_frame_limit(unsigned fps) {
-    (void)fps;
-}
-
 int vm_vm_display_size(uint32_t *w, uint32_t *h) {
     VmFbDisplay *fb = atomic_load_explicit(&display_fb, memory_order_acquire);
     if (!fb) return -1;
@@ -116,16 +98,6 @@ int vm_vm_display_size(uint32_t *w, uint32_t *h) {
     if (w) *w = fw;
     if (h) *h = fh;
     return 0;
-}
-
-uint64_t vm_vm_display_frames(void) {
-    VmFbDisplay *fb = atomic_load_explicit(&display_fb, memory_order_acquire);
-    return fb ? vm_fb_frames(fb) : 0;
-}
-
-int vm_vm_save_png(const char *path) {
-    VmFbDisplay *fb = atomic_load_explicit(&display_fb, memory_order_acquire);
-    return fb ? vm_fb_save_png(fb, path) : -1;
 }
 
 int vm_vm_create(const VmVmConfig *c, char *err, size_t errlen) {
@@ -174,12 +146,10 @@ int vm_vm_create(const VmVmConfig *c, char *err, size_t errlen) {
         if (vm_net_attach(&m, board.net) == 0) net_on = 1;
         else fprintf(stderr, "vm: user-mode SLIRP networking unavailable\n");
     }
-    if (board.usb) board.usb->mouse_relative = c->mouse_relative;
     if (board.hda && c->enable_sound) vm_audio_attach_hda(board.hda);
     board.poll = board_poll;
 
     pthread_mutex_lock(&display_lock);
-    if (display_layer_set && board.fb) vm_fb_set_surface(board.fb, display_layer);
     atomic_store_explicit(&display_fb, board.fb, memory_order_release);
     pthread_mutex_unlock(&display_lock);
 
@@ -319,54 +289,11 @@ void vm_vm_stop(void) {
     vm_vm_flush_disks();
 }
 
-void vm_vm_power_button(void) {
-    vm_virt_power_button(&board);
-}
-
 void vm_vm_key_hid(uint8_t usage, int down) {
     if (board.usb) vm_xhci_key(board.usb, usage, down);
-}
-
-void vm_vm_key_linux(uint16_t code, int down) {
-    if (board.usb) vm_xhci_key_linux(board.usb, code, down);
 }
 
 void vm_vm_mouse(int dx, int dy, uint8_t buttons, int8_t wheel) {
     if (board.usb) vm_xhci_mouse(board.usb, dx, dy, buttons, wheel);
 }
 
-void vm_vm_tablet(double x_norm, double y_norm, uint8_t buttons, int8_t wheel) {
-    if (!board.usb) return;
-    if (x_norm < 0.0) x_norm = 0.0;
-    if (x_norm > 1.0) x_norm = 1.0;
-    if (y_norm < 0.0) y_norm = 0.0;
-    if (y_norm > 1.0) y_norm = 1.0;
-    int ax = (int)(x_norm * 32767.0 + 0.5);
-    int ay = (int)(y_norm * 32767.0 + 0.5);
-    vm_xhci_tablet(board.usb, ax, ay, buttons, wheel);
-}
-
-void vm_vm_usb_stats(int *kbd_ready, int *tab_ready, uint64_t *delivered) {
-    VmXhci *x = board.usb;
-    if (!x) {
-        if (kbd_ready) *kbd_ready = 0;
-        if (tab_ready) *tab_ready = 0;
-        if (delivered) *delivered = 0;
-        return;
-    }
-    pthread_mutex_lock(&x->mu);
-    int ks = x->kbd_slot;
-    int ts = x->tab_slot;
-    if (kbd_ready) *kbd_ready = (ks >= 1 && ks <= VM_XHCI_SLOTS && x->slots[ks].ep_running[3]) ? 1 : 0;
-    if (tab_ready) *tab_ready = (ts >= 1 && ts <= VM_XHCI_SLOTS && x->slots[ts].ep_running[3]) ? 1 : 0;
-    if (delivered) *delivered = x->delivered;
-    pthread_mutex_unlock(&x->mu);
-}
-
-void vm_vm_engine_stats(uint64_t *jit_used_bytes, uint64_t *jit_cap_bytes,
-                           uint64_t *jit_full_flushes, uint64_t *wfi_ticks) {
-    if (jit_used_bytes) *jit_used_bytes = (uint64_t)m.jit.used * 4ull;
-    if (jit_cap_bytes) *jit_cap_bytes = (uint64_t)m.jit.capacity * 4ull;
-    if (jit_full_flushes) *jit_full_flushes = m.stats.flush_full;
-    if (wfi_ticks) *wfi_ticks = m.stats.wfi_ticks;
-}

@@ -158,10 +158,6 @@ uint64_t vm_pci_bar_addr(VmPciDev *d, int bar) {
     return lo;
 }
 
-int vm_pci_mem_enabled(const VmPciDev *d) {
-    return (get16(d->config + PCI_COMMAND) & CMD_MEMORY) != 0;
-}
-
 static int intx_line_of(VmPcie *p, VmPciDev *d) {
     int pin = d->config[0x3d] ? d->config[0x3d] : 1;
     return (d->slot + pin - 1) & 3;
@@ -328,10 +324,6 @@ void vm_pcie_add_high_mmio(VmPcie *p, uint64_t high_pa, uint64_t high_size) {
 
 void vm_pcie_add_pio(VmPcie *p, uint64_t pio_pa, uint64_t pio_size) {
     vm_machine_add_mmio(p->m, pio_pa, pio_size, p, pio_read, pio_write, "pcie-pio");
-}
-
-void vm_pcie_set_msi_doorbell(VmPcie *p, uint64_t doorbell_pa) {
-    p->msi_doorbell_pa = doorbell_pa;
 }
 
 void vm_pcie_set_its(VmPcie *p, VmGicIts *its, uint64_t translater_pa) {

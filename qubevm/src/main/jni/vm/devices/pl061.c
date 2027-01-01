@@ -62,12 +62,6 @@ static void pl061_write(void *opaque, uint64_t off, uint64_t v, unsigned size) {
     update(g);
 }
 
-void vm_pl061_set_input(VmPl061 *g, int pin, int level) {
-    if (level) g->input |= (uint8_t)(1u << pin);
-    else g->input &= (uint8_t)~(1u << pin);
-    update(g);
-}
-
 VmPl061 *vm_pl061_create(VmMachine *m, VmGic *gic, uint64_t pa, int intid) {
     VmPl061 *g = calloc(1, sizeof *g);
     g->gic = gic;

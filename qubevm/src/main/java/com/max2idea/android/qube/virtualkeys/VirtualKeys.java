@@ -70,14 +70,6 @@ public class VirtualKeys {
         }
     }
 
-    // Releases all modifier keys, e.g. after a key combo has been sent
-    public void releaseMetaKeys() {
-        for (ToggleButton key : toggleKeys) {
-            if (key.isChecked())
-                key.setChecked(false);
-        }
-    }
-
     public void releaseUnlockedMetaKeys() {
         for (ToggleButton key : toggleKeys) {
             if (key.isChecked() && !lockedToggleKeys.contains(key))

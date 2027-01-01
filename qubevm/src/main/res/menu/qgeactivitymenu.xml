@@ -15,10 +15,6 @@
         android:icon="@drawable/gamepad_24px"
         android:title="@string/ToggleKeyMapper" />
     <item
-        android:id="@+id/itemMouse"
-        android:icon="@drawable/mouse_24px"
-        android:title="@string/center_mouse" />
-    <item
         android:id="@+id/itemZoom"
         android:icon="@drawable/zoom_in_24px"
         android:title="@string/magnifier" />

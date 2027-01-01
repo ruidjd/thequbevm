@@ -95,60 +95,7 @@ static const uint8_t kbd_config_desc[34] = {
     7, 5, 0x81, 3, 8, 0, 1,                                       // EP1 IN, 8 bytes, 1 ms
 };
 
-// ---- Port 2, USB HID Absolute Tablet (QEMU USB Tablet 0627,0001 style) ----
-// 6-byte report,
-// byte 0, buttons (bit 0 = Left, bit 1 = Right, bit 2 = Middle)
-// byte 1..2, X (0..32767, absolute)
-// byte 3..4, Y (0..32767, absolute)
-// byte 5, Wheel (-127..127, relative)
-static const uint8_t tab_report_desc[] = {
-    0x05, 0x01,             // Usage Page (Generic Desktop)
-    0x09, 0x02,             // Usage (Mouse)
-    0xa1, 0x01,             // Collection (Application)
-    0x09, 0x01,             // Usage (Pointer)
-    0xa1, 0x00,             // Collection (Physical)
-    0x05, 0x09,             // Usage Page (Button)
-    0x19, 0x01,             // Usage Minimum (1)
-    0x29, 0x03,             // Usage Maximum (3)
-    0x15, 0x00,             // Logical Minimum (0)
-    0x25, 0x01,             // Logical Maximum (1)
-    0x95, 0x03,             // Report Count (3)
-    0x75, 0x01,             // Report Size (1)
-    0x81, 0x02,             // Input (Data,Var,Abs)
-    0x95, 0x01,             // Report Count (1)
-    0x75, 0x05,             // Report Size (5)
-    0x81, 0x01,             // Input (Const)
-    0x05, 0x01,             // Usage Page (Generic Desktop)
-    0x09, 0x30,             // Usage (X)
-    0x09, 0x31,             // Usage (Y)
-    0x15, 0x00,             // Logical Minimum (0)
-    0x26, 0xff, 0x7f,       // Logical Maximum (32767)
-    0x75, 0x10,             // Report Size (16)
-    0x95, 0x02,             // Report Count (2)
-    0x81, 0x02,             // Input (Data,Var,Abs)
-    0x09, 0x38,             // Usage (Wheel)
-    0x15, 0x81,             // Logical Minimum (-127)
-    0x25, 0x7f,             // Logical Maximum (127)
-    0x75, 0x08,             // Report Size (8)
-    0x95, 0x01,             // Report Count (1)
-    0x81, 0x06,             // Input (Data,Var,Rel)
-    0xc0,                   // End Collection
-    0xc0,                   // End Collection
-};
-
-static const uint8_t tab_device_desc[18] = {
-    18, 1, 0x00, 0x02, 0, 0, 0, 64,
-    0x27, 0x06, 0x01, 0x00, // QEMU USB Tablet (0627,0001)
-    0x00, 0x01, 1, 4, 5, 1,
-};
-
-static const uint8_t tab_config_desc[34] = {
-    9, 2, 34, 0, 1, 1, 0, 0xa0, 50,
-    9, 4, 0, 0, 1, 3, 0, 0, 0,                                    // HID, non-boot report protocol
-    9, 0x21, 0x01, 0x01, 0, 1, 0x22, sizeof tab_report_desc, 0,
-    7, 5, 0x81, 3, 8, 0, 1,                                       // EP1 IN, 8 bytes max, 1 ms
-};
-
+// ---- port 2 usb hid mouse ----
 // Relative mouse, 4 byte report with buttons, X, Y and wheel
 static const uint8_t mouse_report_desc[] = {
     0x05, 0x01, 0x09, 0x02, 0xa1, 0x01, 0x09, 0x01, 0xa1, 0x00,
@@ -162,7 +109,7 @@ static const uint8_t mouse_report_desc[] = {
 static const uint8_t mouse_device_desc[18] = {
     18, 1, 0x00, 0x02, 0, 0, 0, 64,
     0x27, 0x06, 0x02, 0x00,
-    0x00, 0x01, 1, 2, 5, 1,
+    0x00, 0x01, 1, 4, 5, 1,
 };
 
 static const uint8_t mouse_config_desc[34] = {
@@ -177,8 +124,8 @@ static const char *const strings[] = {
     "QubeVM",
     "QubeVM USB Keyboard",
     "KBD01",
-    "QubeVM USB Tablet",
-    "TAB01",
+    "QubeVM USB Mouse",
+    "MOU01",
     "QubeVM USB Storage",
     NULL, // serial number, built per port
 };
@@ -315,7 +262,7 @@ static void set_ep_state(VmXhci *x, int slot, int dci, uint32_t state) {
 // ---- USB HID control requests ----
 
 static int control(VmXhci *x, VmXhciSlot *sl, const uint8_t setup[8], uint8_t *out, int max) {
-    int is_tab = sl->port == 2;
+    int is_mouse = sl->port == 2;
     uint8_t type = setup[0], req = setup[1];
     uint16_t value = (uint16_t)(setup[2] | setup[3] << 8);
     if (xlog()) fprintf(stderr, "xhci port %d: request %02x %02x value %04x len %u\n", sl->port, type, req, value, setup[6] | setup[7] << 8);
@@ -327,12 +274,7 @@ static int control(VmXhci *x, VmXhciSlot *sl, const uint8_t setup[8], uint8_t *o
     const uint8_t *dev_d = kbd_device_desc;
     const uint8_t *cfg_d = kbd_config_desc;
     const uint8_t *rep_d = kbd_report_desc;
-    if (is_tab) {
-        dev_d = tab_device_desc;
-        cfg_d = tab_config_desc;
-        rep_d = tab_report_desc;
-    }
-    if (is_tab && x->mouse_relative) {
+    if (is_mouse) {
         dev_d = mouse_device_desc;
         cfg_d = mouse_config_desc;
         rep_d = mouse_report_desc;
@@ -401,11 +343,7 @@ static int control(VmXhci *x, VmXhciSlot *sl, const uint8_t setup[8], uint8_t *o
         tmp[0] = 0;
         src = tmp, len = 1;
     } else if (type == 0xa1 && req == 1) { // GET_REPORT
-        if (is_tab) {
-            src = x->tab_state;
-            if (x->mouse_relative) len = 4;
-            else len = 6;
-        }
+        if (is_mouse) src = x->mouse_state, len = 4;
         else src = x->state, len = 8;
     } else if (type == 0xa1 && req == 2) { // GET_IDLE
         tmp[0] = sl->idle;
@@ -654,18 +592,16 @@ static void run_ep_in(VmXhci *x) {
                 fprintf(stderr, "xhci: delivered kbd report #%llu (%02x %02x)\n", (unsigned long long)x->delivered, rep[0], rep[2]);
         }
     }
-        // Port 2, Absolute Tablet
-    if (x->tab_slot && x->slots[x->tab_slot].ep_running[HID_DCI_IN]) {
-        int slot = x->tab_slot;
-        while (x->thead != x->ttail) {
-            const uint8_t *rep = x->tab_reports[x->thead % VM_XHCI_REPORTS];
-            uint32_t rep_len = 6;
-            if (x->mouse_relative) rep_len = 4;
-            if (!deliver_hid_in(x, slot, rep, rep_len)) break;
-            x->thead++;
+        // port 2 mouse
+    if (x->mouse_slot && x->slots[x->mouse_slot].ep_running[HID_DCI_IN]) {
+        int slot = x->mouse_slot;
+        while (x->mhead != x->mtail) {
+            const uint8_t *rep = x->mouse_reports[x->mhead % VM_XHCI_REPORTS];
+            if (!deliver_hid_in(x, slot, rep, 4)) break;
+            x->mhead++;
             x->delivered++;
             if (xlog() && x->delivered <= 24)
-                fprintf(stderr, "xhci: delivered tab report #%llu (btn=%02x)\n", (unsigned long long)x->delivered, rep[0]);
+                fprintf(stderr, "xhci: delivered mouse report #%llu (btn=%02x)\n", (unsigned long long)x->delivered, rep[0]);
         }
     }
     pthread_mutex_unlock(&x->mu);
@@ -705,7 +641,7 @@ static int address_device(VmXhci *x, int slot, uint64_t input, int bsr) {
     x->slots[slot].protocol = 1;
     x->slots[slot].idle = 0;
     if (port == 1) x->kbd_slot = slot;
-    else if (port == 2) x->tab_slot = slot;
+    else if (port == 2) x->mouse_slot = slot;
     init_ring_from_ctx(x, slot, 1);
     return CC_SUCCESS;
 }
@@ -774,7 +710,7 @@ static void run_commands(VmXhci *x) {
         case TRB_DISABLE_SLOT:
             if (slot >= 1 && slot <= VM_XHCI_SLOTS) {
                 if (slot == x->kbd_slot) x->kbd_slot = 0;
-                if (slot == x->tab_slot) x->tab_slot = 0;
+                if (slot == x->mouse_slot) x->mouse_slot = 0;
                 memset(&x->slots[slot], 0, sizeof x->slots[slot]);
             }
             break;
@@ -906,7 +842,7 @@ static void reset(VmXhci *x) {
     memset(x->slots, 0, sizeof x->slots);
     for (int i = 0; i < VM_XHCI_STORAGE; i++) vm_usb_msc_reset(&x->msc[i]);
     x->kbd_slot = 0;
-    x->tab_slot = 0;
+    x->mouse_slot = 0;
     pthread_mutex_lock(&x->mu);
     ports_connect_init(x);
     pthread_mutex_unlock(&x->mu);
@@ -1113,39 +1049,6 @@ void vm_xhci_key(VmXhci *x, uint8_t usage, int down) {
     vm_machine_wake(x->m);
 }
 
-void vm_xhci_tablet(VmXhci *x, int abs_x, int abs_y, uint8_t buttons, int8_t wheel) {
-    if (!x || x->mouse_relative) return;
-    if (abs_x < 0) abs_x = 0;
-    if (abs_x > 32767) abs_x = 32767;
-    if (abs_y < 0) abs_y = 0;
-    if (abs_y > 32767) abs_y = 32767;
-
-    pthread_mutex_lock(&x->mu);
-    uint8_t rep[6];
-    rep[0] = buttons & 0x07;
-    rep[1] = (uint8_t)(abs_x & 0xff);
-    rep[2] = (uint8_t)((abs_x >> 8) & 0xff);
-    rep[3] = (uint8_t)(abs_y & 0xff);
-    rep[4] = (uint8_t)((abs_y >> 8) & 0xff);
-    rep[5] = (uint8_t)wheel;
-    memcpy(x->tab_state, rep, 6);
-
-        // Coalesce pure motion updates if queue has unconsumed entries and buttons/wheel match
-    if (!wheel && x->ttail > x->thead) {
-        uint8_t *prev = x->tab_reports[(x->ttail - 1) % VM_XHCI_REPORTS];
-        if (prev[0] == rep[0] && prev[5] == 0) {
-            memcpy(prev, rep, 6);
-            pthread_mutex_unlock(&x->mu);
-            vm_machine_wake(x->m);
-            return;
-        }
-    }
-    if (x->ttail - x->thead < VM_XHCI_REPORTS)
-        memcpy(x->tab_reports[x->ttail++ % VM_XHCI_REPORTS], rep, 6);
-    pthread_mutex_unlock(&x->mu);
-    vm_machine_wake(x->m);
-}
-
 static int clamp_delta(int v) {
     if (v > 127) return 127;
     if (v < -127) return -127;
@@ -1153,15 +1056,15 @@ static int clamp_delta(int v) {
 }
 
 void vm_xhci_mouse(VmXhci *x, int dx, int dy, uint8_t buttons, int8_t wheel) {
-    if (!x || !x->mouse_relative) return;
+    if (!x) return;
     pthread_mutex_lock(&x->mu);
-    memset(x->tab_state, 0, sizeof x->tab_state);
-    x->tab_state[0] = buttons & 0x07;
+    memset(x->mouse_state, 0, sizeof x->mouse_state);
+    x->mouse_state[0] = buttons & 0x07;
     // one report holds at most 127 per axis, so a long move takes several
     do {
         int sx = clamp_delta(dx), sy = clamp_delta(dy);
-        if (x->ttail - x->thead >= VM_XHCI_REPORTS) break;
-        uint8_t *rep = x->tab_reports[x->ttail++ % VM_XHCI_REPORTS];
+        if (x->mtail - x->mhead >= VM_XHCI_REPORTS) break;
+        uint8_t *rep = x->mouse_reports[x->mtail++ % VM_XHCI_REPORTS];
         rep[0] = buttons & 0x07;
         rep[1] = (uint8_t)sx;
         rep[2] = (uint8_t)sy;
@@ -1174,31 +1077,8 @@ void vm_xhci_mouse(VmXhci *x, int dx, int dy, uint8_t buttons, int8_t wheel) {
     vm_machine_wake(x->m);
 }
 
-static const uint8_t linux_to_hid[256] = {
-    0x00, 0x29, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2d, 0x2e, 0x2a, 0x2b,
-    0x14, 0x1a, 0x08, 0x15, 0x17, 0x1c, 0x18, 0x0c, 0x12, 0x13, 0x2f, 0x30, 0x28, 0xe0, 0x04, 0x16,
-    0x07, 0x09, 0x0a, 0x0b, 0x0d, 0x0e, 0x0f, 0x33, 0x34, 0x35, 0xe1, 0x31, 0x1d, 0x1b, 0x06, 0x19,
-    0x05, 0x11, 0x10, 0x36, 0x37, 0x38, 0xe5, 0x55, 0xe2, 0x2c, 0x39, 0x3a, 0x3b, 0x3c, 0x3d, 0x3e,
-    0x3f, 0x40, 0x41, 0x42, 0x43, 0x53, 0x47, 0x5f, 0x60, 0x61, 0x56, 0x5c, 0x5d, 0x5e, 0x57, 0x59,
-    0x5a, 0x5b, 0x62, 0x63, 0x00, 0x00, 0x00, 0x44, 0x45, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x58, 0xe4, 0x54, 0x00, 0xe6, 0x00, 0x4a, 0x52, 0x4b, 0x50, 0x4f, 0x4d, 0x51, 0x4e, 0x49, 0x00,
-    0x00, 0x7f, 0x81, 0x80, 0x66, 0x67, 0x00, 0x48, 0x00, 0x85, 0x00, 0x00, 0x00, 0xe3, 0xe7, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x68, 0x69, 0x6a, 0x6b, 0x6c, 0x6d, 0x6e, 0x6f, 0x70,
-    0x71, 0x72, 0x73, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-
-void vm_xhci_key_linux(VmXhci *x, uint16_t code, int down) {
-    if (code < 256) vm_xhci_key(x, linux_to_hid[code], down);
-}
-
 void vm_xhci_poll(VmXhci *x) {
-    if (!x || (x->rhead == x->rtail && x->thead == x->ttail)) return;
+    if (!x || (x->rhead == x->rtail && x->mhead == x->mtail)) return;
     run_ep_in(x);
 }
 

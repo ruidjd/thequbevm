@@ -59,7 +59,6 @@
 
                 <include layout="@layout/controls_layout" />
 
-                <include layout="@layout/userinterface_layout" />
 
                 <include layout="@layout/board_layout" />
 

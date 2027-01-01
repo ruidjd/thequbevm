@@ -133,7 +133,4 @@ void vm_hda_poll(VmHda *d);
 /* Host CoreAudio Output render callback: pulls S16LE interleaved stereo/mono at stream rate. */
 uint32_t vm_hda_pull_playback(VmHda *d, void *dst, uint32_t bytes);
 
-/* Host CoreAudio Input capture callback: pushes S16LE interleaved stereo at stream rate. */
-void vm_hda_push_capture(VmHda *d, const void *src, uint32_t bytes);
-
 #endif

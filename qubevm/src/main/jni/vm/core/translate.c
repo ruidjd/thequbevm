@@ -2171,7 +2171,3 @@ int vm_translate_place(VmMachine *m, VmBlock *b) {
     return 0;
 }
 
-int vm_translate_block(VmMachine *m, VmBlock *b, const uint32_t *code, uint32_t avail) {
-    if (vm_translate_emit(m, b, code, avail) != 0) return -1;
-    return vm_translate_place(m, b);
-}

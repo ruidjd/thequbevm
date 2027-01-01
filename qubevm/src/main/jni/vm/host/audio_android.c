@@ -156,6 +156,3 @@ void vm_audio_shutdown(void) {
     g_hda = NULL;
 }
 
-VmHda *vm_audio_get_hda(void) {
-    return g_hda;
-}

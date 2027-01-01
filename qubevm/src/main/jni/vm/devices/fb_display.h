@@ -54,9 +54,4 @@ void vm_fb_display_set_cursor(VmFbDisplay *fb, uint32_t x, uint32_t y,
                                uint32_t hot_x, uint32_t hot_y, const uint8_t *pixels);
 void vm_fb_display_move_cursor(VmFbDisplay *fb, uint32_t x, uint32_t y);
 
-// Android host presentation and screenshot helpers, implemented in fb_display_android.c
-void vm_fb_set_surface(VmFbDisplay *fb, void *surface);
-uint64_t vm_fb_frames(VmFbDisplay *fb);
-int vm_fb_save_png(VmFbDisplay *fb, const char *path);
-
 #endif

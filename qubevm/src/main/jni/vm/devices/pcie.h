@@ -60,7 +60,6 @@ VmPcie *vm_pcie_create(VmMachine *m, VmGic *gic, uint64_t ecam_pa, uint64_t ecam
                        uint64_t mmio_size, int intx_intid);
 void vm_pcie_add_high_mmio(VmPcie *p, uint64_t high_pa, uint64_t high_size);
 void vm_pcie_add_pio(VmPcie *p, uint64_t pio_pa, uint64_t pio_size);
-void vm_pcie_set_msi_doorbell(VmPcie *p, uint64_t doorbell_pa);
 void vm_pcie_set_its(VmPcie *p, VmGicIts *its, uint64_t translater_pa);
 void vm_pcie_reset(VmPcie *p);
 
@@ -77,7 +76,6 @@ void vm_pci_msix_notify(VmPciDev *d, uint16_t vec);
 
 int vm_pcie_attach(VmPcie *p, VmPciDev *d); /* returns the slot, or -1 */
 uint64_t vm_pci_bar_addr(VmPciDev *d, int bar);
-int vm_pci_mem_enabled(const VmPciDev *d);
 void vm_pci_set_intx(VmPciDev *d, int level);
 
 #endif

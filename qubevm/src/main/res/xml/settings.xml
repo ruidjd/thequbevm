@@ -22,14 +22,6 @@
             android:key="ShowFullscreen"
             android:summary="@string/pref_fullscreen_summary"
             android:title="@string/pref_fullscreen" />
-
-        <ListPreference
-            android:defaultValue="100"
-            android:entries="@array/mouseButtonDelayLabels"
-            android:entryValues="@array/mouseButtonDelayValues"
-            android:key="mousePressDelay"
-            android:summary="@string/mouseButtonDelaySummary"
-            android:title="@string/mouseButtonDelay" />
     </PreferenceCategory>
 
     <PreferenceCategory

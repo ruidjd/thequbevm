@@ -76,9 +76,6 @@ public final class Dispatcher implements ViewListener {
             case DNS:
                 machine.setDns(convertString(property, value));
                 break;
-            case MOUSE:
-                changeMouse(convertString(property, value));
-                break;
             case MACHINETYPE:
                 machine.setMachineType(convertString(property, value));
                 break;
@@ -100,11 +97,6 @@ public final class Dispatcher implements ViewListener {
             default:
                 throw new RuntimeException("Unmapped UI field: " + property);
         }
-    }
-
-    private void changeMouse(String mouseCfg) {
-        String[] values = mouseCfg.split(" ");
-        getMachine().setMouse(values[0]);
     }
 
     @Override

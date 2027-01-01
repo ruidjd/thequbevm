@@ -78,15 +78,6 @@ static void pl011_write(void *opaque, uint64_t off, uint64_t v, unsigned size) {
     update(u);
 }
 
-int vm_pl011_receive(VmPl011 *u, uint8_t c) {
-    if (u->rx_count == (int)sizeof u->rx) return 0;
-    u->rx[(u->rx_head + u->rx_count) % (int)sizeof u->rx] = c;
-    u->rx_count++;
-    u->ris |= INT_RX | INT_RT;
-    update(u);
-    return 1;
-}
-
 VmPl011 *vm_pl011_create(VmMachine *m, VmGic *gic, uint64_t pa, int intid) {
     VmPl011 *u = calloc(1, sizeof *u);
     u->gic = gic;

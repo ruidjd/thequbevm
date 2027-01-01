@@ -127,13 +127,6 @@ public class QubeSettingsManager extends AppCompatActivity {
         return getPrefString(context, "lastDir", null);
     }
 
-    public static void setLastDir(Context context, String imagesPath) {
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
-        SharedPreferences.Editor edit = prefs.edit();
-        edit.putString("lastDir", imagesPath);
-        edit.apply();
-    }
-
     public static String getImagesDir(Context context) {
         return getPrefString(context, "imagesDir", null);
     }
@@ -194,10 +187,6 @@ public class QubeSettingsManager extends AppCompatActivity {
         SharedPreferences.Editor edit = prefs.edit();
         edit.putBoolean("firstTime" + QubeApplication.getQubeVersionString(), false);
         edit.apply();
-    }
-
-    public static int getMouseButtonDelay(Context context) {
-        return Integer.parseInt(getPrefString(context, "mouseButtonDelay", "100"));
     }
 
     // Refresh Rate (Hz), sets the display refresh rate

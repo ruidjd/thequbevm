@@ -125,13 +125,6 @@ Java_com_max2idea_android_qube_jni_VMExecutor_nativeStop(JNIEnv *env, jclass cla
     g_created = 0;
 }
 
-JNIEXPORT void JNICALL
-Java_com_max2idea_android_qube_jni_VMExecutor_nativePowerButton(JNIEnv *env, jclass clazz) {
-    (void)env;
-    (void)clazz;
-    vm_vm_power_button();
-}
-
 JNIEXPORT jint JNICALL
 Java_com_max2idea_android_qube_jni_VMExecutor_nativeGetDisplayWidth(JNIEnv *env, jclass clazz) {
     (void)env;
@@ -208,16 +201,6 @@ Java_com_max2idea_android_qube_jni_VMExecutor_nativeCopyFrameRGBA(
 }
 
 JNIEXPORT void JNICALL
-Java_com_max2idea_android_qube_jni_VMExecutor_nativeKeyLinux(
-        JNIEnv *env, jclass clazz, jint code, jboolean down) {
-    (void)env;
-    (void)clazz;
-    int pressed = 0;
-    if (down) pressed = 1;
-    vm_vm_key_linux((uint16_t)code, pressed);
-}
-
-JNIEXPORT void JNICALL
 Java_com_max2idea_android_qube_jni_VMExecutor_nativeKeyHid(
         JNIEnv *env, jclass clazz, jint usage, jboolean down) {
     (void)env;
@@ -225,14 +208,6 @@ Java_com_max2idea_android_qube_jni_VMExecutor_nativeKeyHid(
     int pressed = 0;
     if (down) pressed = 1;
     vm_vm_key_hid((uint8_t)usage, pressed);
-}
-
-JNIEXPORT void JNICALL
-Java_com_max2idea_android_qube_jni_VMExecutor_nativeTablet(
-        JNIEnv *env, jclass clazz, jdouble xNorm, jdouble yNorm, jint buttons, jint wheel) {
-    (void)env;
-    (void)clazz;
-    vm_vm_tablet((double)xNorm, (double)yNorm, (uint8_t)buttons, (int8_t)wheel);
 }
 
 JNIEXPORT void JNICALL

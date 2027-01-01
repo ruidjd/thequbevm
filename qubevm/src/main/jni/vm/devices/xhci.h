@@ -9,7 +9,7 @@
 
 // xHCI 1.0 USB host controller (MSI-X + INTx) with,
 // - Port 1, USB HID Boot Keyboard
-// - Port 2, USB HID Absolute Tablet (0..32767 X/Y, L/R/M buttons, scroll wheel)
+// - Port 2, USB HID relative mouse (L/R/M buttons, scroll wheel)
 // Ports 4 to 7, USB mass storage (disk or CD drive)
 // Zero guest drivers required in EDK2 UEFI or Windows 11 ARM64.
 #define VM_XHCI_SLOTS 8
@@ -25,7 +25,7 @@ typedef struct VmXhciRing {
 
 typedef struct VmXhciSlot {
     int used;
-    int port;         // 1 keyboard, 2 tablet, 3 unused, 4 and up storage
+    int port;         // 1 keyboard, 2 mouse, 3 unused, 4 and up storage
     int configured;
     uint8_t protocol; // 0 = boot, 1 = report
     uint8_t idle;
@@ -53,20 +53,18 @@ typedef struct VmXhci {
 
     VmXhciSlot slots[VM_XHCI_SLOTS + 1];
     int kbd_slot;
-    int tab_slot;
+    int mouse_slot;
 
     pthread_mutex_t mu;
         // Port 1 keyboard reports (8 bytes each)
     uint8_t reports[VM_XHCI_REPORTS][8];
     uint32_t rhead, rtail;
     uint8_t state[8];
-        // Port 2 absolute tablet reports (6 bytes, buttons, x_lo, x_hi, y_lo, y_hi, wheel)
-    uint8_t tab_reports[VM_XHCI_REPORTS][6];
-    uint32_t thead, ttail;
-    uint8_t tab_state[6];
+    // port 2 mouse reports are buttons then x then y then wheel
+    uint8_t mouse_reports[VM_XHCI_REPORTS][4];
+    uint32_t mhead, mtail;
+    uint8_t mouse_state[4];
     uint64_t delivered;
-
-    int mouse_relative;                // port 2 is a relative mouse, not a tablet
 
     VmUsbMsc msc[VM_XHCI_STORAGE]; // ports 4 to 7
     uint8_t msc_buf[65536];
@@ -75,11 +73,7 @@ typedef struct VmXhci {
 VmXhci *vm_xhci_create(VmMachine *m, VmPcie *bus);
 // Any thread, HID usage page 7 key down/up (e.g. 4 = A, 0xe0-0xe7 modifiers).
 void vm_xhci_key(VmXhci *x, uint8_t usage, int down);
-// Any thread, Linux input key code down/up.
-void vm_xhci_key_linux(VmXhci *x, uint16_t code, int down);
-// Any thread, USB HID Absolute Tablet event (x, y in 0..32767, buttons bit0=L, bit1=R, bit2=M, wheel -127..127).
-void vm_xhci_tablet(VmXhci *x, int abs_x, int abs_y, uint8_t buttons, int8_t wheel);
-// Relative movement, only used when port 2 is a mouse
+// relative movement of the port 2 mouse
 void vm_xhci_mouse(VmXhci *x, int dx, int dy, uint8_t buttons, int8_t wheel);
 // Plug a disk or CD drive before the guest runs. Returns the port number, or a negative value on failure
 int vm_xhci_attach_storage(VmXhci *x, VmDisk *disk, int cdrom);

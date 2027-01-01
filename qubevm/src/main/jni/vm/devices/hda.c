@@ -771,28 +771,6 @@ uint32_t vm_hda_pull_playback(VmHda *d, void *dst, uint32_t bytes) {
     return n;
 }
 
-void vm_hda_push_capture(VmHda *d, const void *src, uint32_t bytes) {
-    if (!d || !bytes) return;
-    bytes &= ~3u;
-    uint64_t w = atomic_load_explicit(&d->rx_written, memory_order_relaxed);
-    uint64_t c = atomic_load_explicit(&d->rx_consumed, memory_order_acquire);
-    uint32_t max_keep = VM_HDA_RING_BYTES / 4u;
-    if (w - c + bytes > max_keep) {
-        uint64_t drop = (w - c + bytes) - (max_keep / 2u);
-        drop &= ~3ull;
-        atomic_compare_exchange_strong(&d->rx_consumed, &c, c + drop);
-    }
-    uint32_t off = 0;
-    while (off < bytes) {
-        uint32_t at = (uint32_t)((w + off) % VM_HDA_RING_BYTES);
-        uint32_t k = bytes - off;
-        if (k > VM_HDA_RING_BYTES - at) k = VM_HDA_RING_BYTES - at;
-        memcpy(d->rx_ring + at, (const uint8_t *)src + off, k);
-        off += k;
-    }
-    atomic_store_explicit(&d->rx_written, w + bytes, memory_order_release);
-}
-
 static void rx_ring_pull(VmHda *d, uint8_t *dst, uint32_t len, unsigned rate_hz, uint8_t amp_l, uint8_t amp_r) {
     int muted = ((amp_l & 0x80u) != 0) && ((amp_r & 0x80u) != 0);
     uint64_t c = atomic_load_explicit(&d->rx_consumed, memory_order_relaxed);

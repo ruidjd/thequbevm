@@ -65,7 +65,6 @@ public class VMExecutor extends MachineExecutor {
 
     public static native void nativeStart();
     public static native void nativeStop();
-    public static native void nativePowerButton();
 
     public static native int nativeGetDisplayWidth();
     public static native int nativeGetDisplayHeight();
@@ -73,9 +72,7 @@ public class VMExecutor extends MachineExecutor {
     /** Copies active ramfb BGRX scanout into a direct RGBA ByteBuffer for QGE. */
     public static native int nativeCopyFrameRGBA(java.nio.ByteBuffer dstBuf, int[] outWH);
 
-    public static native void nativeKeyLinux(int code, boolean down);
     public static native void nativeKeyHid(int usage, boolean down);
-    public static native void nativeTablet(double xNorm, double yNorm, int buttons, int wheel);
     public static native void nativeMouse(int dx, int dy, int buttons, int wheel);
 
     //TODO: make this a proper singleton but the views should not be able to access it
@@ -264,10 +261,8 @@ public class VMExecutor extends MachineExecutor {
             params.add("-device");
             params.add(vga);
         }
-        if (m.getMouse() != null) {
-            params.add("-device");
-            params.add(m.getMouse());
-        }
+        params.add("-device");
+        params.add("usb-mouse");
         if (m.getNetwork() != null && !m.getNetwork().equalsIgnoreCase(Config.NONE)) {
             params.add("-nic");
             String nicOpt = "user";

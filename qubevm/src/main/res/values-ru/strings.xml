@@ -4,7 +4,6 @@
     <string name="app_name">QubeVM Native</string>
     <string name="app_short_name">Qube Native</string>
     <string name="button_send_text">Отправить текст</string>
-    <string name="center_mouse">Мышь</string>
     <string name="close">Закрыть</string>
     <string name="reset">Сброс</string>
     <string name="shutdown">Выключение</string>
@@ -22,16 +21,12 @@
     <string name="share_server_stop">Остановить общий доступ</string>
     <string name="copy_link">Копировать ссылку</string>
     <string name="volume">Громкость</string>
-    <string name="DiskCacheDefault" translatable="false">default</string>
     <string name="hide_toolbar">Скрыть панель инструментов</string>
     <string name="view_log">Просмотреть журнал</string>
     <string name="screenshot">Скриншот</string>
     <string name="screenshot_saved">Скриншот сохранён: </string>
     <string name="screenshot_failed">Не удалось сделать скриншот</string>
     <string name="CopySummary">Копировать</string>
-    <string name="absolutePointerInstructions">Убедитесь, что гостевая ОС поддерживает сенсорные устройства!\n\n \
-        Выберите Мышь = «usb-tablet» в Qube перед загрузкой машины.</string>
-    <string name="externalMouseInstructions">Подключите USB/Bluetooth-мышь к устройству Android.</string>
     <string name="toggle_virtual_keys">Переключить виртуальные клавиши</string>
     <string name="magnifier">Лупа</string>
     <string name="magnifier_on">Масштабирование щипком, прокрутка перетаскиванием двумя пальцами</string>
@@ -43,11 +38,8 @@
     <string name="Running">Работает</string>
     <string name="Stopped">Остановлена</string>
     <string name="orientation">Ориентация</string>
-    <string name="mouse">Мышь</string>
-    <string name="desktopMode">Режим рабочего стола</string>
     <string name="highPriorityWarning">Внимание! Высокий приоритет может увеличить скорость эмуляции, но замедлит работу вашего телефона!</string>
     <string name="advancedTools">Дополнительные инструменты</string>
-    <string name="faq">FAQ</string>
     <string name="open">Открыть</string>
     <string name="failToCreateMachineDirError">Не удалось создать внутренний каталог машины</string>
     <string name="chooseDirToCreateImage">Выберите каталог для создания образа</string>
@@ -55,9 +47,6 @@
     <string name="DeleteVM">Удалить ВМ</string>
     <string name="deleteVMWarning">Удалить ВМ? Будет удалена только конфигурация машины, файлы образов дисков удалены не будут</string>
     <string name="NoMachineSelected">Машина не выбрана</string>
-    <string name="multipleVCPU">Несколько vCPU</string>
-    <string name="multipleVCPUWarning">Внимание! Настройка нескольких виртуальных процессоров может замедлить устройство или зависнуть гостевую ОС, поэтому рекомендуется 1 CPU. \n\n</string>
-    <string name="DoYouWantToContinue">Хотите продолжить?</string>
     <string name="Auto">Авто</string>
     <string name="Landscape">Альбомная</string>
     <string name="LandscapeReverse">Альбомная перевёрнутая</string>
@@ -69,9 +58,6 @@
     <string name="CouldNotOpenDocFile">Не удалось открыть DocumentFile</string>
     <string name="PleaseReassingYourDiskFiles">Пожалуйста, заново откройте файлы дисков через файловый менеджер</string>
     <string name="RemovableDrives">Съёмные диски</string>
-    <string name="eject">Извлечь</string>
-    <string name="EjectedDevice">Устройство извлечено</string>
-    <string name="ChangedDevice">Устройство изменено</string>
     <string name="Error">Ошибка</string>
     <string name="ChangeDirectory">Изменить каталог</string>
     <string name="InstallRoms">Установить ROM</string>
@@ -106,10 +92,7 @@
     <string name="ChangelogNotFound">Не удалось найти журнал изменений.</string>
     <string name="ChangelogFetchFailed">Журнал изменений сейчас недоступен. Откройте страницу релиза, чтобы увидеть последние изменения.</string>
     <string name="FailedToSaveLogFile">\"Не удалось сохранить файл журнала: \"</string>
-    <string name="SharedFolder">Общая папка</string>
-    <string name="SharedFolderNotSupported">Расположение общей папки недоступно на этом устройстве и было пропущено. Пожалуйста, выберите папку в основном внутреннем хранилище устройства.</string>
     <string name="AudioCard">Звуковая карта</string>
-    <string name="IAcknowledge">Я подтверждаю</string>
     <string name="NewMachineName">Имя новой машины</string>
     <string name="MachineNameHint">Введите имя машины</string>
     <string name="Create">Создать</string>
@@ -120,7 +103,6 @@
     <string name="ResetVMWarning">Во избежание повреждения данных убедитесь, что вы уже выключили операционную систему внутри ВМ. Продолжить?</string>
     <string name="VMRunning">ВМ работает</string>
     <string name="MachineDeleted">Машина удалена</string>
-    <string name="server">Сервер</string>
     <string name="CouldNotCreateBaseDir">Не удалось создать базовый каталог</string>
     <string name="CouldNotCreateMachineDir">Не удалось создать каталог машины</string>
     <string name="CouldNotCreateDirForImage">Не удалось создать каталог для образа</string>
@@ -154,10 +136,6 @@
     <string name="Yes">Да</string>
     <string name="No">Нет</string>
     <string name="Ok">ОК</string>
-    <string name="TrackpadDescr">Трекпад (телефон)</string>
-    <string name="TouchScreen">Сенсорный экран (планшет)</string>
-    <string name="ExternalMouseDescr">Внешняя мышь (компьютер)</string>
-    <string name="Mouse">Мышь</string>
     <string name="ImageName">Название образа</string>
     <string name="ImageNameHint">Введите название образа</string>
     <string name="Volume">Громкость</string>
@@ -171,12 +149,7 @@
     <string name="PointerSpeedDefault">1.0x (По умолчанию)</string>
     <string name="RefreshRate">Частота обновления ВМ</string>
     <string name="RefreshRateSummary">Частота обновления дисплея виртуальной машины, более высокие значения обеспечивают более плавную картинку, но используют больше ресурсов</string>
-    <string name="mouseButtonDelay">Задержка клика мыши</string>
-    <string name="mouseButtonDelaySummary">Задержка между кликами кнопок мыши. Меньшие значения повышают производительность, но эмулятор может не распознавать события мыши, поэтому используйте большие значения при необходимости.</string>
     <string name="machineHeader">Машина:</string>
-    <string name="Interface">Интерфейс</string>
-    <string name="diskCache">Кэш диска</string>
-    <string name="diskCacheSummary">При возникновении проблем установите значение По умолчанию</string>
     <string name="ClearDirHistory">Очистить историю каталогов</string>
     <string name="ClearDirHistorySummary">Удалить все запомненные пути к файлам из хранилищ и съёмных хранилищ</string>
     <string name="ClearDirHistoryConfirm">Это очистит все запомненные пути к файлам
@@ -192,15 +165,12 @@
     <!-- Main activity -->
 
     <!-- Machine -->
-    <string name="select_label">Выбрать</string>
 
     <!-- User Interface section -->
-    <string name="section_user_interface">Пользовательский интерфейс</string>
 
     <!-- Board section -->
     <string name="section_board">Плата</string>
     <string name="machine_type_label">Тип машины</string>
-    <string name="summary_machine_type">Тип машины</string>
     <string name="cpu_cores_label">Ядра CPU</string>
     <string name="ram_memory_label">Оперативная память (МБ)</string>
 
@@ -235,7 +205,6 @@
     <!-- Graphics section -->
     <string name="section_graphics">Графика</string>
     <string name="video_display_label">Видеодисплей</string>
-    <string name="virgl_requires_qge">Для 3D-ускорения используется дисплей QGE. Qube переключился на него</string>
     <string name="videoDisplayInfoTitle">Видеодисплей</string>
     <string name="videoDisplayInfoMessage"><![CDATA[
         <b>ramfb</b> простой RAM-фреймбуфер (по умолчанию для UEFI)<br/><br/>
@@ -296,18 +265,8 @@
     <string name="pref_category_files">Файлы</string>
     <string name="pref_category_ui">Интерфейс</string>
     <string name="pref_category_virtual_keys">Виртуальные клавиши</string>
-    <string name="pref_category_disk">Диск</string>
 
     <!-- Storage and Serial Management -->
-    <string name="hard_disk_label">Жёсткий диск</string>
-    <string name="floppy_label">Дискета</string>
-    <string name="confirm_delete_device">Вы действительно хотите удалить это устройство?</string>
-    <string name="device_type">Тип устройства</string>
-    <string name="storage_interface">Интерфейс</string>
-    <string name="browse_file">Выбрать файл</string>
-    <string name="create_new_disk">Создать новый диск</string>
-    <string name="read_only">Только для чтения</string>
-    <string name="drive_limit_reached">Нельзя создать больше %d устройств этого типа</string>
 
     <string name="more_errors">Ещё %d...</string>
     <string name="AddKeyMapper">Новый профиль</string>

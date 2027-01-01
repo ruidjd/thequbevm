@@ -17,7 +17,5 @@ typedef struct VmPl011 {
 } VmPl011;
 
 VmPl011 *vm_pl011_create(VmMachine *m, VmGic *gic, uint64_t pa, int intid);
-/* Host side input; returns 0 if the RX FIFO was full. */
-int vm_pl011_receive(VmPl011 *u, uint8_t c);
 
 #endif

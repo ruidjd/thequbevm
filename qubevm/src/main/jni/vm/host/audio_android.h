@@ -8,7 +8,4 @@
 void vm_audio_attach_hda(VmHda *hda);
 void vm_audio_shutdown(void);
 
-// Guest HD Audio controller, for the host backend to pull samples from
-VmHda *vm_audio_get_hda(void);
-
 #endif

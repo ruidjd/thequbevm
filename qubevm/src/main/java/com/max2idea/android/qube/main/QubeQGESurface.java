@@ -19,26 +19,17 @@ import android.view.ViewConfiguration;
 
 import com.max2idea.android.qube.machine.MachineAction;
 
-import java.util.ArrayList;
 
-/**
- * Draws the guest framebuffer from VM and turns touch input into pointer events,
- * sent to the USB tablet. Trackpad mode uses relative deltas run through PointerAcceleration
- * for a smooth experience.
- */
+// draws the guest framebuffer and turns touch and mouse input into relative usb mouse events
 public class QubeQGESurface extends View implements View.OnTouchListener {
     private static final String TAG = "QubeQGESurface";
 
     private static final float MAX_ZOOM = 6f;
-    // external mouse scrolls the zoomed picture inside this band along an edge (fraction of the shorter side)
-    private static final float EDGE_ZONE = 0.08f;
-    private static final float EDGE_SCROLL_DP_PER_FRAME = 10f;
 
     MouseState mouseState = new MouseState();
     // true from ACTION_DOWN until the finger has moved past the touch slop
     private boolean firstTouch = false;
     private final float touchSlop;
-    private final float edgeScrollSpeed;
 
     private final QubeQGEActivity QGEActivity;
     private final PointerAcceleration pointerAcceleration;
@@ -63,63 +54,15 @@ public class QubeQGESurface extends View implements View.OnTouchListener {
     private float gestureLastY = 0f;
     private final float[] fingers = new float[3];
     private final int[] tmpLocation = new int[2];
-    // trackpad events come in via the activity, so they are in window coordinates, not ours
-    private boolean eventsInWindowSpace = false;
-
-    // Touchscreen mode with the magnifier on: the press is held back for a tap timeout so
-    // a second finger arriving can still turn it into a zoom instead of a click
-    private boolean absDownPending = false;
-    private int absDownButton = 0;
-    private float absDownX = 0f;
-    private float absDownY = 0f;
-    private final Runnable absDownRunnable = new Runnable() {
-        @Override
-        public void run() {
-            flushAbsoluteDown();
-        }
-    };
-
-    // External mouse parked near an edge keeps scrolling the zoomed picture
-    private float hoverX = 0f;
-    private float hoverY = 0f;
-    private boolean hoverActive = false;
-    private boolean edgeScrollPosted = false;
-    private final Runnable edgeScrollRunnable = new Runnable() {
-        @Override
-        public void run() {
-            edgeScrollPosted = false;
-            if (!zoomMode || zoom <= 1f || !hoverActive || frameBitmap == null)
-                return;
-            float w = getWidth();
-            float h = getHeight();
-            float zone = Math.min(w, h) * EDGE_ZONE;
-            float sx = edgeStrength(hoverX, w, zone);
-            float sy = edgeStrength(hoverY, h, zone);
-            if (sx == 0f && sy == 0f)
-                return;
-            updateFrameMatrix();
-            float oldX = panX;
-            float oldY = panY;
-            panX += sx * edgeScrollSpeed;
-            panY += sy * edgeScrollSpeed;
-            updateFrameMatrix(); // clamps
-            if (panX == oldX && panY == oldY)
-                return; // already at the edge of the picture
-            invalidate();
-            // the picture moved under a parked pointer, so the guest pointer has to follow
-            float[] pt = toFrameBufferPoint(hoverX, hoverY);
-            QGEActivity.sendAbsoluteMove(pt[0], pt[1]);
-            edgeScrollPosted = true;
-            postOnAnimation(this);
-        }
-    };
+    // last position of a physical mouse, its movement is sent as the difference
+    private float mouseX = 0f;
+    private float mouseY = 0f;
 
     public QubeQGESurface(QubeQGEActivity QGEActivity, Context context) {
         super(context);
         this.QGEActivity = QGEActivity;
         this.pointerAcceleration = new PointerAcceleration(context);
         this.touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
-        this.edgeScrollSpeed = EDGE_SCROLL_DP_PER_FRAME * context.getResources().getDisplayMetrics().density;
         setOnTouchListener(this);
         setOnGenericMotionListener(new ExternalMouseListener());
         setFocusable(true);
@@ -154,12 +97,8 @@ public class QubeQGESurface extends View implements View.OnTouchListener {
             return;
         zoomMode = enabled;
         if (!enabled) {
-            flushAbsoluteDown();
             gestureActive = false;
             gestureHasBaseline = false;
-            hoverActive = false;
-            removeCallbacks(edgeScrollRunnable);
-            edgeScrollPosted = false;
             zoom = 1f;
             panX = 0f;
             panY = 0f;
@@ -176,7 +115,6 @@ public class QubeQGESurface extends View implements View.OnTouchListener {
     }
 
     // Maps framebuffer to view coords, fit and center, then magnifier zoom/pan
-    // toFrameBufferPoint() inverts this matrix
     private void updateFrameMatrix() {
         if (frameBitmap == null)
             return;
@@ -186,7 +124,7 @@ public class QubeQGESurface extends View implements View.OnTouchListener {
             return;
         float bw = frameBitmap.getWidth();
         float bh = frameBitmap.getHeight();
-        float scale = Math.min(vw / bw, vh / bh) * zoom;
+        float scale = frameScale();
         // keep the picture from being dragged off screen, an axis that fits stays centered
         float maxPanX = Math.max(0f, (bw * scale - vw) / 2f);
         float maxPanY = Math.max(0f, (bh * scale - vh) / 2f);
@@ -196,50 +134,23 @@ public class QubeQGESurface extends View implements View.OnTouchListener {
         frameMatrix.postTranslate((vw - bw * scale) / 2f + panX, (vh - bh * scale) / 2f + panY);
     }
 
-    public void refreshSurfaceView() {
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                QGEActivity.setFullscreen();
-                QGEActivity.notifyAction(MachineAction.DISPLAY_CHANGED,
-                        new Object[]{getWidth(), getHeight(), getResources().getConfiguration().orientation});
-            }
-        }).start();
+    // view pixels per framebuffer pixel
+    private float frameScale() {
+        if (frameBitmap == null || getWidth() <= 0 || getHeight() <= 0)
+            return 1f;
+        float sx = (float) getWidth() / frameBitmap.getWidth();
+        float sy = (float) getHeight() / frameBitmap.getHeight();
+        return Math.min(sx, sy) * zoom;
     }
 
-     // Converts a point in view coordinates into framebuffer coordinates, using the same
-     // scale/offset onDraw() paints with
-    private float[] toFrameBufferPoint(float x, float y) {
-        if (frameBitmap == null)
-            return new float[]{x, y};
-        updateFrameMatrix();
-        Matrix inverse = new Matrix();
-        frameMatrix.invert(inverse);
-        float[] pt = new float[]{x, y};
-        inverse.mapPoints(pt);
-        return pt;
-    }
-
-    // Trackpad events are delivered to the activity, which hands them over here
-    public boolean onActivityTouch(MotionEvent event) {
-        eventsInWindowSpace = true;
-        try {
-            return onTouchProcess(this, event);
-        } finally {
-            eventsInWindowSpace = false;
-        }
-    }
-
-    public boolean onTouchProcess(View v, MotionEvent event) {
+    public void onTouchProcess(MotionEvent event) {
         if (zoomMode && handleZoomGesture(event))
-            return true;
+            return;
         int action = event.getActionMasked();
-        mouseState.x = event.getX();
-        mouseState.y = event.getY();
-
-        processMouseMovement(action, event.getToolType(0), mouseState.x, mouseState.y);
-        processMouseButton(event, action, mouseState.x, mouseState.y);
-        return false;
+        float x = event.getX();
+        float y = event.getY();
+        processMouseMovement(action, event.getToolType(0), x, y);
+        processMouseButton(event, action, x, y);
     }
 
     // Two fingers, pinch zooms, moving them together scrolls, fingers only (no mouse/stylus)
@@ -288,11 +199,9 @@ public class QubeQGESurface extends View implements View.OnTouchListener {
         gestureActive = true;
         gestureScaling = false;
         // whatever the first finger had started must not turn into a click
-        removeCallbacks(absDownRunnable);
-        absDownPending = false;
         mouseState.down_pending = false;
         if (mouseState.buttonSent) {
-            guessMouseButtonUp(event.getToolType(0), event.getX(0), event.getY(0));
+            guessMouseButtonUp();
             mouseState.buttonSent = false;
         }
         mouseState.lastMouseButtonDown = -1;
@@ -352,13 +261,10 @@ public class QubeQGESurface extends View implements View.OnTouchListener {
     // out = {centroid x, centroid y, average finger distance from the centroid}, in view
     // coordinates. False when fewer than two fingers are left. skipIndex is a lifted finger.
     private boolean measureFingers(MotionEvent event, int skipIndex, float[] out) {
-        int offsetX = 0;
-        int offsetY = 0;
-        if (eventsInWindowSpace) {
-            getLocationInWindow(tmpLocation);
-            offsetX = tmpLocation[0];
-            offsetY = tmpLocation[1];
-        }
+        // finger events always arrive in window coordinates
+        getLocationInWindow(tmpLocation);
+        int offsetX = tmpLocation[0];
+        int offsetY = tmpLocation[1];
         int n = event.getPointerCount();
         float sx = 0f;
         float sy = 0f;
@@ -386,141 +292,86 @@ public class QubeQGESurface extends View implements View.OnTouchListener {
         return true;
     }
 
-    // ---- External mouse edge scrolling ----
-
-    // External mouse: absolute position is exact, so scroll when it is pushed to an edge
-    private void startEdgeScroll(float x, float y) {
-        hoverX = x;
-        hoverY = y;
-        hoverActive = true;
-        if (zoom > 1f && !edgeScrollPosted) {
-            edgeScrollPosted = true;
-            postOnAnimation(edgeScrollRunnable);
-        }
-    }
-
-    // +1 at the start edge of the band, -1 at the far edge, 0 elsewhere; the sign is the
-    // direction the picture has to move to bring more of it into view
-    private static float edgeStrength(float pos, float size, float zone) {
-        if (pos < zone)
-            return Math.min(1f, (zone - pos) / zone);
-        if (pos > size - zone)
-            return -Math.min(1f, (pos - (size - zone)) / zone);
-        return 0f;
+    private void moveByMouse(float x, float y) {
+        float scale = frameScale();
+        QGEActivity.sendRelativeMove((x - mouseX) / scale, (y - mouseY) / scale);
+        mouseX = x;
+        mouseY = y;
     }
 
     private void processMouseMovement(int action, int toolType, float x, float y) {
-        if (action == MotionEvent.ACTION_MOVE) {
-            if (mouseState.mouseUp) {
-                mouseState.old_x = x;
-                mouseState.old_y = y;
-                mouseState.mouseUp = false;
-                pointerAcceleration.clear();
-            }
-
-            if (QGEActivity.isRelativeMode(toolType)) {
-                if (firstTouch) {
-                // XXX: it seems the panel holds back first slop of movement and sends it
-                // as one big delta, which jumps the cursor, so we swallow it here
-                    if (Math.hypot(x - mouseState.down_x, y - mouseState.down_y) < touchSlop)
-                        return;
-                    firstTouch = false;
-                    mouseState.old_x = x;
-                    mouseState.old_y = y;
-                    return;
-                }
-                // zoomed in, the cursor is drawn bigger too, so it moves slower to keep the same feel
-                float divisor = zoomMode ? zoom : 1f;
-                float dx = pointerAcceleration.updateDx((x - mouseState.old_x) / divisor);
-                float dy = pointerAcceleration.updateDy((y - mouseState.old_y) / divisor);
-                QGEActivity.sendRelativeMove(dx, dy);
-            } else {
-                if (absDownPending && Math.hypot(x - absDownX, y - absDownY) > touchSlop)
-                    flushAbsoluteDown(); // finger is dragging, press now
-                float[] pt = toFrameBufferPoint(x, y);
-                QGEActivity.sendAbsoluteMove(pt[0], pt[1]);
-                if (zoomMode && toolType == MotionEvent.TOOL_TYPE_MOUSE)
-                    startEdgeScroll(x, y);
-            }
-
+        if (action != MotionEvent.ACTION_MOVE)
+            return;
+        if (toolType == MotionEvent.TOOL_TYPE_MOUSE) {
+            moveByMouse(x, y);
+            return;
+        }
+        if (mouseState.mouseUp) {
             mouseState.old_x = x;
             mouseState.old_y = y;
+            mouseState.mouseUp = false;
+            pointerAcceleration.clear();
         }
+        if (firstTouch) {
+            // the panel holds back the first slop of movement and sends it as one jump so swallow it
+            if (Math.hypot(x - mouseState.down_x, y - mouseState.down_y) < touchSlop)
+                return;
+            firstTouch = false;
+            mouseState.old_x = x;
+            mouseState.old_y = y;
+            return;
+        }
+        // zoomed in the cursor is drawn bigger so it moves slower to keep the same feel
+        float divisor = 1f;
+        if (zoomMode) divisor = zoom;
+        float dx = pointerAcceleration.updateDx((x - mouseState.old_x) / divisor);
+        float dy = pointerAcceleration.updateDy((y - mouseState.old_y) / divisor);
+        QGEActivity.sendRelativeMove(dx, dy);
+        mouseState.old_x = x;
+        mouseState.old_y = y;
     }
 
     private void processMouseButton(MotionEvent event, int action, float x, float y) {
-        processPendingMouseButtonDown(action, event.getToolType(0), x, y);
+        processPendingMouseButtonDown(action, x, y);
         int mouseButton = getMouseButton(event);
 
         if (action == MotionEvent.ACTION_UP) {
-            flushAbsoluteDown(); // a quick tap still has to be a click
-            mouseState.addAction(event.getToolType(0), System.currentTimeMillis(), event.getActionMasked(), x, y);
-            //XXX: The Button state might not be available when the action is UP
-            //  we should release all mouse buttons to be safe since we don't know which one fired the event
-            if (mouseButton == Config.MOUSE_BUTTON_MIDDLE || mouseButton == Config.MOUSE_BUTTON_RIGHT
-                    || mouseButton != 0) {
-                QGEActivity.sendMouseEvent(mouseButton, MotionEvent.ACTION_UP, event.getToolType(0), x, y);
-            } else { // if we don't have information about which button we can make some guesses
-                guessMouseButtonUp(event.getToolType(0), x, y);
-            }
+            // the button state may be gone on up so guess it when missing
+            if (mouseButton != 0)
+                QGEActivity.sendMouseEvent(mouseButton, false);
+            else
+                guessMouseButtonUp();
             mouseState.lastMouseButtonDown = -1;
             mouseState.buttonSent = false;
             mouseState.mouseUp = true;
             pointerAcceleration.clear();
-
-        } else if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            mouseState.addAction(event.getToolType(0), System.currentTimeMillis(), event.getActionMasked(), x, y);
-            //XXX: Some touch events for touchscreen mode are primary so we force left mouse button
-            if (mouseButton == 0 && MotionEvent.TOOL_TYPE_FINGER == event.getToolType(0)) {
+        } else if (action == MotionEvent.ACTION_DOWN) {
+            boolean mouse = event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE;
+            if (mouseButton == 0 && !mouse)
                 mouseButton = Config.MOUSE_BUTTON_LEFT;
-            }
-
-            if (QGEActivity.isRelativeMode(event.getToolType(0))) {
+            if (mouse) {
+                mouseX = x;
+                mouseY = y;
+                QGEActivity.sendMouseEvent(mouseButton, true);
+                mouseState.buttonSent = true;
+            } else {
                 setPendingMouseDown(x, y, mouseButton);
                 firstTouch = true;
-            } else {
-                float[] pt = toFrameBufferPoint(x, y);
-                QGEActivity.sendAbsoluteMove(pt[0], pt[1]);
-                if (zoomMode && event.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER) {
-                    holdAbsoluteDown(mouseButton, x, y);
-                } else {
-                    QGEActivity.sendMouseEvent(mouseButton, MotionEvent.ACTION_DOWN, event.getToolType(0), x, y);
-                    mouseState.buttonSent = true;
-                }
             }
             mouseState.lastMouseButtonDown = mouseButton;
-        } else if (action == MotionEvent.ACTION_SCROLL) {
-            QGEActivity.sendScroll(event.getAxisValue(MotionEvent.AXIS_VSCROLL));
         }
     }
 
-    private void holdAbsoluteDown(int button, float x, float y) {
-        absDownPending = true;
-        absDownButton = button;
-        absDownX = x;
-        absDownY = y;
-        postDelayed(absDownRunnable, ViewConfiguration.getTapTimeout());
-    }
-
-    private void flushAbsoluteDown() {
-        if (!absDownPending)
-            return;
-        removeCallbacks(absDownRunnable);
-        absDownPending = false;
-        QGEActivity.sendMouseEvent(absDownButton, MotionEvent.ACTION_DOWN, MotionEvent.TOOL_TYPE_FINGER, absDownX, absDownY);
-        mouseState.buttonSent = true;
-    }
-
-    private void processPendingMouseButtonDown(int action, int toolType, float x, float y) {
+    private void processPendingMouseButtonDown(int action, float x, float y) {
         long delta = System.currentTimeMillis() - mouseState.down_event_time;
-        if (mouseState.down_pending && QGEActivity.isRelativeMode(toolType)
+        if (mouseState.down_pending
                 && (Math.abs(x - mouseState.down_x) < 20 && Math.abs(y - mouseState.down_y) < 20)
                 && ((action == MotionEvent.ACTION_MOVE && delta > 400)
                 || action == MotionEvent.ACTION_UP)) {
-            QGEActivity.sendMouseEvent(mouseState.down_mouse_button, MotionEvent.ACTION_DOWN, toolType, x, y);
+            QGEActivity.sendMouseEvent(mouseState.down_mouse_button, true);
             mouseState.buttonSent = true;
             mouseState.down_pending = false;
-        } else if (System.currentTimeMillis() - mouseState.down_event_time > 400) {
+        } else if (delta > 400) {
             mouseState.down_pending = false;
         }
     }
@@ -536,15 +387,14 @@ public class QubeQGESurface extends View implements View.OnTouchListener {
         return mouseButton;
     }
 
-    private void guessMouseButtonUp(int toolType, float x, float y) {
-        //Or only the last one pressed
+    private void guessMouseButtonUp() {
+        // release the last pressed button or all of them
         if (mouseState.lastMouseButtonDown > 0) {
-            QGEActivity.sendMouseEvent(mouseState.lastMouseButtonDown, MotionEvent.ACTION_UP, toolType, x, y);
+            QGEActivity.sendMouseEvent(mouseState.lastMouseButtonDown, false);
         } else {
-            //All buttons
-            QGEActivity.sendMouseEvent(Config.MOUSE_BUTTON_LEFT, MotionEvent.ACTION_UP, toolType, x, y);
-            QGEActivity.sendMouseEvent(Config.MOUSE_BUTTON_RIGHT, MotionEvent.ACTION_UP, toolType, x, y);
-            QGEActivity.sendMouseEvent(Config.MOUSE_BUTTON_MIDDLE, MotionEvent.ACTION_UP, toolType, x, y);
+            QGEActivity.sendMouseEvent(Config.MOUSE_BUTTON_LEFT, false);
+            QGEActivity.sendMouseEvent(Config.MOUSE_BUTTON_RIGHT, false);
+            QGEActivity.sendMouseEvent(Config.MOUSE_BUTTON_MIDDLE, false);
         }
     }
 
@@ -556,104 +406,48 @@ public class QubeQGESurface extends View implements View.OnTouchListener {
         mouseState.down_event_time = System.currentTimeMillis();
     }
 
+    // a physical mouse is handled here and everything else goes to the activity as trackpad input
     public boolean onTouch(View v, MotionEvent event) {
-        return processExternalMouseEvents(v, event);
-    }
-
-    /**
-     * For External Mouse we need absolute coordinates so we capture the events from the
-     * surface view so this should be called from within the surfaceview's onTouch() callback
-     *
-     * @param v     View originating
-     * @param event MotionEvent to be processed
-     * @return true if event is consumed
-     */
-    private boolean processExternalMouseEvents(View v, MotionEvent event) {
-        if (event.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER
-                || QGEActivity.mouseMode == QubeQGEActivity.MouseMode.TOUCHSCREEN) {
-            onTouchProcess(v, event);
-            return true;
-        }
-        return false;
+        if (event.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE)
+            return false;
+        onTouchProcess(event);
+        return true;
     }
 
     class MouseState {
-        public float x = 0;
-        public float y = 0;
         public float old_x = 0;
         public float old_y = 0;
         public float down_x = 0;
         public float down_y = 0;
         public int down_mouse_button = 0;
         public long down_event_time = 0;
-        public ArrayList<MouseAction> taps = new ArrayList<>();
         private boolean mouseUp = true;
         private int lastMouseButtonDown = -1;
         private boolean down_pending = false;
-        // true once a button press was really sent to the guest, as opposed to only pending
+        // true once a button press was really sent to the guest and not only pending
         private boolean buttonSent = false;
-
-        public void addAction(int toolType, long time, int actionMasked, float x, float y) {
-            if (taps.size() > 1 && time - taps.get(taps.size() - 2).time > 200) {
-                taps.clear();
-            } else if (taps.size() == 4) {
-                taps.clear();
-            }
-            taps.add(new MouseAction(toolType, time, actionMasked, (int) x, (int) y));
-        }
-
-        public boolean isDoubleTap() {
-            return QubeQGEActivity.mouseMode == QubeQGEActivity.MouseMode.TOUCHSCREEN
-                    && taps.size() >= 3
-                    && taps.get(0).toolType == MotionEvent.TOOL_TYPE_FINGER
-                    && taps.get(0).action == MotionEvent.ACTION_DOWN
-                    && taps.get(1).toolType == MotionEvent.TOOL_TYPE_FINGER
-                    && taps.get(1).action == MotionEvent.ACTION_UP
-                    && taps.get(0).x == taps.get(1).x
-                    && taps.get(0).y == taps.get(1).y
-                    && taps.get(2).toolType == MotionEvent.TOOL_TYPE_FINGER
-                    && taps.get(2).action == MotionEvent.ACTION_DOWN;
-        }
-
-        public class MouseAction {
-            private final long time;
-            int action;
-            int toolType;
-            int x, y;
-
-            public MouseAction(int toolType, long time, int actionMasked, int x, int y) {
-                this.action = actionMasked;
-                this.time = time;
-                this.toolType = toolType;
-                this.x = x;
-                this.y = y;
-            }
-        }
     }
 
     class ExternalMouseListener implements View.OnGenericMotionListener {
 
         @Override
         public boolean onGenericMotion(View v, MotionEvent event) {
-            switch (event.getSource()) {
-                case InputDevice.SOURCE_MOUSE:
-                    if (event.getActionMasked() == MotionEvent.ACTION_SCROLL) {
-                        QGEActivity.sendScroll(event.getAxisValue(MotionEvent.AXIS_VSCROLL, 0));
-                        return true;
-                    } else if (event.getActionMasked() == MotionEvent.ACTION_HOVER_MOVE) {
-                        float[] pt = toFrameBufferPoint(event.getX(), event.getY());
-                        QGEActivity.sendAbsoluteMove(pt[0], pt[1]);
-                        if (zoomMode)
-                            startEdgeScroll(event.getX(), event.getY());
-                        return true;
-                    } else if (event.getActionMasked() == MotionEvent.ACTION_HOVER_EXIT) {
-                        hoverActive = false;
-                    }
-                    break;
+            if (event.getSource() != InputDevice.SOURCE_MOUSE)
+                return false;
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_SCROLL:
+                    QGEActivity.sendScroll(event.getAxisValue(MotionEvent.AXIS_VSCROLL, 0));
+                    return true;
+                case MotionEvent.ACTION_HOVER_ENTER:
+                    mouseX = event.getX();
+                    mouseY = event.getY();
+                    return true;
+                case MotionEvent.ACTION_HOVER_MOVE:
+                    moveByMouse(event.getX(), event.getY());
+                    return true;
                 default:
-                    break;
+                    return false;
             }
-            return false;
         }
     }
 }

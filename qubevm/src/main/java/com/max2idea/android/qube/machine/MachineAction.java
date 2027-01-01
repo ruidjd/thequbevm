@@ -6,6 +6,6 @@ package com.max2idea.android.qube.machine;
 
 public enum MachineAction {
     STOP_VM, LOAD_VM, RESET_VM, START_VM,
-    DELETE_VM, INSERT_FAV, UPDATE_NOTIFICATION, DISPLAY_CHANGED,
+    DELETE_VM, INSERT_FAV, UPDATE_NOTIFICATION, 
     FULLSCREEN, ENABLE_AAUDIO, CREATE_VM
 }

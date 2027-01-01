@@ -9,7 +9,7 @@
 ## What it does
 
 QubeVM boots Windows on ARM64 through UEFI on its own engine, `libvm.so`.
-It supports qcow2 images, virtio-blk and NVMe disks, USB and a virtual display.
+It supports qcow2 and VHD (fixed and dynamic) images, virtio-blk and NVMe disks, USB and a virtual display.
 
 ## Requirements
 

@@ -208,7 +208,6 @@ public class QubeActivity extends AppCompatActivity
     private ImageView mVGAConfigInfo;
     private Spinner mSoundCard;
     private MaterialSwitch mHighPrio;
-    private Spinner mMouse;
     private Spinner mMachineType;
 
     // buttons
@@ -220,7 +219,6 @@ public class QubeActivity extends AppCompatActivity
     private LinearLayout mCPUSectionDetails;
     private LinearLayout mStorageSectionDetails;
     private LinearLayout mRemovableSectionDetails;
-    private LinearLayout mUserInterfaceSectionDetails;
     private LinearLayout mAdvancedSectionDetails;
     private LinearLayout mGraphicsSectionDetails;
     private LinearLayout mBiosSectionDetails;
@@ -228,7 +226,6 @@ public class QubeActivity extends AppCompatActivity
     private LinearLayout mAudioSectionDetails;
 
     //summary
-    private TextView mUISectionSummary;
     private TextView mCPUSectionSummary;
     private TextView mStorageSectionSummary;
     private TextView mRemovableSectionSummary;
@@ -493,16 +490,6 @@ public class QubeActivity extends AppCompatActivity
                 }
             }
         });
-
-        mMouse.setOnItemSelectedListener(new OnItemSelectedListener() {
-            public void onItemSelected(AdapterView<?> parentView, View selectedItemView, int position, long id) {
-                String mouseCfg = (String) ((ArrayAdapter<?>) mMouse.getAdapter()).getItem(position);
-                notifyFieldChange(MachineProperty.MOUSE, mouseCfg);
-            }
-
-            public void onNothingSelected(AdapterView<?> parentView) {
-            }
-        });
     }
 
     private void setupUefiFileListener(final Spinner spinner, final MachineProperty property,
@@ -560,8 +547,6 @@ public class QubeActivity extends AppCompatActivity
         populateNetDevices(getMachine().getNetworkCard());
         populateVGA();
         SpinnerAdapter.setDiskAdapterValue(mVGAConfig, getMachine().getVga());
-        populateMouse();
-        SpinnerAdapter.setDiskAdapterValue(mMouse, getMachine().getMouse());
         populateMachineType(getMachine().getMachineType());
         populateSoundcardConfig();
         SpinnerAdapter.setDiskAdapterValue(mSoundCard, getMachine().getSoundCard());
@@ -572,28 +557,6 @@ public class QubeActivity extends AppCompatActivity
     
 
 
-
-    private void PromptDialogHelper(String title, String body,
-                                     String okTitle, DialogInterface.OnClickListener okListener,
-                                     String cancelTitle, DialogInterface.OnClickListener cancelListener,
-                                     String helpTitle, DialogInterface.OnClickListener helpListener) {
-        TextView textView = new TextView(this);
-        textView.setPadding(20, 20, 20, 20);
-        textView.setTextSize(16);
-        textView.setText(body);
-        ScrollView scrollView = new ScrollView(this);
-        scrollView.addView(textView);
-        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle(title)
-                .setIcon(R.drawable.info_24px)
-                .setView(scrollView)
-                .setCancelable(false)
-                .setPositiveButton(okTitle, okListener)
-                .setNegativeButton(cancelTitle, cancelListener)
-                .setNeutralButton(helpTitle, helpListener)
-                .create();
-        dialog.show();
-    }
 
     protected synchronized void setDNSServer(String string) {
 
@@ -620,7 +583,6 @@ public class QubeActivity extends AppCompatActivity
     private void disableListeners() {
         if (mMachine == null)
             return;
-        mMouse.setOnItemSelectedListener(null);
         mHighPrio.setOnCheckedChangeListener(null);
         if (mHDA != null) mHDA.setOnItemSelectedListener(null);
         if (mHDB != null) mHDB.setOnItemSelectedListener(null);
@@ -913,7 +875,6 @@ public class QubeActivity extends AppCompatActivity
         populateNetDevices(null);
         populateVGA();
         populateSoundcardConfig();
-        populateMouse();
     }
 
     private void populateDisks() {
@@ -1068,10 +1029,6 @@ public class QubeActivity extends AppCompatActivity
         if (running)
             flag = false;
         fieldsEnabled = flag;
-
-        //ui, not used when headless
-        // the layout can be switched seamlessly on QGE, disabled when headless
-        mMouse.setEnabled(Config.enableMouseOption && flag);
 
         // Enable everything except removable devices
         mMachineType.setEnabled(flag);
@@ -1283,7 +1240,6 @@ public class QubeActivity extends AppCompatActivity
         initMachinePill();
 
         //UI
-        mMouse = findViewById(R.id.mouseval);
 
         //cpu/board
         mCPUNum = findViewById(R.id.cpunumval);
@@ -1379,20 +1335,6 @@ public class QubeActivity extends AppCompatActivity
                 });
             }
 
-            mUserInterfaceSectionDetails = findViewById(R.id.userInterfaceDetails);
-            mUserInterfaceSectionDetails.setVisibility(View.GONE);
-            mUISectionSummary = findViewById(R.id.uisectionsummaryStr);
-            LinearLayout mUserInterfaceSectionHeader = findViewById(R.id.userinterfaceheaderl);
-            initSection(mUserInterfaceSectionHeader, mUserInterfaceSectionDetails, true, false);
-            mUserInterfaceSectionHeader.setOnClickListener(new OnClickListener() {
-                public void onClick(View view) {
-                    disableListeners();
-                            toggleSectionVisibility(mUserInterfaceSectionDetails);
-                    enableListenersDelayed();
-                }
-            });
-
-
             mBiosSectionDetails = findViewById(R.id.biossectionDetails);
             mBiosSectionDetails.setVisibility(View.GONE);
             mBiosSectionSummary = findViewById(R.id.biossectionsummaryStr);
@@ -1467,17 +1409,6 @@ public class QubeActivity extends AppCompatActivity
                 setupMiscOptions();
                     }
         }, Config.SECTION_TOGGLE_MS + 60);
-    }
-
-    public void updateUISummary(boolean clear) {
-        updateMachinePill();
-        if (clear || getMachine() == null || mMachine.getSelectedItemPosition() < 2)
-            mUISectionSummary.setText("");
-        else {
-            String text = "";
-            if (getMachine().getMouse() != null) text = getString(R.string.mouse) + ": " + getMachine().getMouse();
-            mUISectionSummary.setText(text);
-        }
     }
 
     private Machine getMachine() {
@@ -1833,7 +1764,7 @@ public class QubeActivity extends AppCompatActivity
     }
 
     private synchronized void updateSummary() {
-        updateUISummary(false);
+        updateMachinePill();
         updateCPUSummary(false);
         updateStorageSummary(false);
         updateRemovableStorageSummary(false);
@@ -2162,14 +2093,6 @@ public class QubeActivity extends AppCompatActivity
         vgaAdapter.setDropDownViewResource(R.layout.custom_spinner_dropdown_item);
         mVGAConfig.setAdapter(vgaAdapter);
         mVGAConfig.invalidate();
-    }
-
-    private void populateMouse() {
-        ArrayList<String> arrList = ArchDefinitions.getMouseValues(this);
-        ArrayAdapter<String> mouseAdapter = new ArrayAdapter<>(this, R.layout.custom_spinner_item, arrList);
-        mouseAdapter.setDropDownViewResource(R.layout.custom_spinner_dropdown_item);
-        mMouse.setAdapter(mouseAdapter);
-        mMouse.invalidate();
     }
 
     private void populateMachineType(String machineType) {
